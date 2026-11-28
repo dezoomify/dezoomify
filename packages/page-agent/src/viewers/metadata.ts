@@ -1,21 +1,21 @@
-import type { JobInput } from "@dezoomify/wasm-bindings";
+import type { Size, ViewerSource } from "@dezoomify/wasm-bindings";
 import type { PageObject } from "./page-object.ts";
-import type {
-  DziSource,
-  IiifSource,
-  IipSource,
-  KrpanoSource,
-  MetadataContext,
-  SourceGeometry,
-  TileSource,
-  ZoomifySource,
-} from "./types.ts";
 
-/** Passive validation and projection of identified viewer sources. These readers
- * never call page methods; adapters supply any URL hidden by their library. */
+export interface SourceGeometry {
+  size: Size;
+  tileSize: Size;
+  format: string;
+}
+
+const maxAddressLength = 2048;
+
 export function address(value: string, baseURI: string): string {
+  return httpAddress(value, baseURI, maxAddressLength);
+}
+
+function httpAddress(value: string, baseURI: string, limit: number): string {
   const url = new URL(value, baseURI);
-  if (url.href.length > 2048 || !["http:", "https:"].includes(url.protocol))
+  if (url.href.length > limit || !["http:", "https:"].includes(url.protocol))
     throw new Error("unsupported address");
   return url.href;
 }
@@ -32,124 +32,59 @@ export function geometry(source: PageObject): SourceGeometry {
   );
   if (!/^[a-z0-9]{1,64}$/i.test(format)) throw new Error("unsupported format");
   return {
-    width,
-    height,
+    size: { width, height },
     format,
-    tileWidth: source.number("_tileWidth", source.number("tileSize")),
-    tileHeight: source.number("_tileHeight", source.number("tileSize")),
+    tileSize: {
+      width: source.number("_tileWidth", source.number("tileSize")),
+      height: source.number("_tileHeight", source.number("tileSize")),
+    },
   };
 }
 
 export function readTiledSource(
   source: PageObject,
-  shape: SourceGeometry,
+  { size, tileSize, format }: SourceGeometry,
   baseURI: string,
   tilesUrl = source.string("tilesUrl"),
-): DziSource | ZoomifySource {
-  const base = address(tilesUrl, baseURI);
-  if (!shape.tileWidth || shape.tileWidth !== shape.tileHeight)
-    throw new Error("unsupported tiles");
+): Extract<ViewerSource, { protocol: "dzi" | "zoomify" }> {
+  if (!tileSize.width || tileSize.width !== tileSize.height) throw new Error("unsupported tiles");
+  const base = tilePrefix(tilesUrl, baseURI);
   if (source.isArray("imageSizes")) {
-    if (!["jpg", "jpeg"].includes(shape.format)) throw new Error("unsupported Zoomify format");
+    if (format !== "jpg") throw new Error("unsupported Zoomify format");
     const tileCount = source
       .objects("gridSize", 33)
       .reduce((total, grid) => total + grid.number("x") * grid.number("y"), 0);
-    return { ...shape, protocol: "zoomify", base, tileCount };
+    if (!tileCount || !Number.isSafeInteger(tileCount))
+      throw new Error("unsupported Zoomify tile count");
+    return {
+      protocol: "zoomify",
+      base,
+      size,
+      tile_size: tileSize.width,
+      tile_count: tileCount,
+    };
   }
   if (
     source.arrayLength("displayRects", 256) ||
     source.queryPresent("queryParams") ||
     source.number("minLevel") !== 0 ||
-    source.number("maxLevel") !== Math.ceil(Math.log2(Math.max(shape.width, shape.height)))
+    source.number("maxLevel") !== Math.ceil(Math.log2(Math.max(size.width, size.height)))
   )
     throw new Error("unsupported DZI pyramid");
-  return { ...shape, protocol: "dzi", base, overlap: source.number("tileOverlap") };
-}
-
-function dziMetadata(source: DziSource, context: MetadataContext): JobInput {
-  const identity = new URL(context.documentUrl);
-  identity.hash = `dezoomify-openseadragon-${context.imageIndex}`;
   return {
-    kind: "observed-metadata",
-    url: identity.href,
-    contents: JSON.stringify({
-      Image: {
-        xmlns: "http://schemas.microsoft.com/deepzoom/2008",
-        Url: source.base,
-        Format: source.format,
-        Overlap: source.overlap,
-        TileSize: source.tileWidth,
-        Size: { Width: source.width, Height: source.height },
-      },
-    }),
+    protocol: "dzi",
+    base,
+    size,
+    tile_size: tileSize.width,
+    overlap: source.number("tileOverlap"),
+    format,
   };
 }
 
-function zoomifyMetadata(source: ZoomifySource): JobInput {
-  return {
-    kind: "observed-metadata",
-    url: `${source.base.replace(/\/$/, "")}/ImageProperties.xml`,
-    contents: `<IMAGE_PROPERTIES WIDTH="${source.width}" HEIGHT="${source.height}" TILESIZE="${source.tileWidth}" NUMTILES="${source.tileCount}"/>`,
-  };
-}
-
-function iiifMetadata(source: IiifSource): JobInput {
-  return {
-    kind: "observed-metadata",
-    url: `${source.id.replace(/\/$/, "")}/info.json`,
-    contents: JSON.stringify({
-      "@context": `http://iiif.io/api/image/${source.version}/context.json`,
-      id: source.id,
-      width: source.width,
-      height: source.height,
-      tiles: source.tiles,
-      formats: [source.format],
-      // OpenSeadragon's IIIF v2 sources use width-only tile sizes; v3 uses width,height.
-      ...(source.version === 2 ? { profile: [{ supports: ["sizeByW"] }] } : {}),
-    }),
-  };
-}
-
-function iipMetadata(source: IipSource): JobInput {
-  return {
-    kind: "observed-metadata",
-    url: `${source.server}?FIF=${source.image}${source.transforms}&OBJ=Max-size&OBJ=Tile-size&OBJ=Resolution-number`,
-    contents: `Max-size:${source.width} ${source.height}\nTile-size:${source.tileWidth} ${source.tileHeight}\nResolution-number:${source.levels}`,
-  };
-}
-
-function krpanoMetadata(source: KrpanoSource, context: MetadataContext): JobInput {
-  const url = new URL(context.documentUrl);
-  url.hash = `dezoomify-krpano-${context.imageIndex}`;
-  const levels = source.levels.map(({ width, height, shapes }) => {
-    const contents = shapes
-      .map(({ type, url }) => `<${type} url="${xmlAttribute(url)}"/>`)
-      .join("");
-    return `<level tiledimagewidth="${width}" tiledimageheight="${height}">${contents}</level>`;
-  });
-  return {
-    kind: "observed-metadata",
-    url: url.href,
-    contents: `<krpano><image tilesize="${source.tileSize}" baseindex="${source.baseIndex}">${levels.join("")}</image></krpano>`,
-  };
-}
-
-function xmlAttribute(value: string): string {
-  return value.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;");
-}
-
-/** Pure projection of validated page snapshots into the core's metadata input. */
-export function projectMetadata(source: TileSource, context: MetadataContext): JobInput {
-  switch (source.protocol) {
-    case "dzi":
-      return dziMetadata(source, context);
-    case "zoomify":
-      return zoomifyMetadata(source);
-    case "iiif":
-      return iiifMetadata(source);
-    case "iip":
-      return iipMetadata(source);
-    case "krpano":
-      return krpanoMetadata(source, context);
-  }
+// The viewer appends the tile name before URL resolution. Keep empty and
+// dot-ending relative prefixes from resolving as if they were complete URLs.
+function tilePrefix(value: string, baseURI: string): string {
+  const url = httpAddress(`${value}0`, baseURI, maxAddressLength + 1);
+  if (!url.endsWith("0")) throw new Error("unsupported tile prefix");
+  return url.slice(0, -1);
 }

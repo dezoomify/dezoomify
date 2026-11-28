@@ -7,7 +7,7 @@ const DZI: &str =
     r#"<Image TileSize="256" Overlap="0" Format="jpg"><Size Width="512" Height="512"/></Image>"#;
 
 #[test]
-fn supplied_viewer_metadata_preserves_all_images_without_fetching() {
+fn supplied_metadata_documents_are_read_without_fetching_again() {
     use dezoomify::core::{
         default_registry,
         discovery::{DiscoveryInput, DiscoveryLimits},
@@ -16,9 +16,9 @@ fn supplied_viewer_metadata_preserves_all_images_without_fetching() {
     let catalog = futures::executor::block_on(default_registry().discover(
         vec![
             DiscoveryInput::with_contents("https://page.test", "<html></html>"),
-            DiscoveryInput::with_contents("https://page.test#openseadragon-0", DZI)
+            DiscoveryInput::with_contents("https://page.test/small.dzi", DZI)
                 .with_kind(DiscoveryInputKind::ObservedMetadata),
-            DiscoveryInput::with_contents("https://page.test#openseadragon-1", larger)
+            DiscoveryInput::with_contents("https://page.test/large.dzi", larger)
                 .with_kind(DiscoveryInputKind::ObservedMetadata),
         ],
         DiscoveryLimits::default(),
@@ -33,18 +33,12 @@ fn supplied_viewer_metadata_preserves_all_images_without_fetching() {
 #[test]
 fn supplied_observations_never_follow_links() {
     let host = MemoryHost::default();
-    let loaded = JobInput {
-        url: "https://page.test#openseadragon".into(),
+    let loaded = JobInput::Resource(ResourceInput {
+        url: "https://page.test/metadata".into(),
         contents: Some(r#"<a href="https://must-not-fetch.test/info.json">image</a>"#.into()),
-        kind: Some(DiscoveryInputKind::ObservedMetadata),
-        viewer: None,
-    };
-    let source = JobInput {
-        url: "https://page.test".into(),
-        contents: Some("<html></html>".into()),
-        kind: None,
-        viewer: None,
-    };
+        kind: DiscoveryInputKind::ObservedMetadata,
+    });
+    let source = JobInput::with_contents("https://page.test", "<html></html>");
     let error =
         futures::executor::block_on(dezoomify(vec![source, loaded], Options::default(), &host))
             .unwrap_err();
@@ -104,10 +98,7 @@ fn metadata_requests_keep_decoded_literals_and_source_specific_entities() {
                 final_uri: None,
             },
         );
-        let input = JobInput {
-            contents: Some(page.into()),
-            ..JobInput::new("https://museum.test/views/page.html")
-        };
+        let input = JobInput::with_contents("https://museum.test/views/page.html", page);
         let options = Options {
             format: Some(format.into()),
             ..Default::default()
@@ -128,12 +119,10 @@ fn metadata_requests_keep_decoded_literals_and_source_specific_entities() {
     }
 }
 fn input() -> Vec<JobInput> {
-    vec![JobInput {
-        url: "https://images.test/image.dzi".into(),
-        contents: Some(DZI.into()),
-        kind: None,
-        viewer: None,
-    }]
+    vec![JobInput::with_contents(
+        "https://images.test/image.dzi",
+        DZI,
+    )]
 }
 fn options() -> Options {
     Options {
@@ -213,14 +202,10 @@ fn discovery_preserves_the_rejected_lookup_cause_after_a_failed_alternative() {
     host.fetch_failures
         .insert("https://images.test/second.js".into(), rejected.clone());
     let error = futures::executor::block_on(dezoomify(
-        vec![JobInput {
-            url: "https://images.test/index.html".into(),
-            contents: Some(
-                r#"<html><script src="first.js"></script><script src="second.js"></script><script>embedpano({xml:"tour.xml"});</script></html>"#.into(),
-            ),
-            kind: None,
-            viewer: None,
-        }],
+        vec![JobInput::with_contents(
+            "https://images.test/index.html",
+            r#"<html><script src="first.js"></script><script src="second.js"></script><script>embedpano({xml:"tour.xml"});</script></html>"#,
+        )],
         Options {
             format: Some("krpano".into()),
             ..Default::default()
@@ -300,18 +285,14 @@ fn accepted_catalog_warns_once_for_malformed_siblings_and_keeps_valid_images() {
     let host = MemoryHost::default();
     host.image.set(1);
     let output = futures::executor::block_on(dezoomify(
-        vec![JobInput {
-            url: "https://images.test/tour.xml".into(),
-            contents: Some(
-                r#"<krpano>
+        vec![JobInput::with_contents(
+            "https://images.test/tour.xml",
+            r#"<krpano>
                 <scene name="bad1"><image><level tiledimagewidth="100" tiledimageheight="100"><flat url="missing.jpg"/></level></image></scene>
                 <scene name="good"><image tilesize="100"><level tiledimagewidth="100" tiledimageheight="100"><flat url="tile.jpg"/></level></image></scene>
                 <scene name="bad2"><image><level tiledimagewidth="100" tiledimageheight="100"><flat url="missing.jpg"/></level></image></scene>
-                </krpano>"#.into(),
-            ),
-            kind: None,
-            viewer: None,
-        }],
+                </krpano>"#,
+        )],
         Options {
             format: Some("krpano".into()),
             ..Default::default()
@@ -613,10 +594,10 @@ fn supplied_documents_obey_resource_limits_before_host_io() {
     for contents in [String::new(), "é".repeat(513)] {
         let host = MemoryHost::default();
         let error = futures::executor::block_on(dezoomify(
-            vec![JobInput {
-                contents: Some(contents),
-                ..input().remove(0)
-            }],
+            vec![JobInput::with_contents(
+                "https://images.test/image.dzi",
+                contents,
+            )],
             Options {
                 max_bytes: 1024,
                 ..options()
@@ -711,12 +692,7 @@ fn probe_budget_stops_generic_search_and_iiif_fallback_before_excess_io() {
             },
         ),
         (
-            JobInput {
-                url: "https://tiles.test/iiif/info.json".into(),
-                contents: Some(metadata.into()),
-                kind: None,
-                viewer: None,
-            },
+            JobInput::with_contents("https://tiles.test/iiif/info.json", metadata),
             ProbeOutcome::Missing,
         ),
     ] {
@@ -820,6 +796,81 @@ fn host_selection_follows_catalog_entries() {
 }
 
 #[test]
+fn following_a_subcatalog_reuses_only_loaded_images_it_references() {
+    use dezoomify::core::DiscoveredEntry;
+    const PAGE: &str = "https://book.test/register";
+    const BOOK: &str = "https://book.test/volume";
+    const ACTIVE: &str = "https://book.test/42.dzi";
+    const MISSING: &str = "https://book.test/43.dzi";
+    let viewer = JobInput::Viewer(ViewerCatalog {
+        page_url: PAGE.into(),
+        entries: vec![
+            ViewerEntry::Link { url: BOOK.into() },
+            ViewerEntry::Loaded {
+                descriptor_url: Some(ACTIVE.into()),
+                source: ViewerSource::Dzi {
+                    base: "https://book.test/loaded/".into(),
+                    size: Size {
+                        width: 128,
+                        height: 96,
+                    },
+                    tile_size: 128,
+                    overlap: 0,
+                    format: "png".into(),
+                },
+            },
+        ],
+    });
+    let mut host = MemoryHost::default();
+    host.resources.insert(
+        BOOK.into(),
+        ResourceResponse {
+            bytes: br#"<a href="/42.dzi">42</a><a href="/43.dzi">43</a>"#.to_vec(),
+            final_uri: None,
+        },
+    );
+    futures::executor::block_on(async {
+        let options = Options::default();
+        let (mut job, catalog) = Job::start(
+            vec![
+                JobInput::with_contents(PAGE, "<html></html>"),
+                viewer.clone(),
+            ],
+            &options,
+            &host,
+        )
+        .await
+        .unwrap();
+        let DiscoveredEntry::Deferred(book) = &catalog.entries()[0] else {
+            panic!("volume link")
+        };
+        let volume = job.follow(book.clone(), &host).await.unwrap();
+        let [
+            DiscoveredEntry::Ready(active),
+            DiscoveredEntry::Deferred(missing),
+        ] = volume.entries()
+        else {
+            panic!("volume pages: {:?}", volume.entries())
+        };
+        assert_eq!(active.source_url.as_deref(), Some(ACTIVE));
+        assert_eq!(active.observed_on.as_deref(), Some(PAGE));
+        assert_eq!(missing.uri, MISSING);
+        host.observations.borrow_mut().push(viewer);
+        job.follow(missing.clone(), &host)
+            .await
+            .expect_err("another page cannot satisfy the missing scan");
+    });
+    assert_eq!(
+        host.fetched
+            .borrow()
+            .iter()
+            .map(|request| request.uri.as_str())
+            .collect::<Vec<_>>(),
+        [BOOK, MISSING]
+    );
+}
+
+#[test]
 fn host_selection_rejects_deferred_cycles() {
     let mut host = MemoryHost::default();
     host.resources.insert(
@@ -859,11 +910,10 @@ fn deferred_cycles_do_not_reacquire_supplied_sources_or_their_redirected_address
             },
         );
         let error = futures::executor::block_on(dezoomify(
-            vec![JobInput {
-                url: SOURCE.into(),
-                contents: supplied.then(|| target.to_owned()),
-                kind: None,
-                viewer: None,
+            vec![if supplied {
+                JobInput::with_contents(SOURCE, target)
+            } else {
+                JobInput::new(SOURCE)
             }],
             Options {
                 format: Some("bulk_text".into()),

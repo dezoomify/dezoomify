@@ -186,6 +186,50 @@ test("recovery can complete discovery but never replaces an acquisition failure"
   }
 });
 
+test("a refused selected descriptor fails without saving a different page image", async () => {
+  const selected = { kind: "image-request", uri: "https://museum.test/second.dzi" };
+  for (const entries of [
+    [{ kind: "image-request", uri: "https://museum.test/first.dzi" }, selected],
+    [selected],
+  ]) {
+    let recoveries = 0;
+    const h = harness(false, undefined, async () => {
+      recoveries++;
+      return output;
+    });
+    let running, choice;
+    act(() => {
+      running = h.app.run("https://museum.test/book");
+    });
+    await tick();
+    const job = h.calls[0];
+    act(() => {
+      job.host.report({ ...progress, phase: "discovery" });
+      choice = job.host.chooseImage({ entries });
+    });
+    await tick();
+    await act(async () => {
+      if (entries.length > 1) click(h.root.querySelector('[data-dz-image-index="1"]'));
+      assert.equal(entries[await choice], selected);
+    });
+    act(() =>
+      job.reject({
+        kind: "discovery-failed",
+        cause: {
+          kind: "http-error",
+          transport: "browser-session",
+          status: 403,
+          request: selected.uri,
+        },
+      }),
+    );
+    await act(() => running);
+    assert.equal(recoveries, 0);
+    assert.equal(h.app.presentation().phase, "failed");
+    assert.equal(h.app.presentation().error.cause.status, 403);
+  }
+});
+
 test("desktop handoff keeps the discovered source through completion and resets for a new job", async () => {
   const frames = [];
   globalThis.requestAnimationFrame = (frame) => frames.push(frame);

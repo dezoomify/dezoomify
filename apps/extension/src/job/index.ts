@@ -15,7 +15,7 @@ import {
   setLocale,
   suggestedNameFor,
 } from "@dezoomify/shared-ui";
-import type { ResourceRead } from "@dezoomify/wasm-bindings";
+import type { JobInput, ResourceInput, ResourceRead } from "@dezoomify/wasm-bindings";
 import { browser as api } from "wxt/browser";
 import { createExtensionFetcher } from "../runtime/fetch.ts";
 import { saveExtensionBlob, saveExtensionUrl } from "./download.ts";
@@ -157,12 +157,7 @@ const app = createBrowserApplication({
           },
         });
         for (const [index, input] of scan.inputs.entries())
-          context.diagnostics.record("debug", "scan-candidate", {
-            index,
-            url: input.url,
-            kind: input.kind,
-            supplied_bytes: input.contents?.length ?? 0,
-          });
+          context.diagnostics.record("debug", "scan-candidate", { index, ...scanFacts(input) });
         fetchResource = createResourceFetcher({
           diagnostics: context.diagnostics,
           sourceAccess: source,
@@ -258,6 +253,23 @@ const app = createBrowserApplication({
   },
 });
 
+function scanFacts(input: JobInput) {
+  if ("url" in input)
+    return {
+      url: input.url,
+      kind: input.kind ?? "source",
+      supplied_bytes: input.contents ? new TextEncoder().encode(input.contents).byteLength : 0,
+    };
+  const loaded = input.entries.filter((entry) => entry.kind === "loaded");
+  return {
+    kind: "viewer-catalog",
+    page_url: input.page_url,
+    loaded: loaded.length,
+    deferred: input.entries.length - loaded.length,
+    protocols: [...new Set(loaded.map((entry) => entry.source.protocol))],
+  };
+}
+
 function installTestAccess() {
   if (!TESTING || !source) return;
   const bound = source;
@@ -269,7 +281,7 @@ function installTestAccess() {
       return {
         documentUrl: scan.documentUrl,
         count: scan.inputs.length,
-        firstUrl: scan.inputs[0]?.url ?? scan.documentUrl,
+        firstUrl: scan.inputs.find((input) => "url" in input)?.url ?? scan.documentUrl,
       };
     },
     async fetch(url: string) {
@@ -299,7 +311,10 @@ function testScenarioPath(scenario: unknown): string {
 async function testSourceAccess(bound: NonNullable<typeof source>, scenario: unknown) {
   const scan = await bound.scan();
   const expected = testScenarioPath(scenario);
-  const input = scan.inputs.find((candidate) => candidate.url.includes(expected));
+  const input = scan.inputs.find(
+    (candidate): candidate is ResourceInput =>
+      "url" in candidate && candidate.url.includes(expected),
+  );
   if (!input) throw new Error(`direct scan did not find ${expected}`);
   const url =
     scenario === "cookie-session"

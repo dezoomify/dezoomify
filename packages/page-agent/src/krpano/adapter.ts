@@ -1,5 +1,4 @@
 import type { ViewerAdapter } from "../viewers/adapter.ts";
-import { projectMetadata } from "../viewers/metadata.ts";
 import { PageObject } from "../viewers/page-object.ts";
 import { readTileSource } from "./metadata.ts";
 
@@ -28,8 +27,8 @@ export const krpanoAdapter: ViewerAdapter = {
       ? [
           {
             identity: image.identity,
-            read: (context, base) => ({
-              input: projectMetadata(readTileSource(runtime, image, base), context),
+            read: ({ base }) => ({
+              entry: { kind: "loaded", source: readTileSource(runtime, image, base) },
             }),
           },
         ]

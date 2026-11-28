@@ -1,6 +1,5 @@
 //! Expand declarative reference routes, preserving route and match order.
 use super::*;
-use crate::core::DiscoveredEntry;
 use std::collections::BTreeSet;
 
 pub(super) fn collect(
@@ -45,10 +44,7 @@ pub(super) fn collect(
             DiscoveryError::InvalidMetadata("page declares no distinct metadata reference".into())
         })),
         1 => Ok(ParsedResource::Follow(Request::new(urls.remove(0)))),
-        _ => Ok(ParsedResource::Complete(DiscoveryCatalog::new(
-            urls.into_iter()
-                .map(|uri| DiscoveredEntry::deferred(uri, None, Vec::new())),
-        ))),
+        _ => Ok(ParsedResource::Complete(DiscoveryCatalog::references(urls))),
     }
 }
 

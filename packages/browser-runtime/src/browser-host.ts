@@ -78,10 +78,15 @@ export class BrowserHost implements Host {
   private readonly pending = new Set<Promise<unknown>>();
   private settling: Promise<void> | undefined;
   private readonly displayOrigins = new Set<string>();
+  private selectedImage = false;
   private resumePending: (() => void) | undefined;
   private pauseWait: Promise<void> | undefined;
   paused = false;
   retryWaiting = false;
+
+  get hasSelectedImage(): boolean {
+    return this.selectedImage;
+  }
 
   constructor(deps: BrowserHostDependencies) {
     if (
@@ -401,8 +406,27 @@ export class BrowserHost implements Host {
   async chooseImage(catalog: Catalog): Promise<number> {
     await this.checkpoint("cancellation");
     if (!catalog.entries.length) throw new DezoomifyError({ kind: "plan-empty" });
-    if (catalog.entries.length === 1) return 0;
-    return this.own(() => this.deps.chooseImage(catalog, this.signal));
+    const ready = catalog.entries.filter((entry) => entry.kind === "image").length;
+    this.deps.diagnostics?.record("debug", "image-choices", {
+      ready,
+      deferred: catalog.entries.length - ready,
+    });
+    const index =
+      catalog.entries.length === 1
+        ? 0
+        : await this.own(() => this.deps.chooseImage(catalog, this.signal));
+    const selected = catalog.entries[index];
+    if (selected) {
+      this.selectedImage = true;
+      this.deps.diagnostics?.record("debug", "image-selected", {
+        index,
+        kind: selected.kind,
+        ...(selected.kind === "image"
+          ? { format: selected.format, url: selected.sourceUrl, observed_on: selected.observedOn }
+          : { url: selected.uri }),
+      });
+    }
+    return index;
   }
   /** Select only a fitting declared level; unknown geometry is checked at output preflight. */
   async chooseLevel(image: Image): Promise<number> {

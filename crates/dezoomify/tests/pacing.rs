@@ -7,14 +7,12 @@ use support::MemoryHost;
 
 /// Supply a DZI with the requested dimensions without fetching metadata.
 fn image(width: u32, height: u32) -> Vec<JobInput> {
-    vec![JobInput {
-        url: "https://images.test/image.dzi".into(),
-        contents: Some(format!(
+    vec![JobInput::with_contents(
+        "https://images.test/image.dzi",
+        format!(
             r#"<Image TileSize="256" Overlap="0" Format="jpg"><Size Width="{width}" Height="{height}"/></Image>"#,
-        )),
-        kind: None,
-        viewer: None,
-    }]
+        ),
+    )]
 }
 
 /// Build a tile refusal whose structured context must survive recovery.
@@ -328,22 +326,17 @@ fn retry_after_coalesces_per_origin_while_other_origins_continue() {
             Ok(())
         }
     }));
-    let input = JobInput {
-        url: "https://images.test/tiles.yaml".into(),
-        contents: Some(
-            r#"
+    let input = JobInput::with_contents(
+        "https://images.test/tiles.yaml",
+        r#"
 variables: [{ name: x, from: 0, to: 3 }]
 url_template: "https://host{{x % 2}}.test/{{x}}.jpg"
 x_template: "x * 256"
 y_template: "0"
 width: 1024
 height: 256
-"#
-            .into(),
-        ),
-        kind: None,
-        viewer: None,
-    };
+"#,
+    );
     futures::executor::block_on(dezoomify(vec![input], Options::default(), &host)).unwrap();
     let observations = observations.borrow();
     for tile in [1, 3] {

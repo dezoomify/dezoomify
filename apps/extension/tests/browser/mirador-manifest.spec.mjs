@@ -9,10 +9,7 @@ const service = `${origin}/iipsrv?IIIF=/YSD/002463024/002463024_o.tif`;
 const fixture = new URL("../../../../test/browser/corpus/mirador/", import.meta.url);
 const mirador = gunzipSync(readFileSync(new URL("mirador.js.gz", fixture)));
 const tile = readFileSync(new URL("../../../../fixtures/tiles/0-0.png", import.meta.url));
-test("Mirador offers the manifest canvases before a loaded tile source", async ({
-  page,
-  loadModule,
-}) => {
+test("Mirador offers its two canvases in manifest order", async ({ page, loadModule }) => {
   await page.route("**/*", (route) => {
     const url = new URL(route.request().url());
     const reply = (contentType, body) => route.fulfill({ contentType, body });
@@ -73,7 +70,7 @@ test("Mirador offers the manifest canvases before a loaded tile source", async (
     return catalog;
   });
   assert.deepEqual(
-    result.entries.map((entry) => entry.uri),
+    result.entries.map((entry) => (entry.kind === "image" ? entry.sourceUrl : entry.uri)),
     [`${service}/info.json`, `${service.replace("_o.tif", "_u.tif")}/info.json`],
   );
 });

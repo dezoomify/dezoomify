@@ -26,6 +26,7 @@ import type {
   Error as JobError,
   JobInput,
   Progress,
+  ResourceInput,
   ResourceRead,
   ResourceRequest,
   RetryChoice,
@@ -74,6 +75,7 @@ export interface BrowserCapabilities
   > {
   fetchPreview?(request: ResourceRequest, signal: AbortSignal): Promise<ResourceRead>;
   inputs(url: string): Promise<JobInput[]>;
+  /** Page-wide fallback is available only until an image has been selected. */
   recoverDiscovery?(error: JobError): Promise<Completion | undefined>;
   canvas(): HTMLCanvasElement;
   showCanvas?(canvas: HTMLCanvasElement): void;
@@ -275,7 +277,12 @@ export function createBrowserApplication(options: BrowserApplicationOptions) {
   }
 
   function recoverInvocation(a: ReturnType<typeof invocation>, error: unknown) {
-    if (a.controller.signal.aborted || a.progress?.phase !== "discovery" || !isJobError(error))
+    if (
+      a.controller.signal.aborted ||
+      a.progress?.phase !== "discovery" ||
+      a.host?.hasSelectedImage ||
+      !isJobError(error)
+    )
       return undefined;
     a.recovery = a.capabilities?.recoverDiscovery?.(error);
     return a.recovery;
@@ -314,7 +321,10 @@ export function createBrowserApplication(options: BrowserApplicationOptions) {
     a.capabilities = capabilities;
     const [wasm, inputs] = await Promise.all([options.wasm(), capabilities.inputs(url)]);
     a.controller.signal.throwIfAborted();
-    url = a.view.sourceUrl || inputs[0]?.url || url;
+    const source = inputs.find(
+      (input): input is ResourceInput => "url" in input && (input.kind ?? "source") === "source",
+    );
+    url = a.view.sourceUrl || source?.url || url;
     a.url = url;
     const decoder = createTileDecoder(undefined, a.diagnostics);
     const assembly = createBrowserAssembly({

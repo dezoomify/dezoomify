@@ -1,12 +1,12 @@
+import type { ViewerEntry } from "@dezoomify/wasm-bindings";
 import { googleArtsAdapter } from "../google-arts/adapter.ts";
 import { krpanoAdapter } from "../krpano/adapter.ts";
 import { openLayersAdapter } from "../openlayers/adapter.ts";
 import { openSeadragonAdapter } from "../openseadragon/adapter.ts";
 import { seadragonAdapter } from "../seadragon/adapter.ts";
-import type { ViewerImage } from "./adapter.ts";
+import type { ViewerItem } from "./adapter.ts";
 import { type PageAccess, PageObject } from "./page-object.ts";
 import type { ScanState } from "./scan-state.ts";
-import { releaseViewerTiles } from "./session.ts";
 import type { PageRealm } from "./types.ts";
 
 const adapters = [
@@ -57,35 +57,33 @@ export class ViewerCollector {
       this.seenElements.add(element);
       doc = this.access.document(element, doc);
       this.state.diagnostics.viewers++;
-      await this.readImages(adapter.images(object), doc);
+      const base = doc.baseURI;
+      const pageUrl = doc.URL.startsWith("http") ? doc.URL : this.state.documentUrl;
+      await this.readImages(adapter.images(object, base, this.state), pageUrl, base);
       return true;
     }
     return false;
   }
 
-  private async readImages(images: ViewerImage[], doc: Document): Promise<void> {
+  private async readImages(images: ViewerItem[], pageUrl: string, base: string): Promise<void> {
+    const entries: ViewerEntry[] = [];
     for (const image of images) {
-      if (this.state.full()) break;
-      if (this.seenSources.has(image.identity)) continue;
-      this.seenSources.add(image.identity);
       try {
-        const evidence = image.read(
-          {
-            documentUrl: doc.URL.startsWith("http") ? doc.URL : this.state.documentUrl,
-            imageIndex: this.state.inputs.length,
-          },
-          doc.baseURI,
-        );
-        if (this.state.collect(evidence) === "full") {
-          if ("input" in evidence && evidence.input.viewer)
-            releaseViewerTiles([evidence.input.viewer.handle]);
-          break;
+        if ("identity" in image) {
+          if (this.seenSources.has(image.identity)) continue;
+          this.seenSources.add(image.identity);
+          const evidence = image.read({ documentUrl: pageUrl, base });
+          if ("entry" in evidence) entries.push(evidence.entry);
+          else this.state.collectImage(evidence.image);
+        } else {
+          entries.push(image);
         }
       } catch {
         this.state.diagnostics.rejected++;
       }
       await this.state.yieldSlice();
     }
+    this.state.collectCatalog(pageUrl, entries);
   }
 
   private async readAll(values: Iterable<PageObject | undefined>, doc: Document): Promise<void> {

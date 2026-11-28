@@ -1,4 +1,5 @@
-import type { JobInput } from "@dezoomify/wasm-bindings";
+import type { ViewerCatalog, ViewerEntry } from "@dezoomify/wasm-bindings";
+
 /** Candidate original image discovered in an inspected viewer. */
 export interface LoadedImage {
   url: string;
@@ -6,86 +7,7 @@ export interface LoadedImage {
   height: number;
 }
 
-export type ViewerEvidence = { input: JobInput } | { image: LoadedImage };
-
-export interface SourceGeometry {
-  width: number;
-  height: number;
-  tileWidth: number;
-  tileHeight: number;
-  format: string;
-}
-
-export interface DziSource extends SourceGeometry {
-  protocol: "dzi";
-  base: string;
-  overlap: number;
-}
-
-export interface ZoomifySource extends SourceGeometry {
-  protocol: "zoomify";
-  base: string;
-  tileCount: number;
-}
-
-export interface IiifTile {
-  width: number;
-  height: number;
-  scaleFactors: number[];
-}
-
-export interface IiifSource extends SourceGeometry {
-  protocol: "iiif";
-  id: string;
-  version: 2 | 3;
-  tiles: IiifTile[];
-}
-
-export interface IipSource extends SourceGeometry {
-  protocol: "iip";
-  server: string;
-  image: string;
-  transforms: string;
-  levels: number;
-}
-
-export const krpanoShapes = [
-  "cube",
-  "cylinder",
-  "flat",
-  "sphere",
-  "left",
-  "right",
-  "front",
-  "back",
-  "up",
-  "down",
-] as const;
-
-export interface KrpanoShape {
-  readonly type: (typeof krpanoShapes)[number];
-  readonly url: string;
-}
-
-export interface KrpanoLevel {
-  readonly width: number;
-  readonly height: number;
-  readonly shapes: readonly KrpanoShape[];
-}
-
-export interface KrpanoSource {
-  readonly protocol: "krpano";
-  readonly tileSize: number;
-  readonly baseIndex: number;
-  readonly levels: readonly KrpanoLevel[];
-}
-
-export type TileSource = DziSource | ZoomifySource | IiifSource | IipSource | KrpanoSource;
-
-export interface MetadataContext {
-  documentUrl: string;
-  imageIndex: number;
-}
+export type ViewerEvidence = { entry: ViewerEntry } | { image: LoadedImage };
 
 export type StopReason =
   | "image-limit"
@@ -99,6 +21,8 @@ export interface ScanDiagnostics {
   nodes: number;
   references: number;
   viewers: number;
+  loaded: number;
+  deferred: number;
   probes: number;
   rejected: number;
   bytes: number;
@@ -112,7 +36,7 @@ export interface ScanDiagnostics {
 export interface ScanResult {
   ok: true;
   documentUrl: string;
-  inputs: JobInput[];
+  inputs: ViewerCatalog[];
   images: LoadedImage[];
   handles: string[];
   /** Job-scoped page channel for live tile requests, generated and attached

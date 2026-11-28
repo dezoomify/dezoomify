@@ -10,12 +10,12 @@ use std::{
 
 use regex::bytes::Regex as BytesRegex;
 
-use super::model::{CatalogPlan, DiscoveryCatalog, ImagePlan, Request};
+use super::model::{CatalogPlan, DescriptorImages, DiscoveryCatalog, ImagePlan, Request};
 use super::tile_plan::TileSourceError;
 use super::uri::resolve_relative;
 use crate::model::{
     DiscoveryInputKind, Error, HtmlDocument, HtmlElement, HtmlQuery, Interaction, JobInput,
-    ViewerPyramid,
+    ViewerCatalog,
 };
 use reference_index::ReferenceIndex;
 pub(crate) use reference_index::{CallName, ReferenceSelector, ScriptSelector, ScriptValue};
@@ -26,21 +26,42 @@ static SCRIPT_MARKUP: LazyLock<regex::Regex> = LazyLock::new(|| {
 
 /// User source or host observation supplied to the shared discovery search.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct DiscoveryInput {
+pub enum DiscoveryInput {
+    Resource(ResourceInputBytes),
+    Viewer(ViewerCatalog),
+}
+
+/// Only a page search may observe viewers. A selected branch may reuse a
+/// previously loaded image by following its exact descriptor.
+pub(crate) enum DiscoveryTarget {
+    Page(Vec<DiscoveryInput>),
+    Selected {
+        uri: String,
+        images: DescriptorImages,
+    },
+}
+
+pub(crate) struct DiscoveryResult {
+    pub catalog: DiscoveryCatalog,
+    pub descriptors: DescriptorImages,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ResourceInputBytes {
     pub url: String,
     pub contents: Option<Vec<u8>>,
     pub kind: DiscoveryInputKind,
-    /// Typed live-viewer grids; only with kind [`DiscoveryInputKind::ObservedViewer`].
-    pub viewer: Option<ViewerPyramid>,
 }
 
 impl From<JobInput> for DiscoveryInput {
     fn from(input: JobInput) -> Self {
-        Self {
-            url: input.url,
-            contents: input.contents.map(String::into_bytes),
-            kind: input.kind.unwrap_or_default(),
-            viewer: input.viewer,
+        match input {
+            JobInput::Viewer(catalog) => Self::Viewer(catalog),
+            JobInput::Resource(input) => Self::Resource(ResourceInputBytes {
+                url: input.url,
+                contents: input.contents.map(String::into_bytes),
+                kind: input.kind,
+            }),
         }
     }
 }
@@ -48,27 +69,27 @@ impl From<JobInput> for DiscoveryInput {
 impl DiscoveryInput {
     #[must_use]
     pub fn new(url: impl Into<String>) -> Self {
-        Self {
+        Self::Resource(ResourceInputBytes {
             url: url.into(),
             contents: None,
             kind: DiscoveryInputKind::Source,
-            viewer: None,
-        }
+        })
     }
 
     #[must_use]
     pub fn with_contents(url: impl Into<String>, contents: impl Into<Vec<u8>>) -> Self {
-        Self {
+        Self::Resource(ResourceInputBytes {
             url: url.into(),
             contents: Some(contents.into()),
             kind: DiscoveryInputKind::Source,
-            viewer: None,
-        }
+        })
     }
 
     #[must_use]
     pub const fn with_kind(mut self, kind: DiscoveryInputKind) -> Self {
-        self.kind = kind;
+        if let Self::Resource(resource) = &mut self {
+            resource.kind = kind;
+        }
         self
     }
 }
@@ -1180,15 +1201,16 @@ struct ParsedResponse {
     final_uri: Option<String>,
     html: HtmlDocument,
     references: OnceLock<ReferenceIndex>,
-    /// Reconstructed viewer data stays below declared source catalogs, even
-    /// when another branch consumes it through a recognized metadata URL.
-    snapshot: bool,
+    /// A host-supplied metadata response keeps its evidence rank even when
+    /// several branches reach it through different tile URLs.
+    observed_metadata: bool,
 }
 
 mod reference_index;
 mod references;
 mod search;
 pub use search::discover;
+pub(crate) use search::discover_target;
 
 fn record_diagnostic(
     diagnostics: &mut Vec<CandidateDiagnostic>,

@@ -18,6 +18,7 @@ pub use stub::*;
 #[derive(Default)]
 pub struct MemoryHost {
     pub resources: HashMap<String, ResourceResponse>,
+    pub observations: RefCell<JobInputs>,
     pub fetch_failures: HashMap<String, Error>,
     pub fetched: RefCell<Vec<ResourceRequest>>,
     pub probes: RefCell<Vec<Tile>>,
@@ -81,7 +82,7 @@ impl Drop for Active<'_> {
 }
 impl Host for MemoryHost {
     async fn observe(&self, _: Interaction) -> Result<JobInputs, Error> {
-        Ok(Vec::new())
+        Ok(self.observations.take())
     }
 
     async fn parse_html(&self, query: HtmlQuery) -> Result<HtmlDocument, Error> {

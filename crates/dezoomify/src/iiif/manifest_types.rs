@@ -414,26 +414,9 @@ fn legacy_type(value: &StringOrArray, names: &[&str]) -> bool {
     matches!(value, StringOrArray::None) || type_is(value, names)
 }
 
-fn image_service_info_uri(manifest_url: &str, service_id: &str) -> String {
-    let resolved_uri = resolve_relative(manifest_url, service_id);
-    if let Some(uri) = super::append_to_iiif_query(&resolved_uri, "info.json") {
-        return uri;
-    }
-    let Ok(mut url) = url::Url::parse(&resolved_uri) else {
-        return resolved_uri;
-    };
-    if !url.path().ends_with("/info.json") {
-        let path = format!("{}/info.json", url.path().trim_end_matches('/'));
-        url.set_path(&path);
-    }
-    url.into()
-}
-
 fn choose_image_service_uri(services: &[ImageService], manifest_url: &str) -> Option<String> {
-    Some(image_service_info_uri(
-        manifest_url,
-        &choose_image_service(services)?.id,
-    ))
+    let service = resolve_relative(manifest_url, &choose_image_service(services)?.id);
+    Some(super::service_info_url(&service))
 }
 
 fn choose_image_service(services: &[ImageService]) -> Option<&ImageService> {

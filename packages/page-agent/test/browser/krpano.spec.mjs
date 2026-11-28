@@ -55,7 +55,7 @@ for (const mode of ["normalized", "malformed", "custom-path", "getter"]) {
         body: readFileSync(new URL("private-runtime.js", fixtures)),
       });
     });
-    await page.goto(`${origin}/viewer.html`);
+    await page.goto(`${origin}/viewer.html?lang=en#scene`);
     await page.evaluate(prepare, mode);
     await loadModule(page);
     const result = await page.evaluate(async () => {
@@ -69,35 +69,39 @@ for (const mode of ["normalized", "malformed", "custom-path", "getter"]) {
         throw new Error("scan must not request resources");
       };
       const scan = await ViewerScanner.scanViewers();
-      const xml =
-        scan.inputs[0] && new DOMParser().parseFromString(scan.inputs[0].contents, "text/xml");
       return {
         inputs: scan.inputs,
         handles: scan.handles,
         unsafeCalls: window.unsafeCalls,
         networkCalls,
-        malformedXml: !!xml?.querySelector("parsererror"),
-        baseindex: xml?.querySelector("image")?.getAttribute("baseindex"),
-        levels:
-          xml &&
-          [...xml.querySelectorAll("level")].map((level) => ({
-            width: level.getAttribute("tiledimagewidth"),
-            url: level.querySelector("flat")?.getAttribute("url"),
-          })),
       };
     });
     assert.equal(result.unsafeCalls, 0, mode);
     assert.equal(result.networkCalls, 0, mode);
+    assert.deepEqual(result.handles, []);
     if (mode !== "normalized") {
       assert.deepEqual(result.inputs, [], mode);
       return;
     }
     assert.equal(result.inputs.length, 1);
-    assert.equal(result.malformedXml, false);
-    assert.equal(result.baseindex, "0");
-    assert.deepEqual(result.levels, [
-      { width: "256", url: `${origin}/images/small/%h-%v.png` },
-      { width: "512", url: `${origin}/images/large/%00h-%v.png?sig=exact+value&v=two` },
+    const [{ page_url, entries }] = result.inputs;
+    assert.equal(page_url, page.url());
+    assert.equal(entries.length, 1);
+    const [{ kind, source }] = entries;
+    assert.equal(kind, "loaded");
+    assert.equal(source.protocol, "krpano");
+    assert.equal(source.base_index, 0);
+    assert.deepEqual(source.levels, [
+      {
+        width: 256,
+        height: 256,
+        shapes: [{ kind: "flat", url: `${origin}/images/small/%h-%v.png` }],
+      },
+      {
+        width: 512,
+        height: 512,
+        shapes: [{ kind: "flat", url: `${origin}/images/large/%00h-%v.png?sig=exact+value&v=two` }],
+      },
     ]);
   });
 }

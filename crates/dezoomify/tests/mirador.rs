@@ -5,7 +5,7 @@ use dezoomify::core::{DiscoveredEntry, registry_for};
 use dezoomify::model::DiscoveryInputKind;
 
 #[test]
-fn declared_manifest_precedes_a_loaded_snapshot_also_seen_in_network_history() {
+fn supplied_info_json_fills_its_manifest_canvas_without_another_read() {
     const PAGE: &str = "https://iiif.nichibun.ac.jp/YSD/detail/002463024.html";
     const MANIFEST: &str = "https://iiif.nichibun.ac.jp/IIIF/manifest/YSD/002463024.json";
     const INFO: &str =
@@ -34,13 +34,10 @@ fn declared_manifest_precedes_a_loaded_snapshot_also_seen_in_network_history() {
         },
     );
     let catalog = catalog.unwrap();
-    assert_eq!(catalog.entries().len(), 2);
-    assert!(
-        catalog
-            .entries()
-            .iter()
-            .all(|entry| matches!(entry, DiscoveredEntry::Deferred(_)))
-    );
+    assert!(matches!(
+        catalog.entries(), [DiscoveredEntry::Ready(front), DiscoveredEntry::Deferred(back)]
+        if front.source_url.as_deref() == Some(INFO) && back.uri.ends_with("_u.tif/info.json")
+    ));
     assert_eq!(requests.len(), 1);
 }
 

@@ -65,15 +65,14 @@ async function tileResponse(route) {
   });
 }
 
-async function acquireTiles(page, input, mode) {
-  const source = input.viewer;
+async function acquireTiles(page, source, mode) {
   const pixel = mode === "authenticated" ? [0, 0, 0, 255] : [23, 87, 151, 255];
   // Read the full-resolution grid and one fractional-size lower level.
   const levels = source.levels.filter((grid) => [8, 10].includes(grid.level));
   for (const grid of levels) {
     for (let row = 0; row < grid.grid_size.height; row++) {
       for (let column = 0; column < grid.grid_size.width; column++) {
-        await acquireTile(page, input.url, source, grid, column, row, pixel);
+        await acquireTile(page, page.url(), source, grid, column, row, pixel);
       }
     }
   }
@@ -130,30 +129,30 @@ async function checkObservation(page, runtime, mode) {
     ]);
     return;
   }
-  assert.equal(
-    result.inputs.length,
-    expectedImages(runtime, mode),
-    JSON.stringify(result.diagnostics),
-  );
-  const live = result.inputs.filter((input) => input.kind === "observed-viewer");
+  const entries = result.inputs.flatMap(({ page_url, entries }) => {
+    assert.equal(page_url, page.url());
+    return entries;
+  });
+  assert.equal(result.inputs.length, entries.length ? 1 : 0, "one catalog per viewer");
+  assert.equal(entries.length, expectedImages(runtime, mode), JSON.stringify(result.diagnostics));
+  for (const entry of entries) assert.equal(entry.kind, "loaded");
+  const live = entries.filter(({ source }) => source.protocol === "loader");
   if (mode === "authenticated") assert.equal(live.length, 1);
   if (["custom", "expando", "global", "multi", "ajax", "authenticated"].includes(mode)) {
-    for (const input of live) await acquireTiles(page, input, mode);
+    for (const { source } of live) await acquireTiles(page, source, mode);
   }
-  for (const input of live) {
-    await checkSession(page, input, mode);
-  }
-  for (const input of result.inputs.filter((input) => input.kind === "observed-metadata")) {
-    checkMetadata(input, mode);
+  for (const { source } of live) await checkSession(page, source, mode);
+  if (["iiif", "zoomify", "query"].includes(mode)) assert.equal(live.length, 0);
+  for (const entry of entries) {
+    if (entry.source.protocol !== "loader") checkMetadata(entry, mode);
   }
   assert.equal(await page.evaluate(() => window.viewportUnchanged()), true);
 }
 
-async function checkSession(page, input, mode) {
-  const source = input.viewer;
+async function checkSession(page, source, mode) {
   const request = {
     handle: source.handle,
-    source_url: input.url,
+    source_url: page.url(),
     level: 10,
     column: 0,
     row: 0,
@@ -178,20 +177,22 @@ async function checkSession(page, input, mode) {
   assert.equal(retired.error.blocked_reason, "source-document-lost");
 }
 
-function checkMetadata(input, mode) {
+function checkMetadata({ source, descriptor_url }, mode) {
+  assert.deepEqual(source.size, { width: 513, height: 385 });
   if (mode === "zoomify") {
-    assert.match(input.contents, /WIDTH="513" HEIGHT="385"/);
-    assert.match(input.url, /\/zoomify\/ImageProperties.xml$/);
+    assert.equal(source.protocol, "zoomify");
+    assert.equal(source.base, "https://viewer.fixture.test/zoomify/");
+    assert.equal(descriptor_url, undefined);
   } else if (mode === "iiif") {
-    const metadata = JSON.parse(input.contents);
-    assert.deepEqual([metadata.width, metadata.height], [513, 385]);
-    assert.deepEqual(metadata.tiles, [{ width: 256, height: 256, scaleFactors: [1, 2, 4] }]);
+    assert.equal(source.protocol, "iiif");
+    assert.equal(source.id, "https://viewer.fixture.test/iiif");
+    assert.equal(descriptor_url, undefined);
+    assert.deepEqual(source.tiles, [{ width: 256, height: 256, scale_factors: [1, 2, 4] }]);
   } else {
-    const image = JSON.parse(input.contents).Image;
-    assert.deepEqual(image.Size, { Width: 513, Height: 385 });
+    assert.equal(source.protocol, "dzi");
     if (mode === "query")
       assert.equal(
-        image.Url,
+        source.base,
         "https://viewer.fixture.test/imageproxy.aspx?&filename=objectimages/image_files/",
       );
   }

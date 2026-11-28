@@ -3,9 +3,11 @@
 //! occupy the bounded stream. Permissions are deferred until accessible work ends.
 
 use super::*;
-use crate::viewer;
 use futures_util::{FutureExt, StreamExt, stream::FuturesUnordered};
 use std::collections::{BTreeMap, BTreeSet};
+
+mod viewers;
+use viewers::Viewers;
 
 #[derive(Clone)]
 enum Read {
@@ -33,6 +35,7 @@ struct Branch {
     history: Vec<ReadResource>,
     canonical_uri: Option<String>,
     observation: bool,
+    passive: bool,
 }
 
 struct Pending {
@@ -44,7 +47,7 @@ struct Pending {
 #[derive(Clone)]
 struct Supplied {
     bytes: Arc<Vec<u8>>,
-    snapshot: bool,
+    observed_metadata: bool,
 }
 
 #[derive(Default)]
@@ -57,6 +60,32 @@ struct Resource {
 }
 
 impl Resource {
+    fn supply(
+        &mut self,
+        contents: Option<Vec<u8>>,
+        observed_metadata: bool,
+        refresh: bool,
+    ) -> bool {
+        let Some(bytes) = contents else { return false };
+        if let Some(old) = &self.supplied {
+            let replace = match (old.observed_metadata, observed_metadata) {
+                // A rescan cannot demote a supplied source to passive metadata.
+                (false, true) => false,
+                (true, false) => true,
+                _ => refresh && *old.bytes != bytes,
+            };
+            if !replace {
+                return false;
+            }
+        }
+        self.supplied = Some(Supplied {
+            bytes: Arc::new(bytes),
+            observed_metadata,
+        });
+        self.state = State::Queued;
+        true
+    }
+
     fn priority(&self) -> Option<Priority> {
         self.waiting
             .iter()
@@ -71,8 +100,8 @@ struct Search {
     ready: Vec<Branch>,
     catalogs: Vec<(Priority, DiscoveryCatalog)>,
     observations: BTreeMap<usize, (Priority, DiscoveryCatalog)>,
-    /// A rescan can return the same job-owned loader more than once.
-    observed: BTreeSet<String>,
+    viewers: Viewers,
+    declared: BTreeMap<String, Specificity>,
     diagnostics: Vec<CandidateDiagnostic>,
     order: usize,
     attempted: usize,
@@ -80,15 +109,56 @@ struct Search {
 }
 
 impl Search {
+    fn start<O>(
+        target: DiscoveryTarget,
+        specs: &[FormatSpec],
+        observe: O,
+    ) -> Result<(Self, Option<O>), DiscoveryError> {
+        let (inputs, plans, observer) = match target {
+            DiscoveryTarget::Page(inputs) => (inputs, Default::default(), Some(observe)),
+            DiscoveryTarget::Selected { uri, images } => {
+                (vec![DiscoveryInput::new(uri)], images, None)
+            }
+        };
+        let mut search = Self {
+            viewers: Viewers::new(plans),
+            ..Default::default()
+        };
+        search.inputs(inputs, specs, false)?;
+        Ok((search, observer))
+    }
+
+    async fn observe<O, OFut>(
+        &mut self,
+        observer: Option<&O>,
+        specs: &[FormatSpec],
+        interaction: Interaction,
+    ) -> Result<bool, DiscoveryError>
+    where
+        O: Fn(Interaction) -> OFut,
+        OFut: std::future::Future<Output = Result<Vec<DiscoveryInput>, Error>>,
+    {
+        let Some(observer) = observer else {
+            return Ok(false);
+        };
+        let inputs = observer(interaction)
+            .await
+            .map_err(|error| DiscoveryError::Host(Box::new(error)))?;
+        self.inputs(inputs, specs, true)
+    }
+
     fn inputs(
         &mut self,
         mut inputs: Vec<DiscoveryInput>,
         specs: &[FormatSpec],
         refresh: bool,
     ) -> Result<bool, DiscoveryError> {
-        // Keep concrete metadata ahead of equally specific loader snapshots,
-        // and prefer an explicit source's body over duplicate passive content.
+        // Input order breaks ties between peers; explicit sources precede
+        // passive roots at the same specificity.
         inputs.sort_by_cached_key(|input| {
+            let DiscoveryInput::Resource(input) = input else {
+                return (Specificity::Medium, true);
+            };
             let specificity = if input.kind == DiscoveryInputKind::ObservedResource {
                 specs
                     .iter()
@@ -98,76 +168,52 @@ impl Search {
             } else {
                 input_specificity(input)
             };
-            (
-                specificity,
-                input.kind != DiscoveryInputKind::Source,
-                input.kind == DiscoveryInputKind::ObservedViewer,
-            )
+            (specificity, input.kind != DiscoveryInputKind::Source)
         });
         let previous = self.ready.len();
-        for mut input in inputs {
-            if input.kind == DiscoveryInputKind::ObservedViewer {
-                let Some((index, spec)) = specs
-                    .iter()
-                    .enumerate()
-                    .find(|(_, spec)| spec.name() == viewer::SPEC.name())
-                else {
-                    continue;
-                };
-                let Some(pyramid) = input.viewer.take() else {
-                    continue;
-                };
-                if !self.observed.insert(pyramid.handle.clone()) {
-                    continue;
+        let mut observed = false;
+        for input in inputs {
+            match input {
+                DiscoveryInput::Resource(input) => {
+                    let specificity = input_specificity(&input);
+                    self.root(
+                        input,
+                        specs,
+                        Priority(specificity, 0, self.order, 0),
+                        refresh,
+                    );
                 }
-                let priority = Priority(Specificity::Medium, 1, self.order, index);
-                self.order += 1;
-                match viewer::compile_pyramid(&input.url, pyramid) {
-                    Ok(parsed) => self.ready.push(Branch {
-                        spec: *spec,
-                        // Preserve the old one-read ranking: concrete metadata
-                        // still precedes live loaders at the same specificity.
-                        priority,
-                        parsed,
-                        history: Vec::new(),
-                        canonical_uri: Some(input.url),
-                        observation: true,
-                    }),
-                    Err(error) => self.rejected(*spec, error)?,
+                DiscoveryInput::Viewer(catalog) => {
+                    observed |= self.viewers.observe(catalog, specs, |spec, error| {
+                        record_diagnostic(&mut self.diagnostics, spec, error)
+                    })?;
                 }
-                continue;
             }
-            let specificity = input_specificity(&input);
-            self.root(
-                input,
-                specs,
-                Priority(specificity, 0, self.order, 0),
-                refresh,
-            );
         }
-        Ok(self.ready.len() > previous)
+        Ok(observed || self.ready.len() > previous)
     }
 
     fn root(
         &mut self,
-        input: DiscoveryInput,
+        input: ResourceInputBytes,
         specs: &[FormatSpec],
         mut rank: Priority,
         refresh: bool,
     ) {
+        if input.kind == DiscoveryInputKind::ObservedMetadata
+            && (input.contents.as_ref().is_none_or(Vec::is_empty)
+                || crate::viewer::address(&input.url).is_err())
+        {
+            return;
+        }
         let request = Request::new(&input.url);
         let entry = self.resources.entry(request.clone()).or_default();
-        let snapshot = input.kind == DiscoveryInputKind::ObservedMetadata;
-        let changed = input.contents.as_ref().is_some_and(|bytes| {
-            entry
-                .supplied
-                .as_ref()
-                .is_none_or(|old| *old.bytes != *bytes || (old.snapshot && !snapshot))
-        }) && (refresh || entry.supplied.is_none());
+        let observed_metadata = input.kind == DiscoveryInputKind::ObservedMetadata;
         let retry = refresh
             && input.contents.is_none()
             && matches!(entry.state, State::Complete(_))
             && entry.supplied.is_none();
+        let changed = entry.supply(input.contents, observed_metadata, refresh);
         if let Some(previous) = entry.root {
             rank.2 = previous.2;
             if rank >= previous && !changed && !retry {
@@ -178,13 +224,7 @@ impl Search {
             self.order += 1;
         }
         entry.root = Some(rank);
-        if changed || retry {
-            if changed {
-                entry.supplied = input.contents.map(|bytes| Supplied {
-                    bytes: Arc::new(bytes),
-                    snapshot,
-                });
-            }
+        if retry {
             entry.state = State::Queued;
         }
         let url_strength = specs
@@ -218,7 +258,8 @@ impl Search {
                 parsed: ParsedResource::Follow(request.clone()),
                 history: Vec::new(),
                 canonical_uri: None,
-                observation: snapshot,
+                observation: observed_metadata,
+                passive: input.kind == DiscoveryInputKind::ObservedResource,
             });
         }
     }
@@ -226,7 +267,16 @@ impl Search {
     /// Advance every decoder that can run without a resource read.
     fn advance(&mut self) -> Result<(), DiscoveryError> {
         while let Some(mut branch) = self.ready.pop() {
-            let result = branch.prepare();
+            let result = branch.prepare(|request| {
+                request.headers.is_empty()
+                    && (self.viewers.declares(&request.uri)
+                        || self.viewers.cached(&request.uri).is_some())
+                    && (self.viewers.replaces_document(&request.uri)
+                        || self
+                            .resources
+                            .get(request)
+                            .is_none_or(|entry| entry.supplied.is_none()))
+            });
             match result {
                 Ok(Some((request, decoder, canonical))) => {
                     if branch.history.iter().any(|read| read.request == request) {
@@ -290,7 +340,17 @@ impl Search {
                     self.observations.insert(priority.2, (priority, catalog));
                 }
             }
-            Ok(catalog) => self.catalogs.push((priority, catalog)),
+            Ok(catalog) => {
+                for entry in catalog.entries() {
+                    if let crate::core::DiscoveredEntry::Deferred(resource) = entry {
+                        self.declared
+                            .entry(resource.uri.clone())
+                            .and_modify(|rank| *rank = (*rank).min(priority.0))
+                            .or_insert(priority.0);
+                    }
+                }
+                self.catalogs.push((priority, catalog));
+            }
             Err(error) => self.rejected(branch.spec, error)?,
         }
         Ok(())
@@ -316,13 +376,13 @@ impl Search {
             }
             Err(error) => Err(error),
         };
-        let snapshot_order = response
+        let observation_order = response
             .as_ref()
-            .is_ok_and(|response| response.snapshot)
+            .is_ok_and(|response| response.observed_metadata)
             .then(|| {
                 self.resources[&request]
                     .root
-                    .expect("supplied snapshot root")
+                    .expect("supplied metadata root")
                     .2
             });
         let record = ReadResource { request, response };
@@ -332,9 +392,7 @@ impl Search {
         pending.branch.history.push(record);
         match parsed {
             Ok(parsed) => {
-                // Every consumer of a reconstructed snapshot shares its
-                // evidence strength and catalog identity, including tile roots.
-                if let Some(order) = snapshot_order {
+                if let Some(order) = observation_order {
                     pending.branch.priority.0 = pending.branch.priority.0.max(Specificity::Medium);
                     pending.branch.priority.2 = order;
                     pending.branch.observation = true;
@@ -388,7 +446,11 @@ impl Search {
             };
             if supported {
                 self.root(
-                    DiscoveryInput::new(uri).with_kind(DiscoveryInputKind::ObservedDocument),
+                    ResourceInputBytes {
+                        url: uri,
+                        kind: DiscoveryInputKind::ObservedDocument,
+                        contents: None,
+                    },
                     specs,
                     Priority(Specificity::Medium, depth, self.order, 0),
                     false,
@@ -402,7 +464,45 @@ impl Search {
             .iter()
             .chain(self.observations.values())
             .map(|(rank, _)| rank.0)
+            .chain((!self.viewers.is_empty()).then_some(Specificity::Medium))
             .min()
+    }
+
+    /// Viewer declarations and ready plans can arrive after a tile or page has
+    /// already queued a descriptor read. Settle those continuations before
+    /// admitting I/O. Ranges and other header-specific reads still need bytes.
+    fn reuse_descriptors(&mut self) {
+        for (request, entry) in &mut self.resources {
+            if entry.waiting.is_empty() || !request.headers.is_empty() {
+                continue;
+            }
+            let uri = &request.uri;
+            if entry.supplied.is_some() && !self.viewers.replaces_document(uri) {
+                continue;
+            }
+            if self.viewers.declares(uri) || self.viewers.cached(uri).is_some() {
+                // An auxiliary response used by a context-dependent decoder
+                // cannot be replaced with a whole image at the same URL.
+                let whole = |p: &Pending| p.decoder.is_none() || p.canonical;
+                if !self.viewers.declares(uri)
+                    && let Some(image) = self.viewers.cached(uri)
+                    && let Some(rank) = entry
+                        .waiting
+                        .iter()
+                        .filter(|p| whole(p))
+                        .map(|p| p.branch.priority)
+                        .min()
+                {
+                    let entry = crate::core::DiscoveredEntry::Ready(image.clone());
+                    self.catalogs.push((rank, DiscoveryCatalog::new([entry])));
+                }
+                entry.waiting.retain(|p| !whole(p));
+            } else if let Some(strength) = self.declared.get(uri) {
+                entry.waiting.retain(|pending| {
+                    !pending.branch.passive || pending.branch.priority.0 < *strength
+                });
+            }
+        }
     }
 
     fn settled(&self) -> bool {
@@ -414,36 +514,20 @@ impl Search {
         })
     }
 
-    fn catalog(self) -> DiscoveryCatalog {
+    fn catalog(self) -> DiscoveryResult {
         let specificity = self.specificity().expect("settled result");
         let mut catalogs: Vec<_> = self
             .catalogs
             .into_iter()
             .filter(|(rank, _)| rank.0 == specificity)
             .collect();
-        if catalogs.is_empty() {
-            return DiscoveryCatalog::new(
-                self.observations
-                    .into_values()
-                    .filter(|(rank, _)| rank.0 == specificity)
-                    .flat_map(|(_, catalog)| catalog.into_entries()),
-            );
-        }
         catalogs.sort_by_key(|(rank, _)| *rank);
-        let mut seen = Vec::new();
-        let mut entries = Vec::new();
-        for (_, catalog) in catalogs {
-            let previous = seen.len();
-            let public = catalog.public_catalog();
-            for (entry, choice) in catalog.into_entries().into_iter().zip(public.entries) {
-                // Preserve repeated canvases within a declared catalog.
-                if !seen[..previous].contains(&choice) {
-                    seen.push(choice);
-                    entries.push(entry);
-                }
-            }
-        }
-        DiscoveryCatalog::new(entries)
+        self.viewers.reconcile(
+            catalogs
+                .into_iter()
+                .chain(self.observations.into_values())
+                .map(|(_, catalog)| catalog),
+        )
     }
 
     /// Admit only peers of the strongest pending remote work. Local reads are
@@ -493,34 +577,40 @@ impl Search {
         None
     }
 
-    async fn read_supplied<P, PFut>(
+    async fn settle_local<P, PFut>(
         &mut self,
-        request: Request,
         limit: usize,
         specs: &[FormatSpec],
-        selectors: Vec<String>,
+        selectors: &[String],
         parse_html: &P,
     ) -> Result<(), DiscoveryError>
     where
         P: Fn(HtmlQuery) -> PFut,
         PFut: std::future::Future<Output = Result<HtmlDocument, Error>>,
     {
-        if !self.admit(&request, limit) {
-            return Ok(());
+        loop {
+            self.advance()?;
+            self.reuse_descriptors();
+            let Some(request) = self.next(true) else {
+                return Ok(());
+            };
+            if !self.admit(&request, limit) {
+                continue;
+            }
+            let supplied = self.resources[&request]
+                .supplied
+                .clone()
+                .expect("local bytes");
+            let result = parse(
+                supplied.bytes,
+                None,
+                supplied.observed_metadata,
+                selectors.to_vec(),
+                parse_html,
+            )
+            .await;
+            self.complete(request, result, specs)?;
         }
-        let supplied = self.resources[&request]
-            .supplied
-            .clone()
-            .expect("local bytes");
-        let result = parse(
-            supplied.bytes,
-            None,
-            supplied.snapshot,
-            selectors,
-            parse_html,
-        )
-        .await;
-        self.complete(request, result, specs)
     }
 
     fn failure(self) -> DiscoveryError {
@@ -547,13 +637,19 @@ impl Search {
 }
 
 impl Branch {
-    fn prepare(&mut self) -> Result<Option<(Request, Option<Decoder>, bool)>, DiscoveryError> {
+    fn prepare(
+        &mut self,
+        known: impl Fn(&Request) -> bool,
+    ) -> Result<Option<(Request, Option<Decoder>, bool)>, DiscoveryError> {
         let mut parsed = std::mem::replace(
             &mut self.parsed,
             ParsedResource::Complete(DiscoveryCatalog::new([])),
         );
         parsed = strip_canonical_source(parsed, &mut self.canonical_uri);
         if let ParsedResource::Follow(request) = parsed {
+            if known(&request) {
+                return Ok(Some((request, None, false)));
+            }
             parsed = self.spec.follow(request)?;
         }
         parsed = strip_canonical_source(parsed, &mut self.canonical_uri);
@@ -636,12 +732,12 @@ fn strip_canonical_source(
     parsed
 }
 
-fn input_specificity(input: &DiscoveryInput) -> Specificity {
+fn input_specificity(input: &ResourceInputBytes) -> Specificity {
     match input.kind {
         DiscoveryInputKind::Source => Specificity::High,
-        DiscoveryInputKind::ObservedMetadata
-        | DiscoveryInputKind::ObservedDocument
-        | DiscoveryInputKind::ObservedViewer => Specificity::Medium,
+        DiscoveryInputKind::ObservedMetadata | DiscoveryInputKind::ObservedDocument => {
+            Specificity::Medium
+        }
         DiscoveryInputKind::ObservedResource => Specificity::Low,
     }
 }
@@ -672,7 +768,7 @@ fn selectors(specs: &[FormatSpec]) -> Vec<String> {
 async fn parse<P, PFut>(
     bytes: Arc<Vec<u8>>,
     final_uri: Option<String>,
-    snapshot: bool,
+    observed_metadata: bool,
     selectors: Vec<String>,
     parse_html: &P,
 ) -> Result<Read, Error>
@@ -688,7 +784,7 @@ where
     Ok(Read::Response(Arc::new(ParsedResponse {
         bytes,
         final_uri,
-        snapshot,
+        observed_metadata,
         html,
         references: OnceLock::new(),
     })))
@@ -725,8 +821,8 @@ where
 /// Discover through matcher evidence and a shared table of bounded resource reads.
 /// Supplied contents and accessible Host observations run before remote fallback.
 /// Collect equally strong source catalogs in discovery priority order, coalescing
-/// overlapping choices across catalogs. Weaker matches and viewer snapshots remain
-/// fallbacks when declared sources are available.
+/// overlapping choices across catalogs. Exact live descriptors fill declared
+/// choices; additional live images retain their viewer order.
 /// Hosts bound response sizes and stop I/O when the owning job is cancelled.
 pub async fn discover<F, Fut, P, PFut, O, OFut>(
     inputs: Vec<DiscoveryInput>,
@@ -744,33 +840,54 @@ where
     O: Fn(Interaction) -> OFut,
     OFut: std::future::Future<Output = Result<Vec<DiscoveryInput>, Error>>,
 {
-    let mut search = Search::default();
-    search.inputs(inputs, specs, false)?;
+    Ok(discover_target(
+        DiscoveryTarget::Page(inputs),
+        specs,
+        limits,
+        fetch,
+        parse_html,
+        observe,
+    )
+    .await?
+    .catalog)
+}
+
+pub(crate) async fn discover_target<F, Fut, P, PFut, O, OFut>(
+    target: DiscoveryTarget,
+    specs: &[FormatSpec],
+    limits: DiscoveryLimits,
+    fetch: F,
+    parse_html: P,
+    observe: O,
+) -> Result<DiscoveryResult, DiscoveryError>
+where
+    F: Fn(Request, Interaction) -> Fut,
+    Fut: std::future::Future<Output = Result<crate::model::ResourceRead, Error>>,
+    P: Fn(HtmlQuery) -> PFut,
+    PFut: std::future::Future<Output = Result<HtmlDocument, Error>>,
+    O: Fn(Interaction) -> OFut,
+    OFut: std::future::Future<Output = Result<Vec<DiscoveryInput>, Error>>,
+{
+    let (mut search, observer) = Search::start(target, specs, observe)?;
+    let observer = observer.as_ref();
+    // A supplied page can already declare a complete catalog. Collect its
+    // accessible live choices before consuming that page or settling it.
+    let mut observed = !search
+        .observe(observer, specs, Interaction::Forbidden)
+        .await?;
     let selectors = selectors(specs);
     let mut active = FuturesUnordered::new();
-    let mut observed = false;
     loop {
-        search.advance()?;
-        if let Some(request) = search.next(true) {
-            search
-                .read_supplied(
-                    request,
-                    limits.resources,
-                    specs,
-                    selectors.clone(),
-                    &parse_html,
-                )
-                .await?;
-            continue;
-        }
+        search
+            .settle_local(limits.resources, specs, &selectors, &parse_html)
+            .await?;
         if search.settled() {
             return Ok(search.catalog());
         }
         if !observed {
-            let inputs = observe(Interaction::Forbidden)
-                .await
-                .map_err(|error| DiscoveryError::Host(Box::new(error)))?;
-            observed = !search.inputs(inputs, specs, true)?;
+            observed = !search
+                .observe(observer, specs, Interaction::Forbidden)
+                .await?;
             continue;
         }
         while active.len() < limits.concurrent.max(1) {
@@ -793,10 +910,10 @@ where
             search.complete(request, result, specs)?;
             continue;
         }
-        let inputs = observe(Interaction::Allowed)
-            .await
-            .map_err(|error| DiscoveryError::Host(Box::new(error)))?;
-        if search.inputs(inputs, specs, true)? {
+        if search
+            .observe(observer, specs, Interaction::Allowed)
+            .await?
+        {
             observed = false;
         } else if !search.allow_blocked() {
             return Err(search.failure());

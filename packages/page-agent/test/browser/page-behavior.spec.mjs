@@ -45,7 +45,15 @@ for (const kind of ["srcdoc", "blob", "http"]) {
     );
     await page.waitForFunction(() => document.querySelector("iframe").contentDocument?.body);
     const frame = page.frames()[1];
-    await mount(frame);
+    await mount(frame, kind === "srcdoc" ? "global" : "closure");
+    if (kind === "srcdoc") {
+      await frame.evaluate(() => {
+        const base = document.createElement("base");
+        base.href = "/inline-book/";
+        document.head.append(base);
+        window.libraryViewer.source.getTileUrl = () => "tiles/0/0_0.png";
+      });
+    }
     await loadModule(page);
     const inputs = await page.evaluate(async () => (await ViewerScanner.scanViewers()).inputs);
     if (kind === "http") {
@@ -56,6 +64,22 @@ for (const kind of ["srcdoc", "blob", "http"]) {
         1,
       );
     } else assert.equal(inputs.length, 1);
+    if (kind === "srcdoc") {
+      const tile = await page.evaluate(async ({ page_url, entries: [{ source }] }) => {
+        try {
+          return await ViewerScanner.readViewerTile(
+            { handle: source.handle, source_url: page_url, level: 0, column: 0, row: 0 },
+            { width: 1, height: 1 },
+          );
+        } finally {
+          ViewerScanner.releaseViewerTiles([source.handle]);
+        }
+      }, inputs[0]);
+      assert.deepEqual(tile, {
+        ok: true,
+        url: "https://viewer.fixture.test/inline-book/tiles/0/0_0.png",
+      });
+    }
   });
 }
 

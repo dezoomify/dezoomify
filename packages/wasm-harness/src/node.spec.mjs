@@ -113,25 +113,32 @@ test("async Host reads binary metadata and saves the full selected image", async
 
 test("viewer acquisition retries transport failures and keeps internal exceptions fatal", async () => {
   const sourceUrl = "https://iiif.nichibun.test/viewer";
+  const descriptorUrl = "https://images.test/plate.dzi";
   const size = { width: 256, height: 256 };
   const pixel = [1, 2, 3, 255];
   const rgba = new Uint8Array(size.width * size.height * 4);
   rgba.set(pixel);
   const observation = {
-    kind: "observed-viewer",
-    url: sourceUrl,
-    viewer: {
-      handle: "job-viewer",
-      levels: [
-        {
-          level: 7,
-          size,
-          tile_size: size,
-          overlap: { width: 0, height: 0 },
-          grid_size: { width: 1, height: 1 },
+    page_url: sourceUrl,
+    entries: [
+      {
+        kind: "loaded",
+        descriptor_url: descriptorUrl,
+        source: {
+          protocol: "loader",
+          handle: "job-viewer",
+          levels: [
+            {
+              level: 7,
+              size,
+              tile_size: size,
+              overlap: { width: 0, height: 0 },
+              grid_size: { width: 1, height: 1 },
+            },
+          ],
         },
-      ],
-    },
+      },
+    ],
   };
   const network = new NetworkError("Image load aborted", { transport: "browser-session" });
   const http = (status) =>
@@ -150,6 +157,7 @@ test("viewer acquisition retries transport failures and keeps internal exception
     let attempts = 0,
       saved = false;
     const painted = [];
+    const selected = new Set();
     const platform = new BrowserHost({
       signal: new AbortController().signal,
       selectionLimits: { maxWidth: 1024, maxHeight: 1024, maxArea: 1048576 },
@@ -183,12 +191,14 @@ test("viewer acquisition retries transport failures and keeps internal exception
       decoder: { dispose() {}, async settle() {} },
       chooseImage: async () => 0,
       approveRetry: async () => assert.fail("one automatic retry is sufficient"),
-      onProgress() {},
+      onProgress({ source_url }) {
+        if (source_url) selected.add(source_url);
+      },
     });
     // Node has no DOM; typed viewer grids need no HTML projection.
     platform.parseHtml = async () => ({});
     const job = wasm.dezoomify(
-      [{ url: sourceUrl }, observation],
+      [{ url: sourceUrl, contents: "<html></html>" }, observation],
       { max_concurrent: 1, max_retries: 1, retry_base_delay_ms: 1 },
       platform,
     );
@@ -213,7 +223,54 @@ test("viewer acquisition retries transport failures and keeps internal exception
       assert.equal(saved, false);
       assert.deepEqual(painted, []);
     }
+    assert.deepEqual([...selected], [descriptorUrl]);
   }
+});
+
+test("the current Google Arts catalog supersedes the previous artwork in the page HTML", async () => {
+  const page = "https://artsandculture.google.com/asset/painting/current";
+  const oldPage = readFileSync(
+    path.join(
+      root,
+      "testdata/scenarios/rs-core/formats/payloads/google_arts_and_culture/page_source.html",
+    ),
+    "utf8",
+  );
+  const entry = {
+    kind: "loaded",
+    source: {
+      protocol: "google-arts",
+      asset_id: "current",
+      title: "Current artwork",
+      base_url: "https://images.test/ci/current",
+      token: "",
+      tile_info:
+        '<TileInfo tile_width="256" tile_height="256"><pyramid_level num_tiles_x="1" num_tiles_y="1" empty_pels_x="0" empty_pels_y="0"/></TileInfo>',
+    },
+  };
+  let choices;
+  const platform = host({
+    async chooseImage(catalog) {
+      choices = catalog.entries;
+      throw { kind: "cancelled" };
+    },
+  });
+  await assert.rejects(
+    wasm.dezoomify(
+      [
+        { url: page, contents: oldPage },
+        { page_url: page, entries: [entry] },
+      ],
+      options,
+      platform,
+    ),
+    { kind: "cancelled" },
+  );
+  assert.deepEqual(
+    choices.map(({ title, observedOn }) => [title, observedOn]),
+    [["Current artwork", page]],
+  );
+  assert.deepEqual(platform.observed.reads, []);
 });
 
 test("Gallica viewer and manifest save the largest fitting IIIF resolution without an advertised pyramid", async () => {
@@ -350,7 +407,7 @@ test("additional observations finish the same WASM invocation after inert discov
         ? []
         : [
             {
-              url: "https://viewer.example/#loaded",
+              url: "https://viewer.example/painting.dzi",
               kind: "observed-metadata",
               contents: new TextDecoder().decode(document),
             },

@@ -116,7 +116,10 @@ function stagePackage(
   return zip;
 }
 
-async function startFixtureServer(workDir, { cors = true } = {}) {
+async function startFixtureServer(
+  workDir,
+  { cors = true, scenariosDir = path.join(REPO_ROOT, "testdata/scenarios") } = {},
+) {
   const staticDir = path.join(workDir, "static");
   cpSync(STATIC_DIR, staticDir, { recursive: true });
   for (const name of ["memory-krpano.html", "private-runtime.js"]) {
@@ -148,7 +151,7 @@ async function startFixtureServer(workDir, { cors = true } = {}) {
     "--write-address",
     addrFile,
     "--scenarios-dir",
-    path.join(REPO_ROOT, "testdata/scenarios"),
+    scenariosDir,
     "--static-dir",
     staticDir,
     "--request-log",
@@ -255,7 +258,7 @@ async function waitForVisible(page, selector, label) {
 }
 
 async function chromiumJobContext(base, work, options) {
-  const shared = options.scenario?.startsWith("fixtures/");
+  const shared = options.matrix;
   let context = shared ? matrixChromium : null;
   if (!context) {
     const sessionWork = shared ? path.join(fixtureWork, "chromium") : work;
@@ -274,7 +277,7 @@ async function chromiumJobContext(base, work, options) {
 }
 
 async function runChromiumJob(base, work, { logFile = fixtureServer.logFile, ...options } = {}) {
-  const shared = options.scenario?.startsWith("fixtures/");
+  const shared = options.matrix;
   const context = await chromiumJobContext(base, work, options);
   // Browser-level events also see downloads from job tabs before Playwright
   // has attached its page observer. Tiny fixtures can finish that quickly.
@@ -338,13 +341,18 @@ async function runChromiumJob(base, work, { logFile = fixtureServer.logFile, ...
     const driverPage = await chromiumDriverPage(context, serviceWorker, options);
     const jobPage = await waitForJobPage(context);
     await grantChromiumFrame(context, jobPage, extensionId, options);
-    if (options.beforeCompletion) await options.beforeCompletion(jobPage);
-    if (options.scenario?.startsWith("fixtures/"))
+    await options.beforeCompletion?.(jobPage);
+    if (shared)
       await jobPage.waitForFunction(chooseFixtureImages, options.choice ?? 0, { timeout: 60000 });
     if (options.expectFailure) {
       await waitForVisible(jobPage, ".dz-error-section", "failed acquisition");
       assert.equal(downloads.length, 0, "a failed acquisition publishes no download");
       assert.equal(await jobPage.locator("[data-dz-retry-choice]").count(), 0);
+      return null;
+    }
+    if (options.manualSave) {
+      await waitForVisible(jobPage, "#dz-btn-save", "assembled image ready to save");
+      assert.equal(downloads.length, 0);
       return null;
     }
     const download = await Promise.race([
@@ -569,7 +577,7 @@ async function grantFirefoxJobAccess(driver) {
 
 async function runFirefoxJob(base, work, { logFile = fixtureServer.logFile, ...runOptions } = {}) {
   const logOffset = existsSync(logFile) ? readFileSync(logFile, "utf8").length : 0;
-  const shared = runOptions.scenario?.startsWith("fixtures/");
+  const shared = runOptions.matrix;
   const sessionWork = shared ? path.join(fixtureWork, "firefox") : work;
   const binary = findFirefoxBinary();
   assert.ok(binary, "no Firefox binary found; set DEZOOMIFY_FIREFOX_BIN");
@@ -658,7 +666,7 @@ async function runFirefoxJob(base, work, { logFile = fixtureServer.logFile, ...r
 }
 
 async function chooseFirefoxFixture(driver, options) {
-  if (!options.scenario?.startsWith("fixtures/")) return;
+  if (!options.matrix) return;
   await findFirefoxTab(driver, "/job.html#sourceTabId=");
   await driver.wait(() => driver.executeScript(chooseFixtureImages, options.choice ?? 0), 60000);
 }
@@ -733,6 +741,7 @@ test("packaged browser format matrices", { concurrency: 2 }, async (matrix) => {
               try {
                 assertSavedPyramid(
                   await run(fixtureServer.base, work, {
+                    matrix: true,
                     scenario: `fixtures/${fixture.name}`,
                     fixtureInput: browserFixtureInput(fixture),
                     choice: fixture.choice,
@@ -1007,6 +1016,76 @@ test("chromium: gallery viewers reach the image chooser together", {
   }
 });
 
+for (const [selected, behavior] of [
+  ["plate", "saves the open page without rereading its descriptor"],
+  ["appendix", "resolves only the selected unopened descriptor"],
+]) {
+  test(`chromium: OpenSeadragon book ${behavior}`, {
+    timeout: 180000,
+  }, async (t) => {
+    const work = mkdtempSync(path.join(tmpdir(), "dezoomify-osd-book-"));
+    let server;
+    t.after(() => {
+      server?.proc.kill();
+      rmSync(work, { recursive: true, force: true });
+    });
+    server = await startFixtureServer(work, {
+      scenariosDir: path.join(HERE, "openseadragon-book"),
+    });
+    const root = "/fixtures/openseadragon-book/";
+    const requests = (pattern) =>
+      newFixtureEvents(server.logFile, 0).flatMap(({ path, query, status }) => {
+        const resource =
+          path === `${root}image` ? new URLSearchParams(query).get("Deepzoom") : path;
+        return resource && pattern.test(resource) ? [`${status} ${resource}`] : [];
+      });
+    const descriptors = /\.dzi$/;
+    const loadedTiles = /\/plate\.jp2_files\/9\//;
+    const opened = ["200 /book/plate.jp2.dzi"];
+    const output = await runChromiumJob(server.base, work, {
+      scenario: "fixtures/openseadragon-book",
+      logFile: server.logFile,
+      manualSave: selected === "appendix",
+      beforeStart: (context) =>
+        context.route(
+          (url) => /^https?:$/.test(url.protocol) && url.origin !== server.base,
+          (route) => route.abort("blockedbyclient"),
+        ),
+      async beforeCompletion(job) {
+        await waitForVisible(job, ".dz-image-picker", "book image chooser");
+        const rows = job.getByRole("list", { name: "Choose an image" }).getByRole("listitem");
+        const labels = await rows.allInnerTexts();
+        const book = ["cover", "plate", "appendix"];
+        assert.equal(labels.length, book.length, labels.join("\n"));
+        for (const [index, page] of book.entries())
+          assert.ok(
+            labels[index].includes(`${server.base}${root}image?Deepzoom=/book/${page}.jp2.dzi`),
+            labels[index],
+          );
+        assert.deepEqual(requests(descriptors), opened, "only the reader opened its initial page");
+        assert.deepEqual(requests(loadedTiles), [], "the small viewport needs no full-size tiles");
+        await rows.nth(book.indexOf(selected)).getByRole("button").click();
+      },
+    });
+    if (selected === "plate") {
+      assertPng(output);
+      assert.deepEqual(requests(descriptors), opened, "the selected plate reused its live source");
+      assert.deepEqual(
+        new Set(requests(loadedTiles)),
+        new Set(
+          ["0_0", "0_1", "1_0", "1_1"].map((cell) => `200 /book/plate.jp2_files/9/${cell}.png`),
+        ),
+      );
+    } else {
+      assert.deepEqual(requests(descriptors), [...opened, "200 /book/appendix.jp2.dzi"]);
+      assert.deepEqual(requests(/\/appendix\.jp2_files\//), [
+        "200 /book/appendix.jp2_files/8/0_0.png",
+      ]);
+      assert.deepEqual(requests(loadedTiles), [], "selecting the appendix leaves the plate alone");
+    }
+  });
+}
+
 test("firefox: the job tab saves a rebuilt image on request", { timeout: 180000 }, async () => {
   const work = mkdtempSync(path.join(tmpdir(), "dezoomify-e2e-firefox-"));
   try {
@@ -1082,21 +1161,27 @@ for (const [browser, runJob] of [
           }),
         );
         const events = newFixtureEvents(server.logFile, offset);
-        assert.equal(
-          events.filter(
-            (e) =>
-              e.path !== "/extension-inputs/pyramid.dzi" &&
-              /info\.json|\.dzi|ImageProperties\.xml/.test(e.path),
-          ).length,
-          0,
+        assert.deepEqual(
+          events
+            .filter(
+              (e) =>
+                e.path !== "/extension-inputs/pyramid.dzi" &&
+                /info\.json|\.dzi|ImageProperties\.xml/.test(e.path),
+            )
+            .map((e) => e.request),
+          [],
           `${type}: no metadata discovery fetch`,
         );
-        if (type === "iip")
-          assert.equal(
-            events.filter((e) => e.path === "/memory-iip" && e.query?.includes("obj=")).length,
-            1,
-            "only the page initializes IIP metadata",
+        if (type === "iip") {
+          const reads = events.filter(
+            (e) => e.path === "/memory-iip" && /(?:^|&)obj=/i.test(e.query),
           );
+          assert.equal(
+            reads.length,
+            1,
+            `only the page initializes IIP metadata: ${reads.map((e) => e.request).join(", ")}`,
+          );
+        }
       }
     } finally {
       server.proc.kill();

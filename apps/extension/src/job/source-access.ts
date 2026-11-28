@@ -20,25 +20,30 @@ import type {
   JobInput,
   ResourceRequest,
   Size,
+  ViewerCatalog,
   ViewerTileRequest,
 } from "@dezoomify/wasm-bindings";
 import type { PublicPath, WxtBrowser } from "wxt/browser";
 import { transportError } from "../runtime/fetch.ts";
 import { findImageDownloadLink, findLoadedImage, type LoadedImage } from "./loaded-image.ts";
-import { cancelSourceFetch, fetchSource, inspectSourceDocument } from "./source-operations.ts";
 import {
-  collectCandidates,
-  mergeSourceInputs,
-  type SourceSnapshot,
-  sourceSnapshotLimits,
-} from "./source-snapshot.ts";
+  isHandle,
+  isRecord,
+  isSourceUrl,
+  loaderHandles,
+  MAX_VIEWER_IMAGES,
+  validSnapshotInputs,
+  viewerCatalogs,
+} from "./scan-inputs.ts";
+import { cancelSourceFetch, fetchSource, inspectSourceDocument } from "./source-operations.ts";
+import { collectCandidates, type SourceSnapshot, sourceSnapshotLimits } from "./source-snapshot.ts";
 import { createViewerChannel, installViewerBridge } from "./viewer-channel.ts";
 
 type SourceApi = Pick<WxtBrowser, "tabs" | "scripting">;
 type SourceFrame = { frameId: number; documentUrl: string; token?: string; documentId?: string };
 type DiagnosticValue = number | boolean | string | string[];
 type MemoryDiagnostics = Record<string, DiagnosticValue>;
-interface CandidateSnapshot extends SourceSnapshot {
+interface CandidateSnapshot extends SourceSnapshot<JobInput> {
   memory?: MemoryDiagnostics;
 }
 type SourceRequest = Parameters<typeof fetchSource>[0];
@@ -60,15 +65,10 @@ const MAX_URL_LENGTH = sourceSnapshotLimits.urlLength;
 const MAX_DOM_BYTES = sourceSnapshotLimits.documentBytes;
 const MAX_BASE64_CHARS = Math.ceil((SOURCE_FETCH_BYTE_LIMIT + 2) / 3) * 4;
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
-
 /** Page replies may name only an ordinary image GET. Credentials and arbitrary
  * headers stay with page loaders; transports still enforce origin permissions. */
 function viewerResource(uri: unknown): ResourceRequest {
-  if (typeof uri !== "string" || uri.length > MAX_URL_LENGTH || !isPublicHttpUrl(uri))
-    throw new InternalError("Invalid viewer tile URL");
+  if (!isSourceUrl(uri)) throw new InternalError("Invalid viewer tile URL");
   const url = new URL(uri);
   if (url.username || url.password) throw new InternalError("Viewer tile URL contains credentials");
   return { uri, headers: [], purpose: "tile" };
@@ -106,58 +106,14 @@ function sameDocumentUrl(a: string, b: string): boolean {
   }
 }
 
-function validCandidate(value: unknown): value is JobInput {
-  if (!isRecord(value) || typeof value.url !== "string") return false;
-  if (
-    value.kind !== undefined &&
-    value.kind !== "source" &&
-    value.kind !== "observed-document" &&
-    value.kind !== "observed-resource" &&
-    value.kind !== "observed-metadata" &&
-    value.kind !== "observed-viewer"
-  )
-    return false;
-  if (value.url.length > MAX_URL_LENGTH || !isPublicHttpUrl(value.url)) return false;
-  if (value.kind === "observed-viewer") return validViewerPayload(value.viewer);
-  if (value.viewer !== undefined) return false;
-  if (value.kind === "observed-metadata" && typeof value.contents !== "string") return false;
-  if (value.contents === undefined) return true;
-  if (typeof value.contents !== "string") return false;
-  return new TextEncoder().encode(value.contents).byteLength <= MAX_DOM_BYTES;
-}
-
-/** Transport bounds only; the core validates the pyramid before any use. */
-function validViewerPayload(viewer: unknown): boolean {
-  return (
-    isRecord(viewer) &&
-    typeof viewer.handle === "string" &&
-    /^[\w-]{1,128}$/.test(viewer.handle) &&
-    Array.isArray(viewer.levels) &&
-    viewer.levels.length > 0 &&
-    viewer.levels.length <= 64
-  );
-}
-
-function validSnapshotInputs(inputs: unknown[]): boolean {
-  for (const [index, input] of inputs.entries()) {
-    if (!validCandidate(input)) return false;
-    if (index === 0) continue;
-    // Only the document carries contents. Memory observations are validated
-    // separately; resource inventory replies cannot multiply document payloads.
-    if (input.contents !== undefined || input.kind !== "observed-resource") return false;
-  }
-  return true;
-}
-
-function validSnapshot(value: unknown, expectedUrl: string): value is CandidateSnapshot {
+function validSnapshot(value: unknown, expectedUrl: string): value is SourceSnapshot {
   return (
     isRecord(value) &&
     value.ok === true &&
-    typeof value.documentUrl === "string" &&
-    isPublicHttpUrl(value.documentUrl) &&
+    isSourceUrl(value.documentUrl) &&
     sameDocumentUrl(value.documentUrl, expectedUrl) &&
     Array.isArray(value.inputs) &&
-    validSnapshotInputs(value.inputs)
+    validSnapshotInputs(value.inputs, value.documentUrl)
   );
 }
 
@@ -223,22 +179,6 @@ function readSourcePayload(
   return { bytes, finalUri: result.url, http: result.status, contentType: result.contentType };
 }
 
-function observedInputs(inputs: unknown[]): JobInput[] {
-  let bytes = 0;
-  const observed: JobInput[] = [];
-  for (const input of inputs) {
-    if (!validCandidate(input)) continue;
-    if (input.kind !== "observed-metadata" && input.kind !== "observed-viewer") continue;
-    const candidate: JobInput =
-      input.kind === "observed-viewer"
-        ? { url: input.url, kind: input.kind, viewer: input.viewer }
-        : { url: input.url, kind: input.kind, contents: input.contents };
-    bytes += new TextEncoder().encode(JSON.stringify(candidate)).byteLength;
-    if (bytes <= 1024 * 1024) observed.push(candidate);
-  }
-  return observed;
-}
-
 function validMemoryValue(value: unknown): value is DiagnosticValue {
   if (typeof value === "number") return Number.isFinite(value) && value >= 0;
   if (typeof value === "boolean") return true;
@@ -270,30 +210,43 @@ function memoryDiagnostics(value: unknown): MemoryDiagnostics | undefined {
     const field = value[key];
     if (validMemoryValue(field)) memory[key] = field;
   }
+  for (const key of ["loaded", "deferred"]) {
+    const count = value[key];
+    if (
+      typeof count === "number" &&
+      Number.isSafeInteger(count) &&
+      count >= 0 &&
+      count <= MAX_VIEWER_IMAGES
+    )
+      memory[key] = count;
+  }
   return memory;
 }
 
-function memoryScanReply(reply: unknown): {
-  observed: JobInput[];
+function memoryScanReply(
+  reply: Record<string, unknown>,
+  pageUrl: string,
+): {
+  observed: ViewerCatalog[];
   images: LoadedImage[];
   memory?: MemoryDiagnostics;
 } {
-  if (!isRecord(reply) || !Array.isArray(reply.inputs) || reply.inputs.length > 100)
+  if (reply.ok !== true || !Array.isArray(reply.inputs) || reply.inputs.length > MAX_VIEWER_IMAGES)
     return { observed: [], images: [] };
+  const observed = viewerCatalogs(reply.inputs, reply.handles, pageUrl);
+  const slots = observed.reduce((total, catalog) => total + catalog.entries.length, 0);
   const images =
-    Array.isArray(reply.images) && reply.images.length <= 100
+    Array.isArray(reply.images) && reply.images.length <= MAX_VIEWER_IMAGES
       ? reply.images
           .filter(
             (image): image is LoadedImage =>
-              validImage(image) &&
-              image !== undefined &&
-              image.url.length <= MAX_URL_LENGTH &&
-              isPublicHttpUrl(image.url),
+              validImage(image) && image !== undefined && isSourceUrl(image.url),
           )
+          .slice(0, MAX_VIEWER_IMAGES - slots)
           .map(({ url, width, height }) => ({ url, width, height }))
       : [];
   return {
-    observed: observedInputs(reply.inputs),
+    observed,
     images,
     memory: memoryDiagnostics(reply.diagnostics),
   };
@@ -538,13 +491,13 @@ export function createSourceAccess(
    * document checks, and the Port handshake confirms the receiving document. */
   async function connectFrameViewerChannel(
     frame: SourceFrame,
-    reply: Record<string, unknown>,
+    pageUrl: string,
+    channelId: unknown,
+    handles: string[],
     signal: AbortSignal | undefined,
     deadlineAt: number,
   ): Promise<void> {
-    const channelId = reply.channelId;
-    if (typeof channelId !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(channelId))
-      throw new InternalError("Invalid viewer channel ID");
+    if (!isHandle(channelId)) throw new InternalError("Invalid viewer channel ID");
     const channel = await bounded(
       async (owned) => {
         await injectUnchecked(
@@ -557,63 +510,47 @@ export function createSourceAccess(
           ...(frame.documentId ? { documentId: frame.documentId } : { frameId: frame.frameId }),
           name: `dezoomify-viewer:${channelId}`,
         });
-        const connected = createViewerChannel(port, frame.documentUrl);
+        const connected = createViewerChannel(port, pageUrl);
+        const abort = () => connected.dispose();
+        owned.addEventListener("abort", abort, { once: true });
         try {
           const ready = await connected.ready;
-          if (
-            !isRecord(ready) ||
-            typeof ready.documentUrl !== "string" ||
-            !sameDocumentUrl(ready.documentUrl, frame.documentUrl)
-          )
-            throw lostFrame(frame);
+          if (!isRecord(ready) || ready.documentUrl !== pageUrl) throw lostFrame(frame);
           return connected;
         } catch (error) {
           connected.dispose();
           throw error;
+        } finally {
+          owned.removeEventListener("abort", abort);
         }
       },
       signal,
       undefined,
       deadlineAt,
     );
-    registerTileHandles(reply.handles, channel);
-  }
-
-  function registerTileHandles(handles: unknown, channel: ViewerChannel) {
-    if (!Array.isArray(handles) || handles.length > 100) return;
-    for (const handle of handles) {
-      if (typeof handle === "string" && /^[\w-]{1,128}$/.test(handle))
-        tileChannels.set(handle, channel);
+    if (handles.some((handle) => tileChannels.has(handle))) {
+      channel.dispose();
+      throw new InternalError("Viewer handle is already bound to another scan");
     }
+    for (const handle of handles) tileChannels.set(handle, channel);
   }
 
   async function scan(signal?: AbortSignal, frame = rootFrame): Promise<CandidateSnapshot> {
     const scanDeadline = Date.now() + timeoutMs;
-    let observed: JobInput[] = [];
+    let reply: unknown;
+    let observed: ViewerCatalog[] = [];
     let images: LoadedImage[] = [];
     let memory: MemoryDiagnostics | undefined;
     try {
-      const reply = await inject(
+      reply = await inject(
         { files: ["/viewer-scanner.js"], world: "MAIN" },
         signal,
         undefined,
         scanDeadline,
         frame,
       );
-      ({ observed, images, memory } = memoryScanReply(reply));
-      if (isRecord(reply) && Array.isArray(reply.handles) && reply.handles.length > 0)
-        await connectFrameViewerChannel(frame, reply, signal, scanDeadline);
     } catch (error) {
-      // A memory scan is optional evidence; source loss/cancellation still
-      // fails the following normal scan through the same lifetime guard.
-      assertLive();
-      signal?.throwIfAborted();
-      memory = {
-        unavailable: true,
-        detail: String(
-          isRecord(error) ? (error.detail ?? error.kind ?? "memory scan failed") : error,
-        ).slice(0, 2048),
-      };
+      memory = unavailable(error);
     }
     const snapshot = await inject(
       { func: collectCandidates, args: [sourceSnapshotLimits] },
@@ -624,17 +561,54 @@ export function createSourceAccess(
     );
     if (!validSnapshot(snapshot, frame.documentUrl))
       throw transportError("bad-url", "invalid source scan result");
+    if (isRecord(reply) && reply.documentUrl === snapshot.documentUrl) {
+      try {
+        ({ observed, images, memory } = memoryScanReply(reply, snapshot.documentUrl));
+        const handles = observed.flatMap(loaderHandles);
+        if (handles.length)
+          await connectFrameViewerChannel(
+            frame,
+            snapshot.documentUrl,
+            reply.channelId,
+            handles,
+            signal,
+            scanDeadline,
+          );
+      } catch (error) {
+        observed = observed.flatMap(({ page_url, entries }) => {
+          const available = entries.filter(
+            (entry) => entry.kind === "link" || entry.source.protocol !== "loader",
+          );
+          return available.length ? [{ page_url, entries: available }] : [];
+        });
+        memory = unavailable(error);
+      }
+    }
     assertLive();
     singleImageFrames.set(frame.frameId, { frame, images });
     return {
       ...snapshot,
-      inputs: mergeSourceInputs(snapshot, observed).map((input) =>
-        frame.frameId !== 0 && input.kind === "source"
-          ? { ...input, kind: "observed-document" as const }
-          : input,
-      ),
+      inputs: [
+        ...snapshot.inputs.map((input) =>
+          frame.frameId !== 0 && (input.kind ?? "source") === "source"
+            ? { ...input, kind: "observed-document" as const }
+            : input,
+        ),
+        ...observed,
+      ],
       ...(memory ? { memory } : {}),
     };
+
+    function unavailable(error: unknown): MemoryDiagnostics {
+      assertLive();
+      signal?.throwIfAborted();
+      return {
+        unavailable: true,
+        detail: String(
+          isRecord(error) ? (error.detail ?? error.kind ?? "memory scan failed") : error,
+        ).slice(0, 2048),
+      };
+    }
   }
 
   async function checkInjectionDocument(
@@ -705,10 +679,6 @@ export function createSourceAccess(
       collectOrigins(value, origins);
     }
     return { frames, origins };
-  }
-
-  function validSourceRequestUrl(uri: unknown): uri is string {
-    return typeof uri === "string" && uri.length <= MAX_URL_LENGTH && isPublicHttpUrl(uri);
   }
 
   function inventory(signal: AbortSignal) {
@@ -834,8 +804,7 @@ export function createSourceAccess(
   async function fetch(request: Pick<ResourceRequest, "uri" | "headers">, signal: AbortSignal) {
     assertLive();
     if (signal.aborted) throw transportError("cancelled", "source fetch cancelled");
-    if (!validSourceRequestUrl(request.uri))
-      throw transportError("bad-url", "invalid source request URL");
+    if (!isSourceUrl(request.uri)) throw transportError("bad-url", "invalid source request URL");
     return fetchHttp(request, signal);
   }
 
@@ -890,7 +859,7 @@ export function createSourceAccess(
     assertLive();
     signal.throwIfAborted();
     const channel = tileChannels.get(request.handle);
-    if (!channel || !sameDocumentUrl(request.source_url, channel.documentUrl))
+    if (!channel || request.source_url !== channel.documentUrl)
       throw transportError("source-lost", "viewer source is no longer available");
     // One Port per scanned session, with bounded and independently cancellable
     // request/reply calls; the page's loader is not aborted when a caller stops waiting.

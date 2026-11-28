@@ -73,21 +73,19 @@ pub const SPEC: FormatSpec = FormatSpec::new("deepzoom", ROUTES)
     .with_file_extensions(&["dzi", "xml"]);
 
 fn is_tile_url(input: &str) -> bool {
-    TILE_URL.is_match(input)
-        && crate::core::uri::parse_uri(input).is_ok_and(|url| {
-            TILE_URL.is_match(url.path())
-                || url
-                    .query_pairs()
-                    .any(|(key, value)| key == "filename" && TILE_URL.is_match(&value))
-        })
+    TILE_URL.is_match(input) && describes_path(input, |path| TILE_URL.is_match(path))
 }
 
 fn is_dzi_url(input: &str) -> bool {
+    describes_path(input, |path| path.ends_with(".dzi"))
+}
+
+fn describes_path(input: &str, matches: impl Fn(&str) -> bool) -> bool {
     crate::core::uri::parse_uri(input).is_ok_and(|url| {
-        url.path().ends_with(".dzi")
-            || url
-                .query_pairs()
-                .any(|(key, value)| key == "filename" && value.ends_with(".dzi"))
+        matches(url.path())
+            || url.query_pairs().any(|(key, value)| {
+                (key == "filename" || key.eq_ignore_ascii_case("DeepZoom")) && matches(&value)
+            })
     })
 }
 
@@ -299,66 +297,77 @@ fn catalog_from_dzi(
     url: &str,
     images: impl IntoIterator<Item = DziFile>,
 ) -> Result<CatalogPlan, DiscoveryError> {
-    let mut plans = Vec::new();
-    for image in images {
-        if image.tile_size == 0 {
-            return Err(DiscoveryError::InvalidMetadata(
-                "invalid DZI zero tile size".into(),
-            ));
-        }
-        if image.get_size().x == 0 || image.get_size().y == 0 {
-            return Err(DiscoveryError::Rejected {
-                kind: RejectionKind::NoImage,
-                cause: None,
-                detail: Some("the document declares an empty image".into()),
-            });
-        }
-        let base_url: Arc<str> = image.base_url(url).into();
-        let image_size = image.get_size();
-        let tile_size = image.get_tile_size();
-        let max_level = image.max_level();
-        let mut levels: Vec<_> = std::iter::successors(Some(image_size), |size| {
-            (size.x > 1 || size.y > 1).then(|| size.ceil_div(Vec2d::square(2)))
+    images
+        .into_iter()
+        .map(|image| {
+            let mut prefix = image.base_url(url);
+            // Descriptor bases are directories except for query endpoints such as `?tile=`.
+            if !prefix.ends_with(['=', '/']) {
+                prefix.push('/');
+            }
+            image_plan(
+                &prefix,
+                image.get_size(),
+                image.tile_size,
+                image.overlap,
+                image.format,
+                image.title,
+            )
         })
-        .zip((0..=max_level).rev())
-        .enumerate()
-        .map(|(ordinal, (size, zoom))| {
-            let base_url = Arc::clone(&base_url);
-            let format = image.format.clone();
-            let source =
-                Grid::with_requests(size, tile_size, Vec2d::square(image.overlap), move |tile| {
-                    let cell: Vec2d = tile.coord.into();
-                    // `?tile=` query bases (NLA) join without a separator.
-                    let separator = if base_url.ends_with(['=', '/']) {
-                        ""
-                    } else {
-                        "/"
-                    };
-                    Request::new(format!(
-                        "{base_url}{separator}{zoom}/{}_{}.{format}",
-                        cell.x, cell.y
-                    ))
-                })
-                .map_err(|error| {
-                    DiscoveryError::InvalidMetadata(format!("invalid DZI grid: {error}"))
-                })?;
-            Ok(ResolvedLevel::new(source).with_title(Some(format!("DZI level {ordinal}"))))
-        })
-        .collect::<Result<Vec<_>, DiscoveryError>>()?;
-        levels.reverse();
-        let title = image
-            .title
-            .filter(|title| !title.trim().is_empty())
-            .or_else(|| {
-                base_url
-                    .trim_end_matches('/')
-                    .rsplit('/')
-                    .next()
-                    .map(|s| s.trim_end_matches("_files").to_owned())
-            });
-        plans.push(ImagePlan::new(title, levels));
+        .collect::<Result<Vec<_>, _>>()
+        .map(CatalogPlan::images)
+}
+
+/// Append tile names verbatim: a prefix can end in a query value or a directory separator.
+pub(crate) fn image_plan(
+    tile_prefix: &str,
+    image_size: Vec2d,
+    tile_size: u32,
+    overlap: u32,
+    format: String,
+    title: Option<String>,
+) -> Result<ImagePlan, DiscoveryError> {
+    if tile_size == 0 {
+        return Err(DiscoveryError::InvalidMetadata(
+            "invalid DZI zero tile size".into(),
+        ));
     }
-    Ok(CatalogPlan::images(plans))
+    if image_size.x == 0 || image_size.y == 0 {
+        return Err(DiscoveryError::rejected(
+            RejectionKind::NoImage,
+            "the document declares an empty image",
+        ));
+    }
+    let title = title.filter(|title| !title.trim().is_empty()).or_else(|| {
+        tile_prefix
+            .trim_end_matches('/')
+            .rsplit('/')
+            .next()
+            .map(|s| s.trim_end_matches("_files").to_owned())
+    });
+    let tile_prefix: Arc<str> = tile_prefix.into();
+    let format: Arc<str> = format.into();
+    let max_level = u32::BITS - (image_size.x.max(image_size.y) - 1).leading_zeros();
+    let mut levels = std::iter::successors(Some(image_size), |size| {
+        (size.x > 1 || size.y > 1).then(|| size.ceil_div(2))
+    })
+    .zip((0..=max_level).rev())
+    .enumerate()
+    .map(|(ordinal, (size, zoom))| {
+        let tile_prefix = Arc::clone(&tile_prefix);
+        let format = Arc::clone(&format);
+        let source = Grid::with_requests(size, tile_size.into(), overlap.into(), move |tile| {
+            Request::new(format!(
+                "{tile_prefix}{zoom}/{}_{}.{format}",
+                tile.coord.column, tile.coord.row
+            ))
+        })
+        .map_err(|error| DiscoveryError::InvalidMetadata(format!("invalid DZI grid: {error}")))?;
+        Ok(ResolvedLevel::new(source).with_title(Some(format!("DZI level {ordinal}"))))
+    })
+    .collect::<Result<Vec<_>, DiscoveryError>>()?;
+    levels.reverse();
+    Ok(ImagePlan::new(title, levels))
 }
 
 #[cfg(test)]
@@ -373,8 +382,36 @@ fn load_catalog(
 mod tests {
     use super::*;
     use crate::core::{DiscoveredEntry, TileSource};
+    use crate::model::{Size, ViewerSource};
     use crate::test_support::ready_image;
     use crate::test_support::{grid_tile_uri, resource_uri};
+
+    #[test]
+    fn loaded_dzi_keeps_the_exact_query_prefix_format_and_overlap() {
+        let source = ViewerSource::Dzi {
+            base: "https://images.test/relay?token=a%2Bb&region=tile-".into(),
+            size: Size {
+                width: 513,
+                height: 385,
+            },
+            tile_size: 256,
+            overlap: 1,
+            format: "JpEg".into(),
+        };
+        let page = "https://museum.test/page";
+        let image = crate::viewer::compile_source(page, source).unwrap();
+        assert_eq!(image.format, "deepzoom");
+        assert_eq!(image.observed_on.as_deref(), Some(page));
+        assert_eq!(image.source_url, None);
+        let full = crate::test_support::grid(image.levels.last().unwrap());
+        let last = crate::test_support::grid_tile(full, full.count() - 1);
+        assert_eq!(
+            resource_uri(&last.source),
+            "https://images.test/relay?token=a%2Bb&region=tile-10/2_1.JpEg"
+        );
+        assert_eq!(last.destination, (511, 255).into());
+        assert_eq!(last.expected_size, Some((2, 130).into()));
+    }
 
     #[test]
     fn panorama_preserves_urls_overlap_and_normalized_level_order() {

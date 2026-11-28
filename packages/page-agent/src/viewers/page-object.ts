@@ -62,6 +62,15 @@ export class PageObject {
     return this.data(key) !== undefined;
   }
 
+  /** An accessor or an unreadable option cannot establish that its default applies. */
+  absent(key: PropertyKey): boolean {
+    try {
+      return !(key in this.identity);
+    } catch {
+      return false;
+    }
+  }
+
   truthy(key: PropertyKey): boolean {
     return !!this.data(key);
   }

@@ -479,7 +479,7 @@ fn live_observations_win_before_blocked_http_access() {
             async move {
                 assert_eq!(interaction, Interaction::Forbidden);
                 Ok(vec![
-                    DiscoveryInput::with_contents("https://viewer.test/#loaded", DZI)
+                    DiscoveryInput::with_contents("https://viewer.test/loaded.dzi", DZI)
                         .with_kind(dezoomify::model::DiscoveryInputKind::ObservedMetadata),
                 ])
             }
@@ -496,7 +496,7 @@ fn live_observations_win_before_blocked_http_access() {
 }
 
 #[test]
-fn declared_catalog_precedes_the_loaded_pages_snapshot() {
+fn a_declared_catalog_keeps_unmatched_supplied_images_after_its_pages() {
     use dezoomify::model::DiscoveryInputKind;
     let catalog = futures::executor::block_on(core::default_registry().discover(
         vec![
@@ -530,11 +530,10 @@ fn declared_catalog_precedes_the_loaded_pages_snapshot() {
         |_| async { Ok(Vec::new()) },
     ))
     .unwrap();
-    assert_eq!(catalog.len(), 1);
-    assert!(
-        matches!(&catalog.entries()[0], core::DiscoveredEntry::Deferred(resource)
-        if resource.uri == "https://api.onb.ac.at/iiif/presentation/v3/v3/info.json")
-    );
+    assert!(matches!(catalog.entries(), [
+        core::DiscoveredEntry::Deferred(resource), core::DiscoveredEntry::Ready(image)
+    ] if resource.uri == "https://api.onb.ac.at/iiif/presentation/v3/v3/info.json"
+        && image.source_url.as_deref() == Some("https://images.test/first/info.json")));
 }
 
 #[test]
@@ -565,7 +564,7 @@ fn live_frame_observations_precede_blocked_resource_permissions() {
                 } else {
                     vec![
                         DiscoveryInput::with_contents(
-                            "https://viewer.test/#loaded",
+                            "https://viewer.test/loaded.dzi",
                             include_bytes!("../../../fixtures/deepzoom/basic/image.dzi"),
                         )
                         .with_kind(dezoomify::model::DiscoveryInputKind::ObservedMetadata),
@@ -661,7 +660,7 @@ fn additional_rendered_documents_replace_inert_reads_and_continue_recursive_disc
         |interaction| {
             observations.borrow_mut().push(interaction);
             let inputs = if interaction == Interaction::Allowed {
-                vec![DiscoveryInput::with_contents("https://test/nested#loaded", DZI)
+                vec![DiscoveryInput::with_contents("https://test/nested/info.dzi", DZI)
                     .with_kind(DiscoveryInputKind::ObservedMetadata)]
             } else if !rendered.replace(true) {
                 vec![DiscoveryInput::with_contents("https://test/frame", br#"<iframe src="/nested"></iframe>"#)
@@ -902,7 +901,7 @@ fn unchanged_rejected_observations_finish_discovery() {
             );
             async {
                 Ok(vec![
-                    DiscoveryInput::with_contents("https://test/#loaded", "<html></html>")
+                    DiscoveryInput::with_contents("https://test/metadata", "<html></html>")
                         .with_kind(DiscoveryInputKind::ObservedMetadata),
                 ])
             }

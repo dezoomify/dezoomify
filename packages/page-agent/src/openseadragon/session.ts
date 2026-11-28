@@ -5,9 +5,13 @@ import { loadOpenSeadragonTile } from "./tile-loader.ts";
 export { readViewerTile, releaseViewerTiles } from "../viewers/session.ts";
 
 /** Adapt source-specific loading while sharing resource ownership and grids. */
-export function openTileSource(source: object, item: object): LiveViewerSource {
+export function openTileSource(
+  source: object,
+  item: object,
+  base = document.baseURI,
+): LiveViewerSource {
   return {
     levels: readLivePyramid(source),
-    load: (level, x, y, signal) => loadOpenSeadragonTile(source, item, level, x, y, signal),
+    load: (level, x, y, signal) => loadOpenSeadragonTile(source, item, level, x, y, signal, base),
   };
 }

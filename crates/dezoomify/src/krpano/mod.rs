@@ -23,6 +23,7 @@ use crate::core::{
     RejectionKind, Request, ResolvedLevel,
 };
 use crate::krpano::krpano_metadata::{ImageInfo, LevelDesc};
+use crate::model::{ViewerKrpanoLevel, ViewerKrpanoShapeKind};
 use crate::template::Template;
 
 mod krpano_metadata;
@@ -423,57 +424,31 @@ fn catalog_from_metadata(
     let mut images = Vec::new();
 
     for ImageInfo { image, name } in metadata.into_image_iter() {
-        let root_tile_size = image.tilesize.map(Vec2d::square);
-        let base_index = image.baseindex;
-        let image_title = joined_nonempty([global_title.as_str(), name.as_ref()]);
+        let panorama = Panorama {
+            url: Arc::from(url),
+            base_index: image.baseindex,
+            tile_size: image.tilesize.map(Vec2d::square),
+            title: &global_title,
+            scene: &name,
+        };
         let mut levels = Vec::new();
         let mut warnings = Vec::new();
 
         for (source_index, source_level) in image.into_levels().enumerate() {
             for description in source_level.level_descriptions(None, source_index) {
-                let LevelDesc {
-                    name: shape_name,
-                    size,
-                    tilesize,
-                    url: template,
-                    level_index,
-                } = match description {
-                    Ok(description) => description,
-                    Err(error) => {
-                        warnings.push(format!("bad krpano level: {error}"));
-                        continue;
-                    }
-                };
-                let Some(tile_size) = tilesize.or(root_tile_size) else {
-                    warnings.push("bad krpano level: missing tile size".into());
-                    continue;
-                };
-                let level_number = level_index + base_index as usize;
-                for (side_name, template) in all_sides(template, level_number) {
-                    let face = face_label(shape_name, side_name);
-                    let source = KrpanoLevel {
-                        base_url: Arc::from(url),
-                        base_index,
-                        template,
-                        label: format_level_label(shape_name, side_name, &name),
-                    };
-                    let source = match Grid::new(size, tile_size, Vec2d::default(), source) {
-                        Ok(source) => source,
-                        Err(error) => {
-                            warnings.push(format!("bad krpano level: {error}"));
-                            continue;
-                        }
-                    };
-                    levels.push(ResolvedLevel::new(source).with_title(level_title(
-                        &global_title,
-                        &name,
-                        &face,
-                    )));
+                if let Err(error) = description
+                    .map_err(str::to_owned)
+                    .and_then(|description| panorama.add_level(description, &mut levels))
+                {
+                    warnings.push(format!("bad krpano level: {error}"));
                 }
             }
         }
 
-        images.push(ImagePlan::new(image_title, levels).with_warnings(warnings));
+        images.push(
+            ImagePlan::new(joined_nonempty([panorama.title, panorama.scene]), levels)
+                .with_warnings(warnings),
+        );
     }
     if images.is_empty() {
         return Err(DiscoveryError::InvalidMetadata(
@@ -481,6 +456,108 @@ fn catalog_from_metadata(
         ));
     }
     Ok(CatalogPlan::images(images))
+}
+
+pub(crate) fn viewer_image(
+    page_url: &str,
+    tile_size: u32,
+    base_index: u32,
+    observed: Vec<ViewerKrpanoLevel>,
+) -> Result<ImagePlan, DiscoveryError> {
+    if !(1..=crate::viewer::MAX_LEVELS).contains(&observed.len()) {
+        return Err(DiscoveryError::InvalidMetadata(
+            "invalid krpano viewer level count".into(),
+        ));
+    }
+    let panorama = Panorama {
+        url: Arc::from(page_url),
+        base_index,
+        tile_size: Some(Vec2d::square(tile_size)),
+        title: "",
+        scene: "",
+    };
+    let mut levels = Vec::new();
+    for (level_index, level) in observed.into_iter().enumerate() {
+        if !(1..=10).contains(&level.shapes.len()) {
+            return Err(DiscoveryError::InvalidMetadata(
+                "invalid krpano viewer shapes".into(),
+            ));
+        }
+        for shape in level.shapes {
+            let description = LevelDesc {
+                kind: shape.kind,
+                size: (level.width, level.height).into(),
+                tilesize: None,
+                level_index,
+                url: crate::viewer::address(&shape.url)?
+                    .parse()
+                    .map_err(DiscoveryError::InvalidMetadata)?,
+            };
+            panorama
+                .add_level(description, &mut levels)
+                .map_err(DiscoveryError::InvalidMetadata)?;
+        }
+    }
+    Ok(ImagePlan::new(None, levels))
+}
+
+struct Panorama<'a> {
+    url: Arc<str>,
+    base_index: u32,
+    tile_size: Option<Vec2d>,
+    title: &'a str,
+    scene: &'a str,
+}
+
+impl Panorama<'_> {
+    fn add_level(&self, level: LevelDesc, levels: &mut Vec<ResolvedLevel>) -> Result<(), String> {
+        let tile_size = level
+            .tilesize
+            .or(self.tile_size)
+            .ok_or("missing tile size")?;
+        let level_number = u32::try_from(level.level_index)
+            .ok()
+            .and_then(|n| n.checked_add(self.base_index))
+            .ok_or("level index overflow")?;
+        let shape = level.kind.label();
+        for (side_name, template) in all_sides(level.url, level_number) {
+            let source = KrpanoLevel {
+                base_url: Arc::clone(&self.url),
+                base_index: self.base_index,
+                template,
+                label: format_level_label(shape, side_name, self.scene),
+            };
+            let grid = Grid::new(level.size, tile_size, Vec2d::default(), source)
+                .map_err(|e| e.to_string())?;
+            let last = grid.shape().x.max(grid.shape().y) - 1;
+            self.base_index
+                .checked_add(last)
+                .ok_or("tile index overflow")?;
+            levels.push(ResolvedLevel::new(grid).with_title(level_title(
+                self.title,
+                self.scene,
+                &face_label(shape, side_name),
+            )));
+        }
+        Ok(())
+    }
+}
+
+impl ViewerKrpanoShapeKind {
+    fn label(self) -> &'static str {
+        match self {
+            Self::Cube => "Cube",
+            Self::Cylinder => "Cylinder",
+            Self::Flat => "Flat",
+            Self::Sphere => "Sphere",
+            Self::Left => "Left",
+            Self::Right => "Right",
+            Self::Front => "Front",
+            Self::Back => "Back",
+            Self::Up => "Up",
+            Self::Down => "Down",
+        }
+    }
 }
 
 fn joined_nonempty<'a>(parts: impl IntoIterator<Item = &'a str>) -> Option<String> {
@@ -554,6 +631,32 @@ mod tests {
             .map(Result::unwrap)
             .map(|tile| (resource_uri(&tile.source).to_owned(), tile.destination))
             .collect()
+    }
+
+    #[test]
+    fn loaded_cube_preserves_face_templates_query_escapes_and_tile_numbering() {
+        let source = |base_index| crate::model::ViewerSource::Krpano {
+            tile_size: 256,
+            base_index,
+            levels: vec![ViewerKrpanoLevel {
+                width: 512,
+                height: 256,
+                shapes: vec![crate::model::ViewerKrpanoShape {
+                    kind: ViewerKrpanoShapeKind::Cube,
+                    url: "https://images.test/%s/%l/%00h_%v.jpg?token=a%2Bb".into(),
+                }],
+            }],
+        };
+        let page = "https://museum.test/view";
+        assert!(crate::viewer::compile_source(page, source(u32::MAX)).is_err());
+        let image = crate::viewer::compile_source(page, source(1)).unwrap();
+        assert_eq!(image.levels.len(), 6);
+        assert_eq!(image.levels[3].title.as_deref(), Some("Krpano Cube right"));
+        let grid = crate::test_support::grid(&image.levels[3]);
+        assert_eq!(
+            crate::test_support::grid_tile_uri(grid, 1),
+            "https://images.test/r/1/002_1.jpg?token=a%2Bb"
+        );
     }
 
     fn catalog_from_xml(uri: &str, contents: &[u8]) -> DiscoveryCatalog {

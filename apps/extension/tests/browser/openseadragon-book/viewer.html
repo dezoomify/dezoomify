@@ -1,0 +1,31 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Illustrated book</title>
+<div id="viewer" style="width:64px;height:64px"></div>
+<script src="reader.js"></script>
+<script>
+  // biome-ignore-all lint/suspicious/noUselessEscapeInString: Preserve the register's JSON-escaped descriptor URLs.
+  const sources = [
+    "image?Deepzoom=\/book\/cover.jp2.dzi",
+    "image?Deepzoom=\/book\/plate.jp2.dzi",
+    "image?Deepzoom=\/book\/appendix.jp2.dzi",
+  ];
+  const viewer = OpenSeadragon({
+    id: "viewer",
+    sequenceMode: true,
+    tileSources: sources,
+    initialPage: 1,
+    showNavigationControl: false,
+    showSequenceControl: false,
+    loadTilesWithAjax: true,
+  });
+  // A detached DZI plan cannot load the plate's tiles.
+  const load = viewer.imageLoader.addJob.bind(viewer.imageLoader);
+  viewer.imageLoader.addJob = (job) => load({
+    ...job,
+    ajaxHeaders: { ...job.ajaxHeaders, "X-Book-Reader": "illustrations" },
+  });
+  viewer.addOnceHandler("open", () => {
+    document.documentElement.dataset.viewerReady = "true";
+  });
+</script>

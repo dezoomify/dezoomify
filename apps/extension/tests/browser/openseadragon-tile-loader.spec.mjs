@@ -95,15 +95,7 @@ async function loadFixture(mode) {
       job.finish(new Blob([new Uint8Array(9 * 1024 * 1024)]), null, "rasterBlob");
 
   const live = TileSession.openTileSource(source, item);
-  const metadata = TileSession.registerViewer(
-    live.levels,
-    {
-      documentUrl: location.href,
-      imageIndex: 0,
-    },
-    live.load,
-  );
-  const handle = metadata.input.viewer.handle;
+  const { handle } = TileSession.registerViewer(live.levels, live.load).source;
   const request = { handle, source_url: location.href, level: 8, column: 0, row: 0 };
   const extent = { width: 256, height: 256 };
   const channelId = crypto.randomUUID();

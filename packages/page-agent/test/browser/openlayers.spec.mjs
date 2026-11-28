@@ -83,14 +83,16 @@ for (const runtime of ["ol6", "ol"]) {
         1,
         `${fixture.name}: ${JSON.stringify(result.diagnostics)}`,
       );
-      const observed = result.inputs[0].viewer;
+      assert.equal(result.inputs[0].entries.length, 1);
+      const observed = result.inputs[0].entries[0].source;
+      assert.equal(observed.protocol, "loader");
       const largest = observed.levels.at(-1);
       assert.deepEqual(largest.size, { width: fixture.width, height: fixture.height });
       assert.deepEqual(largest.tile_size, {
         width: fixture.tileSize,
         height: fixture.tileSize,
       });
-      assert.equal(result.inputs[0].url, page.url());
+      assert.equal(result.inputs[0].page_url, page.url());
       const loaded = await page.evaluate(
         async ({ handle, level, size, tileSize }) => {
           const request = { handle, source_url: location.href, level, column: 0, row: 0 };

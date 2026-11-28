@@ -162,9 +162,8 @@ fn inline_tile_services(
         .take(MAX_INLINE_SERVICES)
 }
 
-/// OpenSeadragon includes the smallest single-tile level and floors each
-/// halving. Inline services have no XML NUMTILES compatibility hint.
-fn inline_levels(width: u32, height: u32, tile_size: u32) -> Vec<ZoomLevelInfo> {
+/// OpenSeadragon includes the smallest single-tile level and floors each halving.
+fn openseadragon_levels(width: u32, height: u32, tile_size: u32) -> Vec<ZoomLevelInfo> {
     let tile_size = Vec2d::square(tile_size);
     let mut size = Vec2d {
         x: width,
@@ -186,14 +185,41 @@ fn inline_levels(width: u32, height: u32, tile_size: u32) -> Vec<ZoomLevelInfo> 
         };
     }
     levels.reverse();
-    let mut tiles_before = 0_u32;
+    let mut tiles_before = 0_u64;
     for level in &mut levels {
         level.tiles_before = tiles_before;
-        tiles_before = tiles_before.saturating_add(
-            u32::try_from(level.size.ceil_div(tile_size).area()).unwrap_or(u32::MAX),
-        );
+        tiles_before = tiles_before.saturating_add(level.size.ceil_div(tile_size).area());
     }
     levels
+}
+
+pub(crate) fn viewer_descriptor_url(tile_prefix: &str) -> Option<String> {
+    (tile_prefix.ends_with('/') && !tile_prefix.contains(['?', '#']))
+        .then(|| format!("{tile_prefix}ImageProperties.xml"))
+}
+
+pub(crate) fn viewer_image(
+    tile_prefix: &str,
+    size: crate::model::Size,
+    tile_size: u32,
+    tile_count: u64,
+) -> Result<ImagePlan, DiscoveryError> {
+    if size.width == 0 || size.height == 0 || tile_size == 0 {
+        return Err(DiscoveryError::InvalidMetadata(
+            "invalid Zoomify viewer dimensions".into(),
+        ));
+    }
+    let levels = openseadragon_levels(size.width, size.height, tile_size);
+    let count = levels.last().and_then(|full| {
+        full.tiles_before
+            .checked_add(full.size.ceil_div(full.tile_size).area())
+    });
+    if count != Some(tile_count) {
+        return Err(DiscoveryError::InvalidMetadata(
+            "Zoomify viewer tile count does not match its pyramid".into(),
+        ));
+    }
+    plan_from_levels(tile_prefix, levels, false, Vec::new())
 }
 
 fn inline_catalog(
@@ -205,8 +231,8 @@ fn inline_catalog(
         services
             .map(|service| {
                 plan_from_levels(
-                    &service.tiles_url,
-                    inline_levels(service.width, service.height, service.tile_size),
+                    &format!("{}/", service.tiles_url),
+                    openseadragon_levels(service.width, service.height, service.tile_size),
                     false,
                     Vec::new(),
                 )
@@ -391,7 +417,7 @@ fn plan_from_properties(
 ) -> Result<ImagePlan, DiscoveryError> {
     let (levels, warnings) = properties.levels_with_warnings();
     plan_from_levels(
-        base_url,
+        &format!("{base_url}/"),
         levels,
         properties.is_full_resolution_only(),
         warnings,
@@ -399,13 +425,13 @@ fn plan_from_properties(
 }
 
 fn plan_from_levels(
-    base_url: &str,
+    tile_prefix: &str,
     level_info: Vec<ZoomLevelInfo>,
     full_resolution_only: bool,
     warnings: Vec<String>,
 ) -> Result<ImagePlan, DiscoveryError> {
-    let base_url: Arc<str> = base_url.into();
-    let base_name = base_url
+    let tile_prefix: Arc<str> = tile_prefix.into();
+    let base_name = tile_prefix
         .trim_end_matches('/')
         .rsplit('/')
         .next()
@@ -416,7 +442,7 @@ fn plan_from_levels(
         .map(|(index, info)| {
             let size = info.size;
             let tile_size = info.tile_size;
-            let base_url = Arc::clone(&base_url);
+            let tile_prefix = Arc::clone(&tile_prefix);
             let level = ResolvedLevel::grid(size, tile_size, move |tile| {
                 let cell: Vec2d = tile.coord.into();
                 // Some producers declare only the full-resolution tile
@@ -424,10 +450,10 @@ fn plan_from_levels(
                 let tile_group = if full_resolution_only {
                     0
                 } else {
-                    (u64::from(info.tiles_before) + tile.row_major_ordinal) / 256
+                    (info.tiles_before + tile.row_major_ordinal) / 256
                 };
                 Request::new(format!(
-                    "{base_url}/TileGroup{tile_group}/{index}-{}-{}.jpg",
+                    "{tile_prefix}TileGroup{tile_group}/{index}-{}-{}.jpg",
                     cell.x, cell.y
                 ))
             })?;
@@ -437,12 +463,7 @@ fn plan_from_levels(
             })))
         })
         .collect::<Result<Vec<_>, DiscoveryError>>()?;
-    let title = base_url
-        .trim_end_matches('/')
-        .rsplit('/')
-        .next()
-        .filter(|name| !name.is_empty())
-        .map(str::to_owned);
+    let title = base_name.map(str::to_owned);
     Ok(ImagePlan::new(title, levels).with_warnings(warnings))
 }
 
@@ -453,6 +474,60 @@ mod tests {
     use crate::test_support::{grid_tile, grid_tile_uri, resource_uri};
 
     const XML: &[u8] = br#"<IMAGE_PROPERTIES WIDTH="512" HEIGHT="256" NUMTILES="2" NUMIMAGES="1" VERSION="1.8" TILESIZE="256"/>"#;
+
+    #[test]
+    fn loaded_zoomify_only_identifies_directory_descriptors() {
+        for (base, expected) in [
+            (
+                "https://images.test/dir%2Fx//",
+                Some("https://images.test/dir%2Fx//ImageProperties.xml"),
+            ),
+            ("https://images.test/prefix-", None),
+            ("https://images.test/relay?dir=tiles/", None),
+            ("https://images.test/tiles/#page/", None),
+            ("file:///tiles/", None),
+        ] {
+            let source = crate::model::ViewerSource::Zoomify {
+                base: base.into(),
+                size: crate::model::Size {
+                    width: 256,
+                    height: 256,
+                },
+                tile_size: 256,
+                tile_count: 1,
+            };
+            assert_eq!(
+                source.descriptor_url("https://museum.test/page").as_deref(),
+                expected,
+                "{base}"
+            );
+        }
+    }
+
+    #[test]
+    fn loaded_zoomify_checks_its_count_and_keeps_odd_sizes_and_tile_groups() {
+        let source = |tile_count| crate::model::ViewerSource::Zoomify {
+            base: "https://images.test/relay?file=z-".into(),
+            size: crate::model::Size {
+                width: 2055,
+                height: 1029,
+            },
+            tile_size: 64,
+            tile_count,
+        };
+        let page = "https://museum.test/view";
+        assert!(crate::viewer::compile_source(page, source(769)).is_err());
+        let image = crate::viewer::compile_source(page, source(770)).unwrap();
+        assert_eq!(
+            image.levels[4].source.image_size(),
+            Some((1027, 514).into())
+        );
+        let grid = crate::test_support::grid(&image.levels[5]);
+        assert_eq!(
+            grid_tile_uri(grid, 47),
+            "https://images.test/relay?file=z-TileGroup1/5-14-1.jpg"
+        );
+    }
 
     #[test]
     fn broker_origin_excludes_page_credentials_and_query() {
@@ -716,7 +791,7 @@ mod tests {
                 &[(256, 256, 0), (513, 513, 1), (1027, 1027, 10)],
             ),
         ] {
-            let actual: Vec<_> = inline_levels(width, height, 256)
+            let actual: Vec<_> = openseadragon_levels(width, height, 256)
                 .into_iter()
                 .map(|level| (level.size.x, level.size.y, level.tiles_before))
                 .collect();

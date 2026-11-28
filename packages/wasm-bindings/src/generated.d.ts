@@ -64,6 +64,11 @@ export interface Image {
     title?: string;
     sourceUrl?: string;
     /**
+     * Document whose loaded viewer supplied this image, including images
+     * without an independently addressable descriptor.
+     */
+    observedOn?: string;
+    /**
      * A complete, bounded single-tile level suitable for an optional preview.
      */
     preview?: Tile;
@@ -225,17 +230,20 @@ export type ImageChoiceEvent = { kind: "catalog"; catalog: Catalog } | { kind: "
 
 /**
  * Detached Google Arts viewer metadata. Hosts must pair the current asset's
- * signing data with its loaded TileInfo XML. Encode in [`JobInput::contents`]
- * with the current asset URL; decoding rejects another asset and never fetches metadata.
+ * signing data with its loaded TileInfo XML and current asset URL.
  */
 export interface GoogleArtsMetadata {
-    format: "google_arts_and_culture";
     asset_id: string;
     title: string;
     base_url: string;
     token: string;
     tile_info: string;
 }
+
+/**
+ * Detached protocol facts or a job-owned tile loader. None requires a metadata read.
+ */
+export type ViewerSource = { protocol: "dzi"; base: string; size: Size; tile_size: number; overlap: number; format: string } | { protocol: "zoomify"; base: string; size: Size; tile_size: number; tile_count: number } | { protocol: "iiif"; id: string; version: number; size: Size; tiles: ViewerIiifTile[]; format: string } | { protocol: "iip"; server: string; image: string; transforms: string; size: Size; tile_size: Size; levels: number } | { protocol: "krpano"; tile_size: number; base_index: number; levels: ViewerKrpanoLevel[] } | ({ protocol: "google-arts" } & GoogleArtsMetadata) | ({ protocol: "loader" } & ViewerPyramid);
 
 /**
  * Durable native reference to a published output; filesystem paths stay in the shell.
@@ -342,27 +350,9 @@ export interface TileAcquisition {
 }
 
 /**
- * One discovery input. An omitted kind is a user-supplied source for
- * products that have no browser observations.
- * A batch supplies evidence for one image selection, not independent jobs.
+ * One batch contributes evidence to a single image selection.
  */
-export interface JobInput {
-    /**
-     * Source address and base for relative references; native hosts may accept paths.
-     */
-    url: string;
-    /**
-     * Supplied UTF-8 document instead of fetching `url`. Initial inputs must be
-     * nonempty and within `Options.max_bytes`; observed metadata never follows links.
-     */
-    contents?: string;
-    kind?: DiscoveryInputKind;
-    /**
-     * Live-viewer grids observed in the page at `url`, loaded by a loader the
-     * Host retained for this job. Only with kind [`DiscoveryInputKind::ObservedViewer`].
-     */
-    viewer?: ViewerPyramid;
-}
+export type JobInput = ResourceInput | ViewerCatalog;
 
 /**
  * One ordered catalog slot: a ready image or a request to resolve one.
@@ -635,18 +625,25 @@ export interface LimitContext {
 }
 
 /**
- * The enclosing input's `url` names the viewer page. The opaque handle names
- * an owned loader capability scoped to that exact document and job.
+ * The meaning of the existing compression setting for a codec.
+ */
+export type OutputControl = { kind: "quality"; minimum: number; warning_below: number } | { kind: "effort" } | { kind: "none" };
+
+/**
+ * The observing document owns any live loaders. Preserve the viewer's page order.
+ */
+export interface ViewerCatalog {
+    page_url: string;
+    entries: ViewerEntry[];
+}
+
+/**
+ * The opaque handle names a loader scoped to the observing document and job.
  */
 export interface ViewerPyramid {
     handle: string;
     levels: ViewerLevel[];
 }
-
-/**
- * The meaning of the existing compression setting for a codec.
- */
-export type OutputControl = { kind: "quality"; minimum: number; warning_below: number } | { kind: "effort" } | { kind: "none" };
 
 /**
  * The shared failure context, defined once instead of per variant:
@@ -662,7 +659,7 @@ export interface Failure {
  * The source of discovery evidence. Products report facts; core discovery
  * decides when a supplied document or observed resource is relevant.
  */
-export type DiscoveryInputKind = "source" | "observed-document" | "observed-resource" | "observed-metadata" | "observed-viewer";
+export type DiscoveryInputKind = "source" | "observed-document" | "observed-resource" | "observed-metadata";
 
 /**
  * Timing observed when a Host operation completes. Readings must be
@@ -764,6 +761,36 @@ export interface OutputPreparation {
     total_pixels: number;
 }
 
+export interface ResourceInput {
+    /**
+     * Source address and base for relative references; native hosts may accept paths.
+     */
+    url: string;
+    /**
+     * Supplied UTF-8 document instead of fetching `url`. Initial inputs must be
+     * nonempty and within `Options.max_bytes`; observed metadata never follows links.
+     */
+    contents?: string;
+    kind?: DiscoveryInputKind;
+}
+
+export interface ViewerIiifTile {
+    width: number;
+    height: number;
+    scale_factors: number[];
+}
+
+export interface ViewerKrpanoLevel {
+    width: number;
+    height: number;
+    shapes: ViewerKrpanoShape[];
+}
+
+export interface ViewerKrpanoShape {
+    kind: ViewerKrpanoShapeKind;
+    url: string;
+}
+
 export type BlockedReason = "access-required" | "blocked-ipv4" | "blocked-ipv6" | "cancelled" | "content-type" | "dns-rebinding" | "dns-rebinding-v6" | "forbidden" | "invalid-url" | "limit-exceeded" | "loopback-host" | "malformed" | "malformed-body" | "method" | "network" | "non-standard-port" | "origin" | "private-host" | "protocol-version" | "redirect-limit" | "redirect-target" | "scheme" | "signed-query" | "source-document-lost" | "throttled" | "userinfo";
 
 export type DesktopBatchItemState = { kind: "pending" } | { kind: "running" } | { kind: "prepared"; output: Output } | { kind: "saved"; result: DesktopOutput } | { kind: "failed"; error: Error } | { kind: "cancelled" };
@@ -785,6 +812,10 @@ export type ProgressPhase = "discovery" | "planning" | "acquisition" | "output";
 export type ResourceKind = "metadata" | "tile" | "probe" | "output";
 
 export type RetryChoice = "retry" | "cancel";
+
+export type ViewerEntry = { kind: "link"; url: string } | { kind: "loaded"; descriptor_url?: string; source: ViewerSource };
+
+export type ViewerKrpanoShapeKind = "cube" | "cylinder" | "flat" | "sphere" | "left" | "right" | "front" | "back" | "up" | "down";
 
 
 export function hasSecretParams(url: string): boolean;

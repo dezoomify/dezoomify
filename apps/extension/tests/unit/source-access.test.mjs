@@ -13,11 +13,12 @@ import { installViewerBridge } from "../../src/job/viewer-channel.ts";
 
 const SOURCE_URL = "https://gallery.example/page?view=1";
 
-/** One scanned live viewer, opaque to the extension beyond transport bounds. */
-const viewerObservation = (handle, url) => ({
-  kind: "observed-viewer",
-  url,
-  viewer: {
+const catalog = (page_url, ...entries) => ({ page_url, entries });
+const loader = (handle, descriptor_url) => ({
+  kind: "loaded",
+  ...(descriptor_url ? { descriptor_url } : {}),
+  source: {
+    protocol: "loader",
     handle,
     levels: [
       {
@@ -232,7 +233,7 @@ function snapshot(documentUrl = SOURCE_URL) {
   return {
     ok: true,
     documentUrl,
-    inputs: [{ url: "https://gallery.example/info.json" }],
+    inputs: [{ url: documentUrl, kind: "source" }],
   };
 }
 
@@ -280,7 +281,9 @@ test("accessible frames arrive in one batch regardless of inventory order", asyn
 
 test("live tile capabilities stay bound to their exact viewer frame and are released with the job", async () => {
   const viewerUrl = "https://gallery.example/viewer";
+  const descriptorUrl = "https://images.example/book/plate.dzi";
   const handle = "test-source";
+  const observed = catalog(viewerUrl, loader(handle, descriptorUrl));
   const request = { handle, source_url: viewerUrl, level: 10, column: 0, row: 0 };
   const extent = { width: 256, height: 256 };
   const pixels = { width: 1, height: 1, buffer: new Uint8Array([1, 2, 3, 255]).buffer };
@@ -295,7 +298,7 @@ test("live tile capabilities stay bound to their exact viewer frame and are rele
         documentUrl,
         channelId: frameId === 9 ? "test-viewer-channel" : undefined,
         handles: frameId === 9 ? [handle] : [],
-        inputs: frameId === 9 ? [viewerObservation(handle, viewerUrl)] : [],
+        inputs: frameId === 9 ? [observed] : [],
       };
     if (injection.func === installViewerBridge) return { documentUrl };
     return snapshot(documentUrl);
@@ -315,7 +318,10 @@ test("live tile capabilities stay bound to their exact viewer frame and are rele
         throw error;
       },
     });
-    assert.ok((await observe("forbidden", new AbortController().signal)).length);
+    assert.deepEqual(await observe("forbidden", new AbortController().signal), [
+      { kind: "observed-document", url: viewerUrl },
+      observed,
+    ]);
     await source.scan();
     const result = await source.loadViewerTile(request, extent, new AbortController().signal);
     assert.deepEqual(result, pixels);
@@ -361,17 +367,11 @@ test("live tile capabilities stay bound to their exact viewer frame and are rele
         return true;
       },
     );
-    await assert.rejects(
-      source.loadViewerTile(
-        { ...request, source_url: SOURCE_URL },
-        extent,
-        new AbortController().signal,
-      ),
-      {
-        kind: "policy-denied",
-        blocked_reason: "source-document-lost",
-      },
-    );
+    for (const source_url of [SOURCE_URL, descriptorUrl, `${viewerUrl}#another-page`])
+      await assert.rejects(
+        source.loadViewerTile({ ...request, source_url }, extent, new AbortController().signal),
+        { kind: "policy-denied", blocked_reason: "source-document-lost" },
+      );
     // Cancellation stops waiting without clearing the page viewer's own queue.
     const late = Promise.withResolvers();
     tileReply = () => late.promise;
@@ -406,7 +406,7 @@ test("a rescan keeps every scan's viewer handles bound to its own channel", asyn
         documentUrl: SOURCE_URL,
         channelId: `channel-${scans}`,
         handles: [`handle-${scans}`],
-        inputs: [viewerObservation(`handle-${scans}`, SOURCE_URL)],
+        inputs: [catalog(SOURCE_URL, loader(`handle-${scans}`))],
       };
     }
     return snapshot();
@@ -440,6 +440,68 @@ test("a rescan keeps every scan's viewer handles bound to its own channel", asyn
   } finally {
     source.dispose();
   }
+});
+
+test("a same-document navigation drops an in-flight viewer tile reply", async (t) => {
+  const original = {
+    browser: globalThis.browser,
+    location: globalThis.location,
+    window: globalThis.window,
+  };
+  let connect, send, close, viewer;
+  t.after(() => {
+    close?.();
+    viewer?.close();
+    Object.assign(globalThis, original);
+  });
+  globalThis.location = new URL(SOURCE_URL);
+  globalThis.browser = {
+    runtime: {
+      onConnect: {
+        addListener(listener) {
+          connect = listener;
+        },
+        removeListener() {},
+      },
+    },
+  };
+  globalThis.window = {
+    postMessage(_id, _origin, [port]) {
+      viewer = port;
+    },
+  };
+  installViewerBridge("scan");
+  const received = Promise.withResolvers();
+  connect({
+    name: "dezoomify-viewer:scan",
+    onMessage: {
+      addListener(listener) {
+        send = listener;
+      },
+    },
+    onDisconnect: {
+      addListener(listener) {
+        close = listener;
+      },
+    },
+    postMessage(value) {
+      received.resolve(value);
+    },
+    disconnect() {
+      received.resolve("disconnected");
+    },
+  });
+  const requested = Promise.withResolvers();
+  viewer.onmessage = () => requested.resolve();
+  send({ type: "read-tile", id: 1 });
+  await requested.promise;
+  globalThis.location.hash = "next-page";
+  viewer.postMessage({
+    type: "result",
+    id: 1,
+    result: { ok: true, url: "https://images.example/other.png" },
+  });
+  assert.equal(await received.promise, "disconnected");
 });
 
 test("a grant acquired between observation batches reveals the existing viewer", async () => {
@@ -573,34 +635,43 @@ test("a lost frame-inventory reply remains bounded", async (t) => {
   }
 });
 
-test("delayed viewer findings preserve document evidence", async (t) => {
+const link = { kind: "link", url: "https://gallery.example/cover.dzi" };
+const plate = {
+  kind: "loaded",
+  descriptor_url: "https://images.example/plate.dzi",
+  source: {
+    protocol: "dzi",
+    base: "https://images.example/tiles/",
+    size: { width: 512, height: 512 },
+    tile_size: 256,
+    overlap: 0,
+    format: "png",
+  },
+};
+
+test("a delayed viewer catalog preserves the source document and the sequence order", async (t) => {
   t.mock.timers.enable({ apis: ["Date", "setTimeout"] });
-  const observation = {
-    url: `${SOURCE_URL}#dezoomify-openseadragon-0`,
-    kind: "observed-metadata",
-    contents:
-      '<Image TileSize="256" Overlap="0" Format="png"><Size Width="512" Height="512"/></Image>',
+  const sequence = catalog(SOURCE_URL, link, plate, link);
+  const document = {
+    ...snapshot(),
+    inputs: [{ url: SOURCE_URL, kind: "source", contents: "<article>Current page</article>" }],
   };
   const fake = fakeBrowser(async (injection) => {
     if (injection.files) {
       await new Promise((resolve) => setTimeout(resolve, 2000));
-      assert.deepEqual(injection.files, ["/viewer-scanner.js"]);
-      assert.equal(injection.world, "MAIN");
-      assert.equal(injection.func, undefined);
-      assert.equal(injection.args, undefined);
       return {
         ok: true,
         documentUrl: SOURCE_URL,
         inputs: [
-          { ...observation, extra: "discard this" },
-          { ...observation, contents: {} },
-          { ...observation, url: "javascript:bad" },
+          { ...sequence, extra: "discard this" },
+          catalog(`${SOURCE_URL}#another-page`, plate),
+          catalog(SOURCE_URL, { ...plate, descriptor_url: "javascript:bad" }),
+          catalog(SOURCE_URL, { kind: "link", url: "blob:page-owned" }),
         ],
-        diagnostics: { rejected: 0, truncated: false },
+        diagnostics: { loaded: 1, deferred: 2, truncated: false },
       };
     }
-    assert.equal(injection.world ?? "ISOLATED", "ISOLATED");
-    return snapshot();
+    return document;
   });
   const source = createSourceAccess(
     fake.api,
@@ -612,11 +683,29 @@ test("delayed viewer findings preserve document evidence", async (t) => {
     await new Promise((resolve) => setImmediate(resolve));
     t.mock.timers.tick(2000);
     const scan = await pending;
-    assert.deepEqual(scan.inputs, [...snapshot().inputs, observation]);
-    assert.deepEqual(scan.memory, { rejected: 0, truncated: false });
+    assert.deepEqual(scan.inputs, [...document.inputs, sequence]);
+    assert.deepEqual(scan.memory, { loaded: 1, deferred: 2, truncated: false });
   } finally {
     source.dispose();
   }
+});
+
+test("losing the viewer channel keeps links and detached images from the same book", async (t) => {
+  const fake = fakeBrowser(async ({ files, func }) => {
+    if (func === installViewerBridge) throw new Error("viewer bridge unavailable");
+    if (!files) return snapshot();
+    return {
+      ...snapshot(),
+      channelId: "book-channel",
+      handles: ["lost"],
+      inputs: [catalog(SOURCE_URL, link, loader("lost"), plate, link)],
+    };
+  });
+  const source = createSourceAccess(fake.api, { tabId: 9, documentUrl: SOURCE_URL });
+  t.after(() => source.dispose());
+  const scan = await source.scan();
+  assert.deepEqual(scan.inputs, [...snapshot().inputs, catalog(SOURCE_URL, link, plate, link)]);
+  assert.equal(scan.memory.detail, "viewer bridge unavailable");
 });
 
 test("memory injection failure preserves its cause and falls back to document discovery", async () => {
@@ -716,33 +805,66 @@ test("source-page reads preserve response bytes and HTTP metadata", async () => 
   }
 });
 
-test("live source metadata replaces a previous view's HTML", async () => {
-  const current = JSON.stringify({ title: "Current artwork" });
+test("a different SPA view cannot replace the scanned document or authorize a tile callback", async (t) => {
+  const previous = "https://gallery.example/page?view=0";
+  const document = {
+    ...snapshot(),
+    inputs: [{ kind: "source", url: SOURCE_URL, contents: "<h1>Current page</h1>" }],
+  };
   const fake = fakeBrowser(async ({ func }) => {
     if (!func)
       return {
         ...snapshot(),
-        inputs: [{ kind: "observed-metadata", url: SOURCE_URL, contents: current }],
+        channelId: "old-channel",
+        handles: ["old-loader"],
+        inputs: [catalog(previous, loader("old-loader", previous))],
       };
-    return {
-      ...snapshot(),
-      inputs: [{ kind: "source", url: SOURCE_URL, contents: "<h1>Previous artwork</h1>" }],
-    };
+    return document;
   });
   const source = createSourceAccess(fake.api, { tabId: 9, documentUrl: SOURCE_URL });
-  try {
-    const scan = await source.scan();
-    assert.deepEqual(JSON.parse(scan.inputs.find((input) => input.url === SOURCE_URL).contents), {
-      title: "Current artwork",
-    });
-  } finally {
-    source.dispose();
-  }
+  t.after(() => source.dispose());
+  assert.deepEqual((await source.scan()).inputs, document.inputs);
+  await assert.rejects(
+    source.loadViewerTile(
+      { source_url: SOURCE_URL, handle: "old-loader", level: 0, column: 0, row: 0 },
+      { width: 256, height: 256 },
+      new AbortController().signal,
+    ),
+    { kind: "policy-denied", blocked_reason: "source-document-lost" },
+  );
+});
+
+test("viewer scans bound total sequence slots, UTF-8 bytes and loader capabilities", async (t) => {
+  const book = catalog(SOURCE_URL, ...Array(99).fill(link));
+  const last = catalog(SOURCE_URL, link);
+  const longHandle = "h".repeat(129);
+  const manyLevels = loader("too-many-levels");
+  manyLevels.source.levels = Array(65).fill(manyLevels.source.levels[0]);
+  const inputs = [
+    catalog(SOURCE_URL, loader("not-announced")),
+    catalog(SOURCE_URL, loader(longHandle)),
+    catalog(SOURCE_URL, manyLevels),
+    catalog(SOURCE_URL, ...Array(101).fill(link)),
+    catalog(SOURCE_URL, {
+      kind: "loaded",
+      source: { protocol: "google-arts", tile_info: "字".repeat(350_000) },
+    }),
+    book,
+    catalog(SOURCE_URL, link, link),
+    last,
+  ];
+  const fake = fakeBrowser(async ({ files }) =>
+    files ? { ...snapshot(), inputs, handles: [longHandle, "too-many-levels"] } : snapshot(),
+  );
+  const source = createSourceAccess(fake.api, { tabId: 9, documentUrl: SOURCE_URL });
+  t.after(() => source.dispose());
+  assert.deepEqual((await source.scan()).inputs, [...snapshot().inputs, book, last]);
 });
 
 test("source scan rejects a malformed boundary result", async () => {
   for (const inputs of [
     [{ url: "javascript:alert(1)" }],
+    [{ url: "https://gallery.example/wrong-page", kind: "source", contents: "<html></html>" }],
     [
       { url: SOURCE_URL, kind: "source", contents: "<html></html>" },
       { url: `${SOURCE_URL}#resource`, kind: "observed-resource", contents: "extra payload" },

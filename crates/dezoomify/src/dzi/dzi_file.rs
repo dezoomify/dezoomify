@@ -40,13 +40,6 @@ impl DziFile {
             y: self.size.height,
         }
     }
-    pub fn get_tile_size(&self) -> Vec2d {
-        Vec2d::square(self.tile_size)
-    }
-    pub fn max_level(&self) -> u32 {
-        let size = self.get_size();
-        log2(size.x.max(size.y))
-    }
     pub fn base_url(&self, resource_url: &str) -> String {
         if let Some(s) = &self.base_url {
             let relative_url_str = s.trim_end_matches('/');
@@ -83,10 +76,6 @@ fn implicit_base_url(resource_url: &str) -> String {
     }
 }
 
-fn log2(n: u32) -> u32 {
-    32 - (n - 1).leading_zeros()
-}
-
 #[derive(Debug, Deserialize, PartialEq, Eq, Default)]
 pub struct Size {
     #[serde(
@@ -116,8 +105,7 @@ fn test_dzi() {
     )
     .unwrap();
     assert_eq!(dzi.get_size(), Vec2d { x: 5393, y: 3852 });
-    assert_eq!(dzi.get_tile_size(), Vec2d { x: 256, y: 256 });
-    assert_eq!(dzi.max_level(), 13);
+    assert_eq!(dzi.tile_size, 256);
 }
 
 #[test]
@@ -135,8 +123,7 @@ fn test_dzi_json() {
     )
     .unwrap();
     assert_eq!(dzi.get_size(), Vec2d { y: 4409, x: 7793 });
-    assert_eq!(dzi.get_tile_size(), Vec2d { x: 254, y: 254 });
-    assert_eq!(dzi.max_level(), 13);
+    assert_eq!(dzi.tile_size, 254);
 }
 
 #[test]
