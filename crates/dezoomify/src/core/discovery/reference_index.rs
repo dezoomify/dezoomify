@@ -108,7 +108,6 @@ enum Binding {
     Declaration,
     Assignment,
     Property(Span),
-    Legacy,
 }
 
 #[derive(Debug)]
@@ -135,13 +134,10 @@ impl Fact {
     }
 
     fn is_url(&self) -> bool {
-        match &self.site {
-            Site::Url => true,
-            Site::Named(_, Binding::Legacy) => false,
-            _ => self
+        matches!(self.site, Site::Url)
+            || self
                 .string()
-                .is_some_and(|value| looks_like_reference(value.trim())),
-        }
+                .is_some_and(|value| looks_like_reference(value.trim()))
     }
 }
 
@@ -195,14 +191,12 @@ impl Source {
             self.facts
                 .iter()
                 .filter_map(move |fact| match (&fact.site, selector) {
-                    (Site::Named(key, binding), ScriptSelector::Named(name)) => {
-                        (key == name && *binding != Binding::Legacy).then_some(fact)
+                    (Site::Named(key, _), ScriptSelector::Named(name))
+                    | (Site::Named(key, Binding::Declaration), ScriptSelector::Declaration(name)) => {
+                        (key == name).then_some(fact)
                     }
                     (Site::Named(key, binding), ScriptSelector::Assignment(name)) => {
                         (key == name && !matches!(binding, Binding::Property(_))).then_some(fact)
-                    }
-                    (Site::Named(key, Binding::Declaration), ScriptSelector::Declaration(name)) => {
-                        (key == name).then_some(fact)
                     }
                     (
                         Site::Argument { callee, index, .. },
@@ -281,9 +275,6 @@ impl ReferenceIndex {
         ReferenceSelector(selector, accept): ReferenceSelector,
     ) -> impl Iterator<Item = &str> {
         self.selected(selector).filter_map(move |(_, _, fact)| {
-            if matches!(fact.site, Site::Named(_, Binding::Legacy)) {
-                return None;
-            }
             let value = fact.string()?.trim();
             accept(value).then_some(value)
         })

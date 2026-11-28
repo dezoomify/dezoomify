@@ -600,7 +600,7 @@ mod tests {
                 "https://example.com/zoomify/ImageProperties.xml",
             ),
             (
-                r#"var zoomifyImagePath=/zoomify";"#,
+                r#"var zoomifyImagePath = "/zoomify";"#,
                 "https://example.com/zoomify/ImageProperties.xml",
             ),
             (

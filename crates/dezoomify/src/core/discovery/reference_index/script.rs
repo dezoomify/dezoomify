@@ -8,15 +8,8 @@ use oxc_ast::{
 use oxc_ast_visit::Visit;
 use oxc_parser::{ParseOptions, Parser};
 use oxc_span::{GetSpan, SourceType, Span};
-use regex::Regex;
 use std::borrow::Cow;
-use std::sync::{Arc, LazyLock};
-
-// Some archived viewers have a single assignment with a missing opening quote.
-static LEGACY_ASSIGNMENT: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r#"^\s*(?:(?:var|let|const)\s+)?([$a-zA-Z_][$\w]*)\s*=\s*([a-zA-Z0-9./?%_+#=-]+)['"]\s*;\s*$"#)
-        .expect("constant legacy viewer syntax")
-});
+use std::sync::Arc;
 
 pub(super) fn scan(text: &str, language: ScriptLanguage) -> Vec<Fact> {
     if memchr::memchr2(b'\'', b'"', text.as_bytes()).is_none() {
@@ -41,11 +34,7 @@ pub(super) fn scan(text: &str, language: ScriptLanguage) -> Vec<Fact> {
         })
         .parse();
     if parsed.fatal_error {
-        return if json {
-            Vec::new()
-        } else {
-            legacy_assignment(text).into_iter().collect()
-        };
+        return Vec::new();
     }
     // A recovered AST can contain a repaired spelling of an invalid literal.
     let mut errors: Vec<_> = parsed
@@ -62,15 +51,6 @@ pub(super) fn scan(text: &str, language: ScriptLanguage) -> Vec<Fact> {
     };
     collector.visit_program(&parsed.program);
     collector.facts
-}
-
-fn legacy_assignment(text: &str) -> Option<Fact> {
-    let (_, [name, value]) = LEGACY_ASSIGNMENT.captures(text)?.extract();
-    (!value.starts_with("//")).then(|| Fact {
-        at: 0,
-        site: Site::Named(name.into(), Binding::Legacy),
-        value: Value::Text(value.into()),
-    })
 }
 
 struct Collector<'a> {
