@@ -2,23 +2,32 @@
 //! inline `OpenSeadragon` `zoomifytileservice` configurations (which carry
 //! their own geometry, so no metadata fetch is needed).
 
-use std::sync::{Arc, LazyLock};
+use std::{
+    borrow::Cow,
+    sync::{Arc, LazyLock},
+};
 
+use oxc_allocator::Allocator;
+use oxc_ast::ast::Expression;
+use oxc_parser::Parser;
+use oxc_span::SourceType;
 use serde::{Deserialize, Deserializer};
 use url::Url;
 
 use crate::json_utils::all_json;
 use image_properties::{ImageProperties, ZoomLevelInfo};
-use regex::{Regex, bytes::Regex as BytesRegex};
+use regex::Regex;
 
 use crate::Vec2d;
 use crate::core::discovery::{
-    Specificity::{High, Low},
-    any, css, file_name, image_url, js_matches, metadata, resource_matches, url_matches, viewer,
+    CallName::{Exact, Suffix},
+    ScriptSelector, ScriptValue,
+    Specificity::{High, Low, Medium},
+    any, css, file_name, image_url, metadata, url_matches, viewer,
 };
 use crate::core::{
-    CatalogPlan, DiscoveryError, DiscoveryRoute, FormatSpec, ImagePlan, ParsedResource, Request,
-    ResolvedLevel, resolve_relative,
+    CatalogPlan, DiscoveryError, DiscoveryResource, DiscoveryRoute, FormatSpec, ImagePlan,
+    ParsedResource, Request, ResolvedLevel, resolve_relative,
 };
 
 mod image_properties;
@@ -28,30 +37,18 @@ const ROUTES: &[DiscoveryRoute] = &[
     image_url(is_tile_url).resolve_metadata(tile_metadata),
     metadata(css("imagefile[format=\"zoomify\" i]")).text_file("ImageProperties.xml"),
     viewer(any()).try_decode(inline_catalog),
-    viewer(resource_matches(contains_zoomify_declaration)).decode(extract_image_properties_url),
-    viewer(js_matches(&FLUID_ACCESS_RE).specificity(Low)).decode(extract_fluid_catalog),
-    viewer(url_matches(is_unibe_page).specificity(High))
-        .regex_file(&UNIBE_URL_RE, "ImageProperties.xml"),
+    viewer(any().specificity(Medium)).try_decode(extract_image_properties_url),
+    viewer(any().specificity(Low)).try_decode(extract_fluid_catalog),
+    viewer(url_matches(is_unibe_page).specificity(High)).reference_file(
+        ScriptSelector::Assignment("url").literal(),
+        "ImageProperties.xml",
+    ),
     viewer(css(".ete-openlayers-src")).text_file("ImageProperties.xml"),
     ngv::ROUTE,
     viewer(css("url").specificity(Low)).text_file("ImageProperties.xml"),
 ];
 
 pub const SPEC: FormatSpec = FormatSpec::new("zoomify", ROUTES).with_display_name("Zoomify");
-
-static SHOW_IMAGE_RE: LazyLock<Regex> = LazyLock::new(|| {
-    let literal = r#"(?:'(?:\\[\s\S]|[^'\\])*'|"(?:\\[\s\S]|[^"\\])*")"#;
-    Regex::new(&format!(
-        r#"(?i)(?:\bZ\s*\.\s*)?\bshowImage\s*\(\s*(?:{literal}|[^,'"()]+)\s*,\s*(?P<prefix>{literal})(?:\s*\+\s*(?P<variable>[a-z_$][a-z0-9_$]*)\s*\+\s*(?P<suffix>{literal}))?\s*[,)]"#,
-    )).expect("constant Zoomify showImage pattern")
-});
-
-static TILE_SERVICE_RE: LazyLock<BytesRegex> = LazyLock::new(|| {
-    BytesRegex::new(
-        r#"(?is)\btype["']?\s*:\s*["']zoomifytileservice["'].*?\btilesUrl["']?\s*:\s*["'](?P<image>[^"']+)"#,
-    )
-    .expect("constant Zoomify tile service pattern")
-});
 
 // Inline OpenSeadragon configurations carry geometry (`width`, `height`,
 // `tilesUrl`, optional `tileSize`), e.g. geographicus.com. They are parsed
@@ -97,20 +94,6 @@ where
 /// At most this many inline sources become catalog entries.
 const MAX_INLINE_SERVICES: usize = 8;
 
-static IMAGE_PATH_RE: LazyLock<BytesRegex> = LazyLock::new(|| {
-    BytesRegex::new(r#"zoomifyImagePath\s*=\s*["']?(?P<image>[^"'&\s;]+)"#)
-        .expect("constant Zoomify image path pattern")
-});
-
-static FLUID_ACCESS_RE: LazyLock<BytesRegex> = LazyLock::new(|| {
-    BytesRegex::new(r#"(?i)accessnumber\s*=\s*["']?(?P<access>[^"'&\s;]+)"#)
-        .expect("constant Zoomify Fluid access-number pattern")
-});
-
-static UNIBE_URL_RE: LazyLock<BytesRegex> = LazyLock::new(|| {
-    BytesRegex::new(r"url\s*=\s*'(?P<path>[^']*)'").expect("constant Unibe URL pattern")
-});
-
 static TILE_URL_RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?:^|/)TileGroup\d+/\d+-\d+-\d+\.jpe?g(?:[?#].*)?$")
         .expect("constant Zoomify tile URL pattern")
@@ -127,15 +110,13 @@ fn is_tile_url(uri: &str) -> bool {
 }
 
 fn extract_image_properties_url(
-    resource: crate::core::DiscoveryResource<'_>,
-) -> Result<ParsedResource, DiscoveryError> {
-    let image_path = extract_image_path(resource).ok_or_else(|| {
-        DiscoveryError::InvalidMetadata("Zoomify viewer page does not declare an image path".into())
-    })?;
+    resource: DiscoveryResource<'_>,
+) -> Option<Result<ParsedResource, DiscoveryError>> {
+    let image_path = extract_image_path(resource)?;
     if crate::zif::is_zif(&image_path) {
-        return crate::zif::follow(resource, &image_path);
+        return Some(crate::zif::follow(resource, &image_path));
     }
-    Ok(resource.follow_file(&image_path, "ImageProperties.xml"))
+    Some(Ok(resource.follow_file(&image_path, "ImageProperties.xml")))
 }
 
 struct InlineService {
@@ -239,21 +220,19 @@ fn inline_catalog(
 }
 
 fn extract_fluid_catalog(
-    resource: crate::core::DiscoveryResource<'_>,
-) -> Result<ParsedResource, DiscoveryError> {
+    resource: DiscoveryResource<'_>,
+) -> Option<Result<ParsedResource, DiscoveryError>> {
     // Fluid Engage pages name an image collection; collection metadata comes
     // from the site-root XML broker.
-    let access = FLUID_ACCESS_RE
-        .captures(resource.bytes())
-        .and_then(|captures| capture_text(&captures, "access"))
-        .ok_or_else(|| {
-            DiscoveryError::InvalidMetadata("Zoomify page has no Fluid access number".into())
-        })?;
+    let access = resource
+        .script_values(ScriptSelector::Assignment("accessnumber"))
+        .filter_map(|value| value.string())
+        .find(|value| !value.is_empty() && !value.contains(['&', ';', ' ', '\r', '\n', '\t']))?;
     let broker = format!(
         "{}/scripts/XMLBroker.new.php?Lang=2&contentType=IMAGES&contentID={access}",
         origin_of(resource.final_uri())
     );
-    Ok(ParsedResource::Follow(Request::new(broker)))
+    Some(Ok(ParsedResource::Follow(Request::new(broker))))
 }
 
 fn is_unibe_page(uri: &str) -> bool {
@@ -272,69 +251,93 @@ fn origin_of(uri: &str) -> String {
 
 mod ngv;
 
-fn contains_zoomify_declaration(resource: crate::core::DiscoveryResource<'_>) -> bool {
-    extract_image_path(resource).is_some()
-}
-
-fn extract_image_path(resource: crate::core::DiscoveryResource<'_>) -> Option<String> {
-    crate::web_page::script_bodies(resource).find_map(|script| {
-        let source = crate::javascript::mask(&String::from_utf8_lossy(script));
-        let paths = [&IMAGE_PATH_RE, &TILE_SERVICE_RE]
-            .into_iter()
-            .filter_map(|regex| {
-                let captures = regex.captures(source.as_bytes())?;
-                let matched = captures.get(0)?;
-                let tail = source[matched.end()..]
-                    .trim_start_matches(['\'', '"'])
-                    .trim_start();
-                if !tail.is_empty() && !tail.starts_with([';', ',', '}', ']', '&']) {
-                    return None;
-                }
-                Some((matched.start(), capture_text(&captures, "image")?))
-            });
-        let calls = crate::javascript::captures(&SHOW_IMAGE_RE, &source).filter_map(|captures| {
-            let matched = captures.get(0)?;
-            if matched.len() > 8192 {
-                return None;
-            }
-            let mut path: String = json5::from_str(captures.name("prefix")?.as_str()).ok()?;
-            if let Some(variable) = captures.name("variable") {
-                path.push_str(&literal_variable(
-                    &source[..matched.start()],
-                    variable.as_str(),
-                )?);
-                path.push_str(&json5::from_str::<String>(captures.name("suffix")?.as_str()).ok()?);
-            }
-            (!path.is_empty() && path.len() <= 8192).then(|| (matched.start(), path))
+fn extract_image_path(resource: DiscoveryResource<'_>) -> Option<Cow<'_, str>> {
+    let named = resource
+        .script_values(ScriptSelector::Assignment("zoomifyImagePath"))
+        .find_map(|value| {
+            let path = value.string()?.trim();
+            (!path.is_empty()).then_some((value.position(), Cow::Borrowed(path)))
         });
-        paths
-            .chain(calls)
-            .min_by_key(|(offset, _)| *offset)
-            .map(|(_, path)| path)
-    })
+    let tiles = resource
+        .script_values(ScriptSelector::Named("tilesUrl"))
+        .find_map(|value| {
+            let path = value.string()?.trim();
+            let kind = value.same_object_string("type")?;
+            (!path.is_empty() && kind.eq_ignore_ascii_case("zoomifytileservice"))
+                .then_some((value.position(), Cow::Borrowed(path)))
+        });
+    let call = resource
+        .script_values(ScriptSelector::CallArgument(
+            &[Exact("showImage"), Suffix("Z.showImage")],
+            1,
+        ))
+        .find_map(|value| {
+            let path = show_image_path(resource, &value)?;
+            (!path.is_empty() && path.len() <= 8192).then_some((value.position(), path))
+        });
+    [named, tiles, call]
+        .into_iter()
+        .flatten()
+        .min_by_key(|(position, _)| *position)
+        .map(|(_, path)| path)
 }
 
-fn literal_variable(source: &str, name: &str) -> Option<String> {
+fn show_image_path<'a>(
+    resource: DiscoveryResource<'a>,
+    value: &ScriptValue<'a>,
+) -> Option<Cow<'a, str>> {
+    if let Some(path) = value.string() {
+        return Some(path.trim().into());
+    }
+    // Only literal + variable + literal, with a unique earlier declaration.
+    let (prior, expression) = value.expression(resource)?;
+    if expression.len() > 8192 {
+        return None;
+    }
+    let arena = Allocator::default();
+    let expression = Parser::new(&arena, expression, SourceType::script())
+        .parse_expression()
+        .ok()?;
+    let Expression::BinaryExpression(outer) = expression else {
+        return None;
+    };
+    let Expression::BinaryExpression(inner) = &outer.left else {
+        return None;
+    };
+    if outer.operator.as_str() != "+" || inner.operator.as_str() != "+" {
+        return None;
+    }
+    let (
+        Expression::StringLiteral(prefix),
+        Expression::Identifier(name),
+        Expression::StringLiteral(suffix),
+    ) = (&inner.left, &inner.right, &outer.right)
+    else {
+        return None;
+    };
+    let name = name.name.as_str();
+    let middle = value.earlier_declaration(name)?;
+    if !unique_earlier_use(prior, name) {
+        return None;
+    }
+    let parts = [prefix.value.as_str()?, middle, suffix.value.as_str()?];
+    (parts.iter().map(|part| part.len()).sum::<usize>() <= 8192).then(|| parts.concat().into())
+}
+
+fn unique_earlier_use(prior: &str, name: &str) -> bool {
     if name.len() > 128 {
-        return None;
+        return false;
     }
-    let name = regex::escape(name);
-    // Only one earlier reference: a literal declaration, with no intervening
-    // reads or mutations. More involved JavaScript is deliberately unsupported.
-    let references = Regex::new(&format!(r"\b{name}\b")).ok()?;
-    if crate::javascript::captures(&references, source).count() != 1 {
-        return None;
-    }
-    let declaration = crate::javascript::literal_regex(&format!(
-        r#"(?m)\b(?:var|let|const)\s+{name}\s*=\s*(?:'([^']*)'|"([^"]*)")\s*(?:;|$)"#,
-    ));
-    crate::javascript::captured(&declaration, source).filter(|value| value.len() <= 8192)
-}
-
-fn capture_text(captures: &regex::bytes::Captures<'_>, name: &str) -> Option<String> {
-    captures
-        .name(name)
-        .map(|capture| String::from_utf8_lossy(capture.as_bytes()).replace("&amp;", "&"))
+    let Ok(identifier) = Regex::new(&format!(r"\b{}\b", regex::escape(name))) else {
+        return false;
+    };
+    let visible = crate::javascript::mask(prior);
+    let mut uses = crate::javascript::captures(&identifier, &visible);
+    uses.next()
+        .and_then(|capture| capture.get(0))
+        .is_some_and(|one| {
+            uses.next().is_none() && !crate::javascript::inside_function(&visible, one.start())
+        })
 }
 
 #[allow(clippy::unnecessary_wraps)]
@@ -590,30 +593,40 @@ mod tests {
 
     #[test]
     fn extracts_general_zoomify_declarations() {
+        let input = "https://example.com/page";
         for (page, expected) in [
-            (r#"if (a<b) showImage("viewer", "/zoomify");"#, "/zoomify"),
-            (r#"var zoomifyImagePath=/zoomify";"#, "/zoomify"),
             (
-                r#"Z.showImage("viewer,container", "maps/\u0061");"#,
-                "maps/a",
+                r#"if (a<b) showImage("viewer", "/zoomify");"#,
+                "https://example.com/zoomify/ImageProperties.xml",
+            ),
+            (
+                r#"var zoomifyImagePath=/zoomify";"#,
+                "https://example.com/zoomify/ImageProperties.xml",
+            ),
+            (
+                r#"Z.showImage(container("viewer, main", { controls: [1, 2] }), "maps/\u0061?token=exact%2Bvalue&v=2");"#,
+                "https://example.com/maps/a/ImageProperties.xml?token=exact%2Bvalue&v=2",
             ),
             (
                 r#"const html = '<script src="x.js"></script><div>'; showImage(viewer, "/zoomify");"#,
-                "/zoomify",
+                "https://example.com/zoomify/ImageProperties.xml",
             ),
             (
                 r#"<body onload='Z.showImage("viewer", "https://example.com/proxy/IMAGE_ID/")'>"#,
-                "https://example.com/proxy/IMAGE_ID/",
+                "https://example.com/proxy/IMAGE_ID/ImageProperties.xml",
+            ),
+            (
+                r#"<body onload='Z.showImage("viewer", "unused")'>
+                    <script>zoomifyImagePath = 'maps\/first';</script>"#,
+                "https://example.com/maps/first/ImageProperties.xml",
             ),
         ] {
-            assert_eq!(
-                crate::test_support::resource("", page.as_bytes(), extract_image_path).as_deref(),
-                Some(expected)
-            );
+            let (catalog, requests) =
+                crate::test_support::discover(SPEC, input, &[(page.as_bytes(), None), (XML, None)]);
+            catalog.unwrap();
+            assert_eq!(requests.len(), 2);
+            assert_eq!(requests[1].uri, expected);
         }
-        assert_eq!(crate::test_support::resource("", br#"<script>var config = {"type": "zoomifytileservice", "tilesUrl": "/zoomify"};</script>"#, extract_image_path).as_deref(), Some("/zoomify"));
-        // Configuration snippets displayed outside scripts are ignored.
-        assert_eq!(crate::test_support::resource("", br#"<pre>{"type": "zoomifytileservice", "tilesUrl": "/displayed-not-executed"}</pre>"#, extract_image_path), None);
     }
 
     #[test]
@@ -623,27 +636,53 @@ mod tests {
             r#"Z.showImage("viewer", "./zif/" + getName() + ".zif");"#,
             r#"var name = 'known'; name += getName(); Z.showImage("viewer", './zif/' + name + '.zif');"#,
             r#"zoomifyImagePath = '/partial/' + unknown;"#,
+            r#"<pre>{"type": "zoomifytileservice", "tilesUrl": "/displayed-not-executed"}</pre>"#,
+            r#"<script>var viewer = {type: 'zoomifytileservice'}, config = {tilesUrl: '/other'};</script>"#,
         ] {
-            assert_eq!(
-                crate::test_support::resource("", script.as_bytes(), extract_image_path),
-                None,
-                "{script}"
+            let (result, requests) = crate::test_support::discover(
+                SPEC,
+                "https://example.com/page",
+                &[(script.as_bytes(), None)],
             );
+            assert!(result.is_err(), "{script}");
+            assert_eq!(requests.len(), 1, "{script}");
+        }
+    }
+
+    #[test]
+    fn site_specific_url_assignments_use_the_script_value() {
+        for (page, expected) in [
+            (
+                "https://www.ngv.vic.gov.au/explore/collection/work/3867/",
+                "https://www.ngv.vic.gov.au/maps/first/ImageProperties.xml?token=exact%2Bvalue&v=2",
+            ),
+            (
+                "https://biblio.unibe.ch/web-apps/maps/zoomify.php",
+                "https://biblio.unibe.ch/maps/first/ImageProperties.xml?token=exact%2Bvalue&v=2",
+            ),
+        ] {
+            let html = br#"<pre>var url = '/unrelated';</pre><script>
+                // var url = '/comment';
+                var url = '\/maps\/first?token=exact%2Bvalue\u0026v=2';
+            </script>"#;
+            let (catalog, requests) =
+                crate::test_support::discover(SPEC, page, &[(html, None), (XML, None)]);
+            catalog.unwrap();
+            assert_eq!(requests.len(), 2);
+            assert_eq!(requests[1].uri, expected);
         }
     }
 
     #[test]
     fn viewer_zif_paths_follow_the_container_with_a_bounded_header_request() {
         let source = r#"<base href="https://images.test/maps/"><script>var thisimg="004672986_o"; Z.showImage("viewer", "./zif/" + thisimg + ".zif?token=secret");</script>"#;
-        let parsed = crate::test_support::resource(
+        let (_, requests) = crate::test_support::discover(
+            SPEC,
             "https://viewer.test/page",
-            source.as_bytes(),
-            extract_image_properties_url,
-        )
-        .unwrap();
-        let ParsedResource::FollowWith(request, _) = parsed else {
-            panic!("ZIF viewer must follow its container decoder")
-        };
+            &[(source.as_bytes(), None)],
+        );
+        assert_eq!(requests.len(), 2);
+        let request = &requests[1];
         assert_eq!(
             request.uri,
             "https://images.test/maps/zif/004672986_o.zif?token=secret"

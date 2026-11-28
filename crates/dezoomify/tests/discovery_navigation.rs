@@ -224,6 +224,39 @@ fn dzi_links_skip_javascript_identifiers_and_preserve_query_parameters() {
 }
 
 #[test]
+fn named_calls_follow_balanced_arguments_from_executable_script_text() {
+    let page = br#"
+        <base href="https://images.test/scans/">
+        <pre>Seadragon.embed('display', 'example', '/displayed');</pre>
+        <script src="viewer.js">Seadragon.embed('external', 'body', '/ignored');</script>
+        <script type="text/plain">Seadragon.embed('script', 'example', '/ignored');</script>
+        <script>
+          // Seadragon.embed('a', 'b', '/comment');
+          /* Seadragon.embed('a', 'b', '/block-comment'); */
+          const example = "Seadragon.embed('a', 'b', 'https://ignored.test/quoted.dzi?key=2');";
+          const template = `ignored ${`Seadragon.embed('a', 'b', '/template')`}`;
+          Seadragon.embed('a', 'bad\xZZ', '/malformed');
+          Seadragon /* comment */ . embed(
+            container(prepare("viewer, main"), ["(", ")"]),
+            { title: 'A title with a \'quote\' and comma,', nested: item({ a: [1, 2] }) },
+            "folio\/1?token=exact%2Bvalue&amp;side=2"
+          );
+        </script>"#;
+    let target = "https://images.test/scans/folio/1?token=exact%2Bvalue&amp;side=2";
+    let (catalog, requests) = support::discover_inputs(
+        registry_for("deepzoom").unwrap(),
+        vec![DiscoveryInput::with_contents(PAGE, page)],
+        Default::default(),
+        |uri| {
+            assert_eq!(uri, target);
+            Some(Ok((DZI.to_vec(), None)))
+        },
+    );
+    assert_eq!(support::ready_image(catalog.unwrap()).format, "deepzoom");
+    assert_eq!(requests.len(), 1);
+}
+
+#[test]
 fn dzi_options_decode_literals_without_following_library_messages() {
     const TARGET: &str = "https://museum.test/opaque?token=exact%2Bvalue&v=2";
     for contents in [

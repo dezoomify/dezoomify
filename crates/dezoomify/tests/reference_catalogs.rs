@@ -30,7 +30,7 @@ fn every_distinct_dzi_link_can_be_selected() {
         urls,
         [
             "https://images.test/scans/small.dzi",
-            "https://images.test/scans/large.dzi?key=a&b=c",
+            "https://images.test/scans/large.dzi?key=a&amp;b=c",
         ]
     );
     for (url, width) in urls.into_iter().zip([2480, 4603]) {
@@ -58,8 +58,11 @@ fn repeated_seadragon_embeds_offer_every_image() {
     let urls = links(
         "deepzoom",
         br#"<script>
-        Seadragon.embed('first', 'viewer', 'first.dzi');
-        Seadragon.embed('second', 'viewer', 'second.dzi');
+        Seadragon.embed(
+            Seadragon.embed('second', 'viewer', 'second.dzi'),
+            'viewer',
+            '\/first.dzi'
+        );
     </script>"#,
     );
     assert_eq!(
@@ -67,6 +70,25 @@ fn repeated_seadragon_embeds_offer_every_image() {
         [
             "https://museum.test/first.dzi",
             "https://museum.test/second.dzi"
+        ]
+    );
+}
+
+#[test]
+fn open_dzi_and_generic_dzi_choices_keep_document_order() {
+    assert_eq!(
+        links(
+            "deepzoom",
+            br#"<script>
+                viewer.openDzi("first\/image.dzi", { options: build(1, 2) });
+            </script>
+            <a href="second.dzi">Second image</a>
+            <script>const third = "third.dzi";</script>"#,
+        ),
+        [
+            "https://museum.test/first/image.dzi",
+            "https://museum.test/second.dzi",
+            "https://museum.test/third.dzi",
         ]
     );
 }
@@ -111,7 +133,7 @@ fn different_reference_routes_share_duplicate_addresses() {
         "fsi",
         br#"<img src="/server?source=first&amp;type=image">
         <a href="/server?source=second&amp;type=image">second</a>
-        <script>const duplicate = '/server?source=first&type=image';</script>"#,
+        <script>const duplicate = '\/server?source=first\u0026type=image';</script>"#,
     );
     assert_eq!(
         urls,

@@ -2,10 +2,12 @@
 
 use std::sync::LazyLock;
 
-use regex::{Regex, bytes::Regex as BytesRegex};
+use regex::Regex;
 
 use crate::Vec2d;
-use crate::core::discovery::{Specificity::Medium, css, metadata, url_matches, viewer};
+use crate::core::discovery::{
+    ScriptSelector, Specificity::Medium, css, metadata, url_matches, viewer,
+};
 use crate::core::{
     DiscoveryError, DiscoveryResource, DiscoveryRoute, FormatSpec, ImagePlan, ParsedResource,
     Request, ResolvedLevel, image_title,
@@ -13,12 +15,6 @@ use crate::core::{
 
 static SOURCE_RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)(?:^|[?&])source=([^&#]+)").expect("constant FSI source pattern")
-});
-static SERVER_RE: LazyLock<BytesRegex> = LazyLock::new(|| {
-    BytesRegex::new(
-        r#"(?i)(?P<server>[^\s\"']*/server[^\s\"']*[?&](?:amp;)?source=[^&#\s\"']+[^\s\"']*)"#,
-    )
-    .expect("constant FSI server pattern")
 });
 const ROUTES: &[DiscoveryRoute] = &[
     metadata(url_matches(is_server_url).specificity(Medium))
@@ -28,7 +24,7 @@ const ROUTES: &[DiscoveryRoute] = &[
         .follow_attribute("src"),
     viewer(css("[href*=\"/server\"][href*=\"source=\" i]").specificity(Medium))
         .follow_attribute("href"),
-    DiscoveryRoute::regex_link(&SERVER_RE, "$server").specificity(Medium),
+    DiscoveryRoute::reference(ScriptSelector::Url.matching(is_server_url)).specificity(Medium),
 ];
 
 pub const SPEC: FormatSpec = FormatSpec::new("fsi", ROUTES)
@@ -36,12 +32,13 @@ pub const SPEC: FormatSpec = FormatSpec::new("fsi", ROUTES)
     .html_queries(&["property[width][value]", "property[height][value]"]);
 
 fn is_server_url(uri: &str) -> bool {
-    crate::core::uri::parse_uri(uri).is_ok_and(|url| {
-        url.path().trim_end_matches('/').ends_with("/server")
-            && url
-                .query_pairs()
-                .any(|(key, value)| key.eq_ignore_ascii_case("source") && !value.is_empty())
-    })
+    uri.contains("server")
+        && crate::core::uri::parse_uri(uri).is_ok_and(|url| {
+            url.path().trim_end_matches('/').ends_with("/server")
+                && url
+                    .query_pairs()
+                    .any(|(key, value)| key.eq_ignore_ascii_case("source") && !value.is_empty())
+        })
 }
 
 fn metadata_url(uri: &str) -> Result<Request, DiscoveryError> {

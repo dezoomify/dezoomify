@@ -141,7 +141,6 @@ pub(crate) fn literal_regex(pattern: &str) -> Regex {
     .unwrap()
 }
 
-// Parse only the captured, quoted string using the existing JSON5 dependency.
 pub(crate) fn captured_literal(
     c: &regex::Captures<'_>,
     mut groups: std::ops::Range<usize>,

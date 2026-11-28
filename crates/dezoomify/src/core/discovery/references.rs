@@ -76,6 +76,15 @@ fn expand(
             }
             (references, filename)
         }
+        RouteAction::Reference(selector, filename) => (
+            resource
+                .reference_index()
+                .into_iter()
+                .flat_map(|index| index.strings(selector))
+                .map(|value| Ok(value.to_owned()))
+                .collect(),
+            filename,
+        ),
         RouteAction::FollowAttribute {
             attribute,
             prefix,
