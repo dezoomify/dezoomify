@@ -763,7 +763,7 @@ body {
   margin-block: 1.25rem 0.75rem;
 }
 
-#root .dz-card:has(> .dz-details):not(:has(.dz-batch-results)) {
+#root :where(.dz-card:has(> .dz-details):not(:has(.dz-batch-results))) {
   display: flex;
   flex-direction: column;
   flex: 1 1 0;
