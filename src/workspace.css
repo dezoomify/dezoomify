@@ -68,67 +68,63 @@
 
 @media (max-width: 56rem) {
   .dz-site-nav {
-    display: grid;
-    grid-template-columns: 1fr repeat(5, minmax(2.75rem, auto));
-    gap: 0.125rem;
-    padding-block: 0.25rem;
+    gap: clamp(0.25rem, 1.5vw, 1rem);
   }
 
   .dz-product-links,
   .dz-project-links {
-    display: contents;
-  }
-
-  .dz-site-nav .dz-brand {
-    justify-self: start;
+    gap: clamp(0rem, 0.6vw, 0.375rem);
   }
 
   .dz-site-nav :is(.dz-nav-link, .dz-help-trigger) {
-    width: 100%;
     min-width: 2.75rem;
     min-height: 2.75rem;
-    flex-direction: column;
-    gap: 0.2rem;
-    padding: 0.2rem 0.3rem;
-    font-size: 0.75rem;
-    line-height: 1.2;
+    padding-inline: clamp(0.25rem, 1vw, 0.65rem);
   }
 
+  .dz-site-nav .dz-nav-link svg,
   .dz-site-nav .dz-nav-name {
     display: none;
   }
 
-  .dz-site-nav .dz-nav-short {
+  .dz-site-nav .dz-nav-link .dz-nav-short {
     display: inline;
   }
 }
 
 @media (max-width: 32rem) {
-  .dz-site-nav {
-    grid-template-columns: 2.75rem repeat(5, minmax(min-content, 1fr));
-  }
-
   .dz-site-nav .dz-brand {
-    justify-self: stretch;
     justify-content: center;
+    min-width: 2.75rem;
   }
 
   .dz-site-nav .dz-brand span {
     display: none;
   }
+
+  .dz-product-links {
+    border: 0;
+    padding: 0;
+  }
 }
 
-@media (max-width: 22rem) {
+@media (max-width: 24rem) {
   .dz-nav.dz-workspace-nav:has(.dz-site-nav) {
-    --dz-toolbar-inset: 0.25rem;
+    --dz-toolbar-inset: 0;
   }
 
-  .dz-site-nav {
-    gap: 1px;
+  .dz-site-nav,
+  .dz-project-links {
+    gap: 0;
+  }
+
+  .dz-product-links {
+    gap: 0.5rem;
   }
 
   .dz-site-nav :is(.dz-nav-link, .dz-help-trigger) {
     padding-inline: 0;
+    font-size: clamp(0.75rem, 3.6vw, 0.8125rem);
   }
 }
 

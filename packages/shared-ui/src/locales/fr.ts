@@ -27,7 +27,7 @@ export const fr = {
   "page.nav.donate": "Faire un don",
   "page.nav.more": "Autres liens",
   "page.nav.extensionShort": "Extension",
-  "page.nav.desktopShort": "Bureau",
+  "page.nav.desktopShort": "Application",
   "page.nav.donateShort": "Don",
   "page.nav.moreShort": "Plus",
   "page.nav.donateTitle": "Contribuer aux frais d’hébergement",
