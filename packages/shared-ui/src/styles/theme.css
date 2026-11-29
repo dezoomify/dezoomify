@@ -484,31 +484,19 @@ abbr[title] {
 
 /* Form Container */
 .dz-form {
-  --dz-address-action: #17675f;
-  --dz-address-ink: #fff;
-  --dz-address-surface: #fff;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 0.25rem;
   padding: 0.3rem;
-  background: var(--dz-address-surface);
-  border: 1px solid color-mix(in srgb, var(--dz-text-secondary) 32%, var(--dz-address-surface));
+  background: var(--dz-page-bg);
+  border: 1px solid var(--dz-surface-border);
   border-radius: 9px;
-  box-shadow: 0 1px 3px rgb(32 44 41 / 8%);
-}
-
-@media (prefers-color-scheme: dark) {
-  .dz-form {
-    --dz-address-action: #90d5c4;
-    --dz-address-ink: #122d27;
-    --dz-address-surface: #252c2a;
-  }
 }
 
 .dz-form:focus-within {
-  border-color: var(--dz-address-action);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--dz-address-action) 20%, transparent);
+  outline: 2px solid var(--dz-link-color);
+  outline-offset: 1px;
 }
 
 .dz-source-label {
@@ -532,20 +520,21 @@ abbr[title] {
   min-height: 2.625rem;
   padding-inline: 1rem;
   gap: 0.6rem;
-  color: var(--dz-address-ink);
-  background: var(--dz-address-action);
-  border: 0;
+  color: var(--dz-btn-text);
+  background: var(--dz-btn-gradient);
+  border: 1px solid var(--dz-btn-border);
   border-radius: 5px;
   box-shadow: none;
   font: 600 0.9rem / 1.25 var(--dz-font-sans);
 }
 
 .dz-form button[type="submit"]:hover {
-  background: color-mix(in srgb, var(--dz-address-action) 88%, var(--dz-text-primary));
+  background: var(--dz-btn-hover-gradient);
+  border-color: var(--dz-btn-hover-border);
 }
 
 .dz-form button:focus-visible {
-  outline: 2px solid var(--dz-address-action);
+  outline: 2px solid var(--dz-link-color);
   outline-offset: 2px;
 }
 
