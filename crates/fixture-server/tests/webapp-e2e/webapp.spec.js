@@ -108,7 +108,7 @@ test("website saves a no-CORS ZIF URL through real public-data relay policies", 
   }
 });
 
-test("the French header links directly to the legacy site and the legacy notice links back", async ({ page }) => {
+test("the website and legacy notices link to each other and dismiss for the current page", async ({ page }) => {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.addInitScript(() => {
@@ -118,12 +118,12 @@ test("the French header links directly to the legacy site and the legacy notice 
   await page.setViewportSize({ width: 320, height: 600 });
   const more = page.getByRole("button", { name: "Autres liens" });
   const nav = page.getByRole("navigation", { name: "Navigation principale" });
-  const legacyLink = nav.getByRole("link", { name: "Ancienne version" });
   for (const name of ["Extension de navigateur", "Application de bureau", "Aide", "Faire un don"]) {
     await expect(nav.getByRole("link", { name, exact: true })).toBeInViewport({ ratio: 1 });
   }
-  await expect(legacyLink).toBeInViewport({ ratio: 1 });
-  await legacyLink.click();
+  const notice = page.getByRole("complementary", { name: "Vous cherchez l’ancien Dezoomify ?" });
+  await expect(notice).toBeInViewport({ ratio: 1 });
+  await notice.getByRole("link", { name: "Ouvrir l’ancienne version" }).click();
   await expect(page).toHaveURL(`${ADDR}/legacy/`);
   await expect(page.locator("#url")).toBeVisible();
   const warning = page.getByRole("complementary", { name: "Legacy Dezoomify is going away" });
@@ -136,6 +136,8 @@ test("the French header links directly to the legacy site and the legacy notice 
   await expect(warning).toBeHidden();
   assert.deepEqual(errors, [], "legacy scripts still initialize from the relocated directory");
   await page.goto(`${ADDR}/`);
+  await notice.getByRole("button", { name: "Fermer", exact: true }).click();
+  await expect(notice).toBeHidden();
   await more.focus();
   await page.keyboard.press("Enter");
   const faq = page.getByRole("link", { name: "Questions fréquentes" });
@@ -144,7 +146,29 @@ test("the French header links directly to the legacy site and the legacy notice 
   await expect(faq).toBeHidden();
   await expect(more).toBeFocused();
   await expect(page.locator("#dz-url-input")).toBeVisible();
+  await page.reload();
+  await expect(notice).toBeVisible();
 });
+
+for (const [locale, width, moreName] of [["de", 320, "Weitere Links"], ["it", 801, "Altri link"]]) {
+  test(`all ${locale} navigation controls fit at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 600 });
+    await page.addInitScript((language) => {
+      Object.defineProperty(navigator, "languages", { get: () => [language] });
+    }, locale);
+    await page.goto(ADDR + "/");
+    const nav = page.getByRole("navigation");
+    const more = nav.getByRole("button", { name: moreName });
+    await expect(more).toBeVisible();
+    const links = nav.getByRole("link");
+    await expect(links).toHaveCount(5);
+    for (const control of [...await links.all(), more]) {
+      await expect(control).toBeInViewport({ ratio: 1 });
+      const { width: targetWidth, height } = await control.boundingBox();
+      assert.ok(targetWidth >= 44 && height >= 44, "each toolbar control has a full touch target");
+    }
+  });
+}
 
 test("the source is ready for typing unless another control already has focus", async ({ page }) => {
   await page.goto(ADDR + "/");

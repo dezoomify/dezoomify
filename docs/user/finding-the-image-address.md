@@ -5,7 +5,7 @@
 Dezoomify usually works with the ordinary address of the page that shows the
 image. If it answers that no image was found, the site probably hides its
 image description file. Every zoomable viewer loads such a small file that
-describes the picture; Dezoomify needs its address. There are two ways to
+describes the image. Dezoomify needs its address. There are two ways to
 find it.
 
 ## Way 1: let the extension find it
@@ -34,9 +34,8 @@ in there.
 5. Right-click that row, choose *Copy → Copy URL*, and paste the address
    into Dezoomify.
 
-You can recognize a good candidate because opening its address in a tab
-shows a short piece of text describing a picture (dimensions, tile size),
-rather than a picture itself.
+Open a candidate's address in a tab. A description file lists information
+such as the image dimensions and tile size.
 
 ## Last resort: describing the tile pattern
 
@@ -45,7 +44,7 @@ If no description file exists, the
 image from the addresses of the tiles themselves, when those addresses
 follow a simple pattern.
 
-1. In the network log, find one of the picture's tile files (the many
+1. In the network log, find one of the image's tile files (the many
    similar-looking images, often named like `0-0.jpg`, `1-0.jpg`, …).
 2. Copy its address and spot the two numbers inside it: the column and the
    row of the tile.

@@ -47,8 +47,8 @@ test("progress updates preserve open diagnostics", () => {
   render(el, presentProgress({ phase: "discovery", completed: 0, total: null }), callbacks);
   el.querySelector(".dz-details").open = true;
   render(el, presentProgress({ phase: "acquisition", completed: 15, total: 60 }), callbacks);
-  assert.equal(el.querySelector("#dz-job-step-text").textContent, "Downloading image pieces…");
-  assert.equal(el.querySelector("#dz-job-counts").textContent, "15 of 60 image pieces");
+  assert.equal(el.querySelector("#dz-job-step-text").textContent, "Downloading tiles…");
+  assert.equal(el.querySelector("#dz-job-counts").textContent, "15 of 60 tiles");
   assert.equal(el.querySelector("#dz-job-bar").style.width, "25%");
   assert.equal(el.querySelector(".dz-details").open, true);
 });
@@ -147,7 +147,7 @@ test("retry approval replaces running progress with one warning before diagnosti
     "live announcements exclude interactive actions",
   );
   assert.match(el.textContent, /Download paused/);
-  assert.match(el.textContent, /3 of 4 image pieces/);
+  assert.match(el.textContent, /3 of 4 tiles/);
   assert.match(el.textContent, /no file has been saved/);
   assert.match(el.textContent, /Retry once more/);
   assert.equal(el.querySelector("[role=progressbar]"), null);

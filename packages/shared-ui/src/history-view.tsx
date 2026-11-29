@@ -19,31 +19,7 @@ function timeAgo(at: number, now: number): string {
   );
 }
 
-function Welcome() {
-  return (
-    // biome-ignore lint/a11y/noNoninteractiveTabindex: the scrollable guide needs keyboard access in the native webview.
-    <section className="dz-welcome" aria-labelledby="dz-welcome-title" tabIndex={0}>
-      <h2 id="dz-welcome-title">{t("view.welcome.title")}</h2>
-      <p>{t("view.welcome.tiles")}</p>
-      <dl>
-        <div>
-          <dt>{t("view.welcome.website")}</dt>
-          <dd>{t("view.welcome.webUse")}</dd>
-        </div>
-        <div>
-          <dt>{t("page.nav.extension")}</dt>
-          <dd>{t("view.welcome.extensionUse")}</dd>
-        </div>
-        <div>
-          <dt>{t("page.nav.desktop")}</dt>
-          <dd>{t("view.welcome.desktopUse")}</dd>
-        </div>
-      </dl>
-    </section>
-  );
-}
-
-export function RecentPicturesOrWelcome({
+export function HistorySection({
   callbacks,
   ctx,
   onSelect,
@@ -53,10 +29,7 @@ export function RecentPicturesOrWelcome({
   onSelect(entry: HistoryEntry): void;
 }) {
   const entries = ctx?.history;
-  if (!entries) return null;
-  if (entries.length === 0) {
-    return ctx?.product === "website" || ctx?.product === "desktop" ? <Welcome /> : null;
-  }
+  if (!entries?.length) return null;
   return (
     <section
       className="dz-history-section"

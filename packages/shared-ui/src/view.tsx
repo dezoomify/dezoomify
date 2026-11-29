@@ -8,7 +8,7 @@ import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import type { JobActivity } from "./activity.ts";
 import { canRetry, causeOf, isDiscoveryFailure, plainMessageFor } from "./failure.ts";
-import { RecentPicturesOrWelcome } from "./history-view.tsx";
+import { HistorySection } from "./history-view.tsx";
 import type { Presentation, ResolutionChoice } from "./presentation.ts";
 import { formatPixelCount, hostFromUrl } from "./view-helpers.ts";
 import type { PlatformHints, ViewCallbacks, ViewContext, ViewRenderOptions } from "./view-types.ts";
@@ -201,6 +201,28 @@ function resolutionNoticeOf(
 
 // Input / history.
 
+function ProductGuide() {
+  return (
+    // biome-ignore lint/a11y/noNoninteractiveTabindex: the scrollable guide needs keyboard access in the native webview.
+    <section className="dz-welcome" aria-label={t("view.welcome.title")} tabIndex={0}>
+      <dl>
+        <div>
+          <dt>{t("view.welcome.website")}</dt>
+          <dd>{t("view.welcome.webUse")}</dd>
+        </div>
+        <div>
+          <dt>{t("page.nav.extension")}</dt>
+          <dd>{t("view.welcome.extensionUse")}</dd>
+        </div>
+        <div>
+          <dt>{t("page.nav.desktop")}</dt>
+          <dd>{t("view.welcome.desktopUse")}</dd>
+        </div>
+      </dl>
+    </section>
+  );
+}
+
 function IdleView({
   callbacks,
   ctx,
@@ -211,24 +233,29 @@ function IdleView({
   options?: ViewRenderOptions;
 }) {
   const [selection, setSelection] = useState<{ url: string }>();
+  const showWelcome =
+    ctx?.history?.length === 0 && (ctx.product === "website" || ctx.product === "desktop");
   return (
     <>
-      {ctx?.product === "extension" ? (
-        <Logo />
+      {ctx?.product === "extension" && <Logo />}
+      <div className="dz-entry-controls">
+        {showWelcome && <p className="dz-entry-intro">{t("view.welcome.tiles")}</p>}
+        <UrlInput
+          initialUrl={ctx?.initialUrl}
+          selection={selection}
+          onSubmit={callbacks.onSubmitUrl}
+        />
+        {options?.idleBeforeHistory}
+      </div>
+      {showWelcome ? (
+        <ProductGuide />
       ) : (
-        <h1 className="dz-entry-title">{t("view.input.title")}</h1>
+        <HistorySection
+          callbacks={callbacks}
+          ctx={ctx}
+          onSelect={(entry) => setSelection({ url: entry.url })}
+        />
       )}
-      <UrlInput
-        initialUrl={ctx?.initialUrl}
-        selection={selection}
-        onSubmit={callbacks.onSubmitUrl}
-      />
-      {options?.idleBeforeHistory}
-      <RecentPicturesOrWelcome
-        callbacks={callbacks}
-        ctx={ctx}
-        onSelect={(entry) => setSelection({ url: entry.url })}
-      />
     </>
   );
 }

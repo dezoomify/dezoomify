@@ -38,7 +38,7 @@ for how to find that file.
 
 The generic format is the fallback when no named format matches. It needs
 tile addresses that differ only by two numbers, the column and the row of
-each piece. Paste one tile's address with both numbers replaced by `--`, as
+each tile. Paste one tile's address with both numbers replaced by `--`, as
 described in [finding the image address](./finding-the-image-address.md#last-resort-describing-the-tile-pattern).
 
 ## Is my site supported?

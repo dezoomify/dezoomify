@@ -8,7 +8,7 @@ folder. It cannot reuse your browser login; use the
 [extension](../../docs/user/browser-extension.md) for signed-in pages.
 
 Downloads use your own internet connection. Most formats can save without keeping
-the whole image in memory; WebP and AVIF need the complete picture. If a save
+the whole image in memory. WebP and AVIF need the complete image. If a save
 reaches a limit, choose another format, a smaller resolution, or a tile folder.
 
 ## Resuming an interrupted save
@@ -17,9 +17,9 @@ Run the same job again to reuse cached tiles. The cache is enabled by default;
 choose a custom folder in settings. If the source image changed, remove its
 cached tiles first.
 
-## Recent pictures
+## Recent images
 
-History keeps recent images on this device. Click a picture’s title or source
+History keeps recent images on this device. Click an image’s title or source
 address to fill the address field. Click a saved filename to open its file.
 Missing files show **Deleted**. The trash icon and **Clear history** remove
 entries from the list and keep the saved files.

@@ -37,15 +37,28 @@ function HelpNavigation({ website }: { website: boolean }) {
         title={label}
       >
         {website ? (
-          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-            <circle cx="3" cy="8" r="1.25" />
-            <circle cx="8" cy="8" r="1.25" />
-            <circle cx="13" cy="8" r="1.25" />
-          </svg>
+          <>
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="currentColor">
+              <circle cx="3" cy="9" r="1.5" />
+              <circle cx="9" cy="9" r="1.5" />
+              <circle cx="15" cy="9" r="1.5" />
+            </svg>
+            <span className="dz-nav-short" aria-hidden="true">
+              {t("page.nav.moreShort")}
+            </span>
+          </>
         ) : (
           <>
             {label}
-            <span aria-hidden="true">▾</span>
+            <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none">
+              <path
+                d="m3 4.5 3 3 3-3"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
           </>
         )}
       </button>

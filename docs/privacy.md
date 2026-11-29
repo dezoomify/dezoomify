@@ -7,7 +7,7 @@ what can leave your device.
 ## What dezoomify does, in one paragraph
 
 You provide an image page or description address. Dezoomify finds the tiles,
-downloads them, and assembles a picture you can save. Data normally travels from
+downloads them, and assembles them into an image you can save. Data normally travels from
 the source site to your device; the website can use the project's helper proxy
 when the source prevents direct access.
 
@@ -22,7 +22,7 @@ log requested source addresses.
 
 Desktop and CLI fetch from your device without using that helper. Recent-image
 history, settings, cached tiles, and diagnostic reports stay on your device.
-Clearing history does not delete saved pictures.
+Clearing history does not delete saved images.
 
 Dezoomify does not automatically send diagnostic reports. **Technical details &
 logs** can include full page and image addresses, query parameters, settings, and

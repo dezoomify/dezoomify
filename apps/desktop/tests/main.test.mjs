@@ -70,7 +70,7 @@ test("desktop failure preserves canonical refusal facts and diagnostic context",
   click(root.querySelector(".dz-history-remove"));
   assert.deepEqual(JSON.parse(historyStore.get("dezoomify.desktop.history.v2")), []);
   assert.equal(root.querySelector("#dz-history"), null);
-  assert.ok(root.querySelector("#dz-welcome-title"));
+  assert.ok(root.querySelector(".dz-welcome"));
 });
 
 test("saved history renders during slow disk checks, opens the file after retirement, and detects deletion at click time", async () => {

@@ -26,13 +26,17 @@ export const de = {
   "page.nav.help": "Hilfe",
   "page.nav.donate": "Spenden",
   "page.nav.more": "Weitere Links",
+  "page.nav.extensionShort": "Erweiterung",
+  "page.nav.desktopShort": "Desktop",
+  "page.nav.donateShort": "Spenden",
+  "page.nav.moreShort": "Mehr",
   "page.nav.donateTitle": "Zu den Hostingkosten beitragen",
   "page.footer.source": "Quellcode (GPL)",
   "page.footer.faq": "Häufige Fragen",
   "page.footer.privacy": "Datenschutz",
   "page.footer.terms": "Nutzungsbedingungen",
   "page.legacy.title": "Suchen Sie das bisherige Dezoomify?",
-  "page.legacy.link": "Alte Version",
+  "page.legacy.link": "Alte Version öffnen",
   "page.preview.zoomOut": "Verkleinern",
   "page.preview.zoomIn": "Vergrößern",
   "page.preview.reset": "Zoom auf 100 Prozent zurücksetzen",
@@ -46,7 +50,7 @@ export const de = {
   "view.diagnostics.loadFailed":
     "Der vollständige Bericht konnte nicht gelesen werden. Die verfügbaren Details stehen unten.",
   "view.retry.title": "Download angehalten",
-  "view.retry.summary": "{done} von {total} Bildstücken wurden heruntergeladen.",
+  "view.retry.summary": "{done} von {total} Kacheln wurden heruntergeladen.",
   "view.retry.explanation":
     "Die automatischen Versuche sind ausgeschöpft. Erneut versuchen oder abbrechen; es wurde keine Datei gespeichert.",
   "view.retry.retry": "Noch einmal versuchen",
@@ -96,7 +100,7 @@ export const de = {
     "Speichern Sie Bilder, die die Größenlimits Ihres Browsers überschreiten. Die App kann die Datei während des Downloads aufbauen, ohne das ganze Bild im Arbeitsspeicher zu halten. Sehr große Bilder können dennoch ein anderes Dateiformat oder eine kleinere Größe erfordern.",
   "view.desktop.why2Title": "Die eigene Verbindung nutzen:",
   "view.desktop.why2Body":
-    "Die App lädt Bildinformationen und jedes Bildstück über Ihre Internetverbindung direkt von der Quellwebsite. Das kann helfen, wenn eine Website den gemeinsam genutzten Server von Dezoomify blockiert.",
+    "Die App lädt Bildinformationen und jede Kachel über Ihre Internetverbindung direkt von der Quellwebsite. Das kann helfen, wenn eine Website den gemeinsam genutzten Server von Dezoomify blockiert.",
   "view.desktop.why3Title": "Das Dateiformat wählen:",
   "view.desktop.why3Body":
     "Speichern Sie als JPEG, PNG, TIFF oder in anderen Formaten zum Betrachten, Bearbeiten oder Archivieren. Wählen Sie den Ordner für Ihre Bilder.",
@@ -146,14 +150,14 @@ export const de = {
   // Job step labels.
   "view.step.discovering": "Zoombares Bild wird gesucht…",
   "view.step.preflighting": "Bildgröße wird geprüft…",
-  "view.step.downloading": "Bildstücke werden heruntergeladen…",
+  "view.step.downloading": "Kacheln werden heruntergeladen…",
   "view.step.saving": "Endbild wird zusammengesetzt…",
   "view.step.contactingDetail": "Quellwebsite wird kontaktiert…",
   // Live job section.
   "view.job.techDetails": "Diagnose",
   "view.job.manyImages": "{count} Bilder",
   "view.job.paused": "Pausiert",
-  "view.job.retryingTiles": "{count} Bildstücke werden erneut heruntergeladen…",
+  "view.job.retryingTiles": "{count} Kacheln werden erneut heruntergeladen…",
   "view.job.waiting": "Warte auf {host}…",
   "view.job.sourceLabel": "Quelle",
   "view.job.pause": "Pause",
@@ -214,16 +218,16 @@ export const de = {
   "view.cancel.title": "Speichern abgebrochen",
   "view.cancel.message": "Das Speichern des Bildes wurde gestoppt.",
   // Job section and share chrome.
-  "view.job.countsFull": "{current} von {total} Bildstücken",
+  "view.job.countsFull": "{current} von {total} Kacheln",
   "view.job.pixelCounts": "{current} von {total}",
   "view.job.pixels": "{count} px",
   "view.job.megapixels": "{count} Mpx",
   "view.job.gigapixels": "{count} Gpx",
   "view.job.preparation": "{percent}% der Pixel vorbereitet. Das Bild wird fertig gespeichert.",
-  "view.job.countsActive": "{current} von {total} Bildstücken · {active} in Arbeit",
+  "view.job.countsActive": "{current} von {total} Kacheln, {active} in Arbeit",
   "view.welcome.title": "So funktioniert Dezoomify",
   "view.welcome.tiles":
-    "Manche Bildbetrachter laden ein Bild beim Hineinzoomen in kleinen Kacheln. Dezoomify setzt diese Kacheln zu einem Bild zusammen, das Sie speichern können.",
+    "Manche Bildbetrachter laden beim Zoomen kleine Kacheln. Dezoomify setzt sie zu einem Bild zusammen, das Sie speichern können.",
   "view.welcome.website": "Website",
   "view.welcome.webUse":
     "Speichern Sie ein Bild von einer öffentlichen Seite direkt im Browser als PNG.",
@@ -231,7 +235,7 @@ export const de = {
     "Finden Sie das Bild im geöffneten Bildbetrachter, auch auf Seiten, auf denen Sie angemeldet sind.",
   "view.welcome.desktopUse":
     "Speichern Sie Bilder, die für Ihren Browser zu groß sind, öffnen Sie lokale Dateien oder wählen Sie ein anderes Format.",
-  // Recent pictures, including unsuccessful attempts.
+  // Recent images, including unsuccessful attempts.
   "view.history.title": "Letzte Bilder",
   "view.history.localOnly": "Nur auf diesem Gerät behalten.",
   "view.history.clear": "Verlauf löschen",
@@ -249,7 +253,6 @@ export const de = {
   "view.history.status.opening": "Wird geöffnet…",
   "view.history.openImage": "{image} öffnen",
   "view.history.openFailed": "Datei konnte nicht geöffnet werden.",
-  "view.input.title": "Bild herunterladen",
   "view.input.description":
     "Speichern Sie zoombare Bilder aus Museen, Bibliotheken, Archiven und anderen Websites. Fügen Sie zum Starten die Adresse der Seite ein, die Ihr Bild zeigt.",
   "view.input.placeholder": "Seiten- oder Bildadresse",
@@ -421,7 +424,7 @@ export const de = {
     "Automatische Versuche, bevor ein weiterer Versuch angeboten wird.",
   "desktop.advanced.resumeCache": "Fortsetzungs-Cache",
   "desktop.advanced.resumeCacheDesc":
-    "Fragmente nach einem unterbrochenen Speichern wiederverwenden.",
+    "Kacheln nach einem unterbrochenen Speichern wiederverwenden.",
   "desktop.advanced.choose": "Auswählen…",
   "desktop.advanced.change": "Ändern…",
   "desktop.advanced.headers": "Anfragekopfzeilen",

@@ -202,7 +202,7 @@ body {
 
 #root.dz-main:has(> .dz-card[data-view-phase="idle"]) {
   flex: 1 1 0;
-  min-height: min-content;
+  min-height: 0;
   margin-block: var(--dz-workspace-top) 0.75rem;
 }
 

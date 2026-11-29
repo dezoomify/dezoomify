@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { parseHTML } from "linkedom";
 import { presentFailure } from "../packages/shared-ui/src/presentation.ts";
 import { renderView } from "../packages/shared-ui/src/view.tsx";
 import { act } from "./react-dom.mjs";
@@ -37,6 +38,16 @@ test("every generated page exists with chrome, topics, and no legacy doc links",
     }
   }
   assert.ok(readFileSync(path.join(helpDir, "index.html"), "utf8").includes("start-here.html"));
+});
+
+test("history links still reach Recent images under its previous address", () => {
+  for (const stem of ["website", "desktop-app"]) {
+    const html = readFileSync(path.join(helpDir, `${stem}.html`), "utf8");
+    const { document } = parseHTML(html);
+    const history = document.getElementById("recent-images");
+    assert.equal(history?.textContent, "Recent images");
+    assert.ok(document.getElementById("recent-pictures"), `the published ${stem} anchor resolves`);
+  }
 });
 
 test("all help links resolve within the generated site", () => {

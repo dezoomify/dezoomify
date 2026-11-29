@@ -1,7 +1,7 @@
 # Dezoomify
 
-[Dezoomify](https://dezoomify.ophir.dev/) finds the full image behind a zoomable
-viewer and assembles its tiles into a picture you can save.
+[Dezoomify](https://dezoomify.ophir.dev/) finds the tiles loaded by a zoomable
+viewer and assembles them into a full image you can save.
 
 - **[Website](https://dezoomify.ophir.dev/):** paste the viewing page address,
   then save a PNG. No installation; browser image-size limits apply.

@@ -26,13 +26,17 @@ export const fr = {
   "page.nav.help": "Aide",
   "page.nav.donate": "Faire un don",
   "page.nav.more": "Autres liens",
+  "page.nav.extensionShort": "Extension",
+  "page.nav.desktopShort": "Bureau",
+  "page.nav.donateShort": "Don",
+  "page.nav.moreShort": "Plus",
   "page.nav.donateTitle": "Contribuer aux frais d’hébergement",
   "page.footer.source": "Code source (GPL)",
   "page.footer.faq": "Questions fréquentes",
   "page.footer.privacy": "Confidentialité",
   "page.footer.terms": "Conditions d’utilisation",
   "page.legacy.title": "Vous cherchez l’ancien Dezoomify ?",
-  "page.legacy.link": "Ancienne version",
+  "page.legacy.link": "Ouvrir l’ancienne version",
   "page.preview.zoomOut": "Dézoomer",
   "page.preview.zoomIn": "Zoomer",
   "page.preview.reset": "Rétablir le zoom à 100 pour cent",
@@ -45,7 +49,7 @@ export const fr = {
   "view.diagnostics.loadFailed":
     "Le rapport complet est inaccessible. Les détails disponibles sont affichés ci-dessous.",
   "view.retry.title": "Téléchargement en pause",
-  "view.retry.summary": "{done} fragments sur {total} ont été récupérés.",
+  "view.retry.summary": "{done} tuiles sur {total} ont été récupérées.",
   "view.retry.explanation":
     "Les tentatives automatiques ont échoué. Réessayez ou annulez ; aucun fichier n’a été enregistré.",
   "view.retry.retry": "Réessayer une fois",
@@ -94,7 +98,7 @@ export const fr = {
     "Enregistrez des images qui dépassent les limites de taille de votre navigateur. L’application peut construire le fichier au fil du téléchargement, sans garder toute l’image en mémoire. Les très grandes images peuvent tout de même nécessiter un autre format ou une taille réduite.",
   "view.desktop.why2Title": "Utilisez votre propre connexion :",
   "view.desktop.why2Body":
-    "L’application récupère les informations sur l’image et chacun de ses fragments directement sur le site d’origine, avec votre connexion internet. Cela peut aider lorsqu’un site bloque le serveur partagé de Dezoomify.",
+    "L’application récupère les informations sur l’image et ses tuiles directement sur le site d’origine, avec votre connexion internet. Cela peut aider lorsqu’un site bloque le serveur partagé de Dezoomify.",
   "view.desktop.why3Title": "Choisissez votre format de fichier :",
   "view.desktop.why3Body":
     "Enregistrez en JPEG, PNG, TIFF ou dans d’autres formats pour consulter, retoucher ou archiver vos images. Choisissez le dossier où elles seront enregistrées.",
@@ -142,14 +146,14 @@ export const fr = {
   // Job step labels.
   "view.step.discovering": "Recherche de l’image zoomable…",
   "view.step.preflighting": "Vérification de la taille de l’image…",
-  "view.step.downloading": "Téléchargement des fragments…",
+  "view.step.downloading": "Téléchargement des tuiles…",
   "view.step.saving": "Assemblage de l’image finale…",
   "view.step.contactingDetail": "Connexion au site d’origine…",
   // Live job section.
   "view.job.techDetails": "Diagnostic",
   "view.job.manyImages": "{count} images",
   "view.job.paused": "En pause",
-  "view.job.retryingTiles": "Nouvelle tentative pour {count} fragments…",
+  "view.job.retryingTiles": "Nouvelle tentative pour {count} tuiles…",
   "view.job.waiting": "En attente de {host}…",
   "view.job.sourceLabel": "Source",
   "view.job.pause": "Pause",
@@ -211,17 +215,17 @@ export const fr = {
   "view.cancel.title": "Enregistrement annulé",
   "view.cancel.message": "L’enregistrement de l’image a été interrompu.",
   // Job section and share chrome.
-  "view.job.countsFull": "{current} fragments sur {total}",
+  "view.job.countsFull": "{current} tuiles sur {total}",
   "view.job.pixelCounts": "{current} sur {total}",
   "view.job.pixels": "{count} px",
   "view.job.megapixels": "{count} Mpx",
   "view.job.gigapixels": "{count} Gpx",
   "view.job.preparation":
     "{percent} % des pixels préparés. Finalisation de l’enregistrement de l’image.",
-  "view.job.countsActive": "{current} fragments sur {total} · {active} en cours",
+  "view.job.countsActive": "{current} tuiles sur {total}, {active} en cours",
   "view.welcome.title": "Comment fonctionne Dezoomify ?",
   "view.welcome.tiles":
-    "Certaines visionneuses chargent l’image par petites tuiles lorsque vous zoomez. Dezoomify assemble ces tuiles en une seule image que vous pouvez enregistrer.",
+    "Certaines visionneuses chargent l’image par petites tuiles quand vous zoomez. Dezoomify les assemble en une image que vous pouvez enregistrer.",
   "view.welcome.website": "Site web",
   "view.welcome.webUse":
     "Enregistrez une image depuis une page publique au format PNG dans votre navigateur.",
@@ -229,7 +233,7 @@ export const fr = {
     "Retrouvez l’image dans une visionneuse ouverte, y compris sur une page où vous êtes connecté.",
   "view.welcome.desktopUse":
     "Enregistrez des images trop grandes pour votre navigateur, ouvrez des fichiers locaux ou choisissez un autre format.",
-  // Recent pictures, including unsuccessful attempts.
+  // Recent images, including unsuccessful attempts.
   "view.history.title": "Images récentes",
   "view.history.localOnly": "Conservé uniquement sur cet appareil.",
   "view.history.clear": "Effacer l’historique",
@@ -247,7 +251,6 @@ export const fr = {
   "view.history.status.opening": "Ouverture…",
   "view.history.openImage": "Ouvrir {image}",
   "view.history.openFailed": "Impossible d’ouvrir le fichier.",
-  "view.input.title": "Télécharger une image",
   "view.input.description":
     "Enregistrez des images zoomables de musées, de bibliothèques, d’archives et d’autres sites web. Collez l’adresse de la page qui affiche votre image pour commencer.",
   "view.input.placeholder": "URL de la page ou de l’image",
@@ -301,7 +304,7 @@ export const fr = {
   "view.fail.memoryLimit":
     "Le traitement de cette image a dépassé la limite de mémoire. Essayez une taille d’image plus petite et relancez le téléchargement.",
   "desktop.tile.failed":
-    "Impossible de récupérer un fragment depuis {host}. Vérifiez l’image source et réessayez.",
+    "Impossible de récupérer une tuile depuis {host}. Vérifiez l’image source et réessayez.",
   "view.discovery.none":
     "Aucune image zoomable trouvée à cette adresse. Essayez une page avec un visualiseur, ou essayez l’extension.",
   "view.discovery.noneExtension":
@@ -414,8 +417,7 @@ export const fr = {
   "desktop.advanced.retriesDesc":
     "Tentatives automatiques avant de proposer de réessayer une fois.",
   "desktop.advanced.resumeCache": "Cache de reprise",
-  "desktop.advanced.resumeCacheDesc":
-    "Réutiliser les fragments après un enregistrement interrompu.",
+  "desktop.advanced.resumeCacheDesc": "Réutiliser les tuiles après un enregistrement interrompu.",
   "desktop.advanced.choose": "Choisir…",
   "desktop.advanced.change": "Modifier…",
   "desktop.advanced.headers": "En-têtes de requête",

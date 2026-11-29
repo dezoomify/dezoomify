@@ -26,13 +26,17 @@ export const it = {
   "page.nav.help": "Aiuto",
   "page.nav.donate": "Fai una donazione",
   "page.nav.more": "Altri link",
+  "page.nav.extensionShort": "Estensione",
+  "page.nav.desktopShort": "Desktop",
+  "page.nav.donateShort": "Dona",
+  "page.nav.moreShort": "Altro",
   "page.nav.donateTitle": "Contribuisci ai costi di hosting",
   "page.footer.source": "Codice sorgente (GPL)",
   "page.footer.faq": "Domande frequenti",
   "page.footer.privacy": "Privacy",
   "page.footer.terms": "Condizioni d’uso",
   "page.legacy.title": "Cerchi il vecchio Dezoomify?",
-  "page.legacy.link": "Versione precedente",
+  "page.legacy.link": "Apri la versione precedente",
   "page.preview.zoomOut": "Riduci zoom",
   "page.preview.zoomIn": "Aumenta zoom",
   "page.preview.reset": "Ripristina lo zoom al 100 per cento",
@@ -45,7 +49,7 @@ export const it = {
   "view.diagnostics.loadFailed":
     "Impossibile leggere il rapporto completo. I dettagli disponibili sono mostrati qui sotto.",
   "view.retry.title": "Download in pausa",
-  "view.retry.summary": "Sono stati recuperati {done} frammenti su {total}.",
+  "view.retry.summary": "Sono stati recuperati {done} tasselli su {total}.",
   "view.retry.explanation":
     "I tentativi automatici sono esauriti. Riprova o annulla; nessun file è stato salvato.",
   "view.retry.retry": "Riprova una volta",
@@ -95,7 +99,7 @@ export const it = {
     "Salva immagini che superano i limiti di dimensione del browser. L’applicazione può costruire il file durante il download, senza tenere l’intera immagine in memoria. Per immagini molto grandi potrebbe comunque servire un altro formato o una dimensione ridotta.",
   "view.desktop.why2Title": "Usa la tua connessione:",
   "view.desktop.why2Body":
-    "L’applicazione scarica le informazioni sull’immagine e ogni suo frammento direttamente dal sito di origine usando la tua connessione internet. Può essere utile quando un sito blocca il server condiviso di Dezoomify.",
+    "L’applicazione scarica le informazioni sull’immagine e ogni suo tassello direttamente dal sito di origine usando la tua connessione internet. Può essere utile quando un sito blocca il server condiviso di Dezoomify.",
   "view.desktop.why3Title": "Scegli il formato del file:",
   "view.desktop.why3Body":
     "Salva in JPEG, PNG, TIFF o altri formati per visualizzare, modificare o archiviare le immagini. Scegli la cartella in cui salvarle.",
@@ -144,14 +148,14 @@ export const it = {
   // Job step labels.
   "view.step.discovering": "Ricerca dell’immagine zoomabile…",
   "view.step.preflighting": "Controllo delle dimensioni…",
-  "view.step.downloading": "Scaricamento dei frammenti…",
+  "view.step.downloading": "Scaricamento dei tasselli…",
   "view.step.saving": "Composizione dell’immagine finale…",
   "view.step.contactingDetail": "Connessione al sito di origine…",
   // Live job section.
   "view.job.techDetails": "Diagnostica",
   "view.job.manyImages": "{count} immagini",
   "view.job.paused": "In pausa",
-  "view.job.retryingTiles": "Nuovo tentativo per {count} frammenti…",
+  "view.job.retryingTiles": "Nuovo tentativo per {count} tasselli…",
   "view.job.waiting": "In attesa di {host}…",
   "view.job.sourceLabel": "Sorgente",
   "view.job.pause": "Pausa",
@@ -213,16 +217,16 @@ export const it = {
   "view.cancel.title": "Salvataggio annullato",
   "view.cancel.message": "Il salvataggio dell’immagine è stato interrotto.",
   // Job section and share chrome.
-  "view.job.countsFull": "{current} frammenti su {total}",
+  "view.job.countsFull": "{current} tasselli su {total}",
   "view.job.pixelCounts": "{current} su {total}",
   "view.job.pixels": "{count} px",
   "view.job.megapixels": "{count} Mpx",
   "view.job.gigapixels": "{count} Gpx",
   "view.job.preparation": "{percent}% dei pixel preparati. Completamento del salvataggio.",
-  "view.job.countsActive": "{current} frammenti su {total} · {active} in corso",
+  "view.job.countsActive": "{current} tasselli su {total}, {active} in corso",
   "view.welcome.title": "Come funziona Dezoomify",
   "view.welcome.tiles":
-    "Alcuni visualizzatori caricano l’immagine in piccoli riquadri man mano che la ingrandisci. Dezoomify unisce i riquadri in un’unica immagine che puoi salvare.",
+    "Quando ingrandisci l’immagine, alcuni visualizzatori caricano piccoli tasselli. Dezoomify li unisce in un’immagine che puoi salvare.",
   "view.welcome.website": "Sito web",
   "view.welcome.webUse":
     "Salva un’immagine da una pagina pubblica in formato PNG direttamente nel browser.",
@@ -230,7 +234,7 @@ export const it = {
     "Trova l’immagine nel visualizzatore aperto, anche sulle pagine a cui hai effettuato l’accesso.",
   "view.welcome.desktopUse":
     "Salva immagini troppo grandi per il browser, apri file locali o scegli un altro formato.",
-  // Recent pictures, including unsuccessful attempts.
+  // Recent images, including unsuccessful attempts.
   "view.history.title": "Immagini recenti",
   "view.history.localOnly": "Conservate solo su questo dispositivo.",
   "view.history.clear": "Cancella la cronologia",
@@ -248,7 +252,6 @@ export const it = {
   "view.history.status.opening": "Apertura…",
   "view.history.openImage": "Apri {image}",
   "view.history.openFailed": "Impossibile aprire il file.",
-  "view.input.title": "Scarica un’immagine",
   "view.input.description":
     "Salva immagini zoomabili da musei, biblioteche, archivi e altri siti web. Incolla l’indirizzo della pagina che mostra la tua immagine per iniziare.",
   "view.input.placeholder": "URL della pagina o dell’immagine",
@@ -297,11 +300,11 @@ export const it = {
   "desktop.msg.thisPicture": "questa immagine",
   "desktop.msg.dimsPixels": "{a} per {b} pixel",
   "desktop.output.canvasLimit":
-    "L’elaborazione di questa immagine ha superato il limite di memoria dell’app. Questo limite è distinto dalla memoria totale del computer. Prova una dimensione più piccola nel menu Dimensione oppure scegli il formato cartella di tessere IIIF.",
+    "L’elaborazione di questa immagine ha superato il limite di memoria dell’app. Questo limite è distinto dalla memoria totale del computer. Prova una dimensione più piccola nel menu Dimensione oppure scegli il formato cartella di tasselli IIIF.",
   "view.fail.memoryLimit":
     "L’elaborazione di questa immagine ha superato il limite di memoria. Prova una dimensione più piccola e scaricala di nuovo.",
   "desktop.tile.failed":
-    "Impossibile recuperare un frammento da {host}. Controlla l’immagine originale e riprova.",
+    "Impossibile recuperare un tassello da {host}. Controlla l’immagine originale e riprova.",
   "view.discovery.none":
     "Nessuna immagine zoomabile trovata a questo indirizzo. Prova una pagina con un visualizzatore o l’estensione del browser.",
   "view.discovery.noneExtension":
@@ -401,7 +404,7 @@ export const it = {
   "desktop.quick.format.avif":
     "Compressione avanzata con trasparenza. Formato con perdita, massimo {maxSide} pixel per lato. Regola la compressione nel menu Dimensione. Richiede l’immagine completa in memoria e non conserva i profili colore incorporati. Anche la compressione minima è con perdita.",
   "desktop.quick.format.jpeg2000":
-    "Output RGB con o senza perdita, senza trasparenza. La compressione 0 è senza perdita. Richiede una griglia sorgente regolare con al massimo 65.535 tessere.",
+    "Output RGB con o senza perdita, senza trasparenza. La compressione 0 è senza perdita. Richiede una griglia sorgente regolare con al massimo 65.535 tasselli.",
   "desktop.quick.format.generic": "Salva l’immagine in formato {format}.",
   "desktop.advanced.dimensions": "Dimensioni personalizzate",
   "desktop.advanced.dimensionsDesc":
@@ -411,7 +414,7 @@ export const it = {
   "desktop.advanced.retries": "Tentativi",
   "desktop.advanced.retriesDesc": "Tentativi automatici prima di chiedere se riprovare una volta.",
   "desktop.advanced.resumeCache": "Cache di ripresa",
-  "desktop.advanced.resumeCacheDesc": "Riutilizza i frammenti dopo un salvataggio interrotto.",
+  "desktop.advanced.resumeCacheDesc": "Riutilizza i tasselli dopo un salvataggio interrotto.",
   "desktop.advanced.choose": "Scegli…",
   "desktop.advanced.change": "Modifica…",
   "desktop.advanced.headers": "Intestazioni della richiesta",

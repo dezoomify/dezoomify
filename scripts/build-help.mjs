@@ -79,9 +79,13 @@ mdIt.renderer.rules.heading_open = (tokens, idx, options, env, self) => {
   } else if (next && next.type === "inline") {
     title = next.content;
   }
-  tokens[idx].attrSet("id", slugify(title));
-  if (defaultHeadingOpen) return defaultHeadingOpen(tokens, idx, options, env, self);
-  return self.renderToken(tokens, idx, options);
+  const id = slugify(title);
+  tokens[idx].attrSet("id", id);
+  const heading = defaultHeadingOpen
+    ? defaultHeadingOpen(tokens, idx, options, env, self)
+    : self.renderToken(tokens, idx, options);
+  // Keep published history links in both the website and desktop guides working.
+  return id === "recent-images" ? `<span id="recent-pictures"></span>${heading}` : heading;
 };
 
 const defaultLinkOpen = mdIt.renderer.rules.link_open;

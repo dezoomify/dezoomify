@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createElement } from "react";
 import { createDiagnosticRecorder } from "../packages/shared-ui/src/diagnostics.ts";
+import { t } from "../packages/shared-ui/src/i18n.ts";
 import { ImagePicker } from "../packages/shared-ui/src/image-picker.tsx";
 import {
   presentFailure,
@@ -246,7 +247,7 @@ test("native completion opens saved output without browser save guidance", () =>
   );
 });
 
-test("recent pictures prefill and focus the URL field without submitting, even after edits", () => {
+test("recent images prefill and focus the URL field without submitting, even after edits", () => {
   const el = makeContainer();
   const entry = { url: "https://museum.example/image", origin: "https://museum.example", at: 1 };
   let submitted = false;
@@ -284,7 +285,7 @@ test("an empty website and desktop history gives first-time guidance for choosin
   for (const product of ["website", "desktop"]) {
     render(el, presentIdle(), callbacks, { product, history: [] });
     assert.equal(el.querySelector("#dz-history"), null);
-    assert.match(el.querySelector(".dz-welcome p").textContent, /small tiles/);
+    assert.equal(el.querySelector(".dz-entry-intro").textContent, t("view.welcome.tiles"));
     assert.deepEqual(
       [...el.querySelectorAll(".dz-welcome dt")].map((term) => term.textContent),
       ["Website", "Browser extension", "Desktop app"],
@@ -296,7 +297,7 @@ test("an empty website and desktop history gives first-time guidance for choosin
   }
 });
 
-test("recent pictures identify the source and available metadata, and remove just the requested row", () => {
+test("recent images identify the source and available metadata, and remove just the requested row", () => {
   const el = makeContainer();
   const entries = [
     {
@@ -342,13 +343,13 @@ test("recent pictures identify the source and available metadata, and remove jus
   );
   assert.doesNotMatch(rows[1].textContent, /Completed|Failed|–/);
   assert.equal(rows[1].querySelector(".dz-history-main").title, entries[1].url);
-  assertButtonsNamed(el, "recent pictures");
+  assertButtonsNamed(el, "recent images");
   click(rows[0].querySelector(".dz-history-remove"));
   assert.equal(removed, entries[0]);
   assert.equal(el.querySelector("#dz-url-input").value, "");
 });
 
-test("idle product content renders between the URL input and recent pictures", () => {
+test("idle product content renders between the URL input and recent images", () => {
   const el = makeContainer();
   render(
     el,
@@ -357,9 +358,9 @@ test("idle product content renders between the URL input and recent pictures", (
     { history: [{ url: "https://museum.example/image", origin: "https://museum.example", at: 1 }] },
     { idleBeforeHistory: createElement("section", { id: "product-settings" }) },
   );
-  assert.equal(el.querySelector("#product-settings").nextElementSibling.id, "dz-history");
-  assert.ok(
-    el.querySelector("#product-settings").previousElementSibling.querySelector("#dz-url-input"),
+  assert.deepEqual(
+    [...el.querySelectorAll("#dz-url-input, #product-settings, #dz-history")].map((el) => el.id),
+    ["dz-url-input", "product-settings", "dz-history"],
   );
 });
 

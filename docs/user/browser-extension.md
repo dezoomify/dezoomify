@@ -40,7 +40,7 @@ with discovered data it can fetch without that document's session.
 ## Tiled or static?
 
 Use the browser's normal **Save image as** when it already gives you the complete
-artwork. Use Dezoomify when zooming stays sharp and the viewer loads many pieces.
+artwork. Use Dezoomify when zooming stays sharp and the viewer loads tiles.
 
 On desktop, if tiled discovery finds no source, the extension can download a large image
 already loaded on the page directly from its URL. The site may offer a
@@ -56,7 +56,7 @@ job and retains downloaded tiles; **Cancel** stops it without saving an incomple
 image. After a failed job, **Try again** reads the same source document again
 and restarts the attempt. For a different image or a navigated source page, click
 the toolbar button on that page. Follow [troubleshooting](./troubleshooting.md)
-for other errors or a visible picture that cannot be saved.
+for other errors or a visible image that cannot be saved.
 
 If an embedded viewer still cannot be found after granting access, open its frame
 in a new tab using the browser's context menu, then click Dezoomify there. A frame

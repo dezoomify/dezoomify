@@ -1,6 +1,6 @@
 # Website
 
-The current website lets users paste an image address and save a picture without
+The website lets users paste an image address and save the image without
 installing an app. It combines the [browser runtime](../packages/browser-runtime/)
 and [shared UI](../packages/shared-ui/) with website navigation and saving.
 
