@@ -3,13 +3,14 @@
 use std::sync::{Arc, LazyLock};
 
 use dzi_file::DziFile;
-use regex::{Regex, bytes::Regex as BytesRegex};
+use regex::Regex;
 
 use crate::Vec2d;
 use crate::core::discovery::{
-    Metadata,
+    CallName::Suffix,
+    Metadata, ScriptSelector,
     Specificity::{High, Low},
-    any, css, image_url, js_matches, metadata, url_matches, viewer, xml_metadata,
+    any, css, image_url, metadata, url_matches, viewer, xml_metadata,
 };
 use crate::core::{
     CatalogPlan, DiscoveryError, DiscoveryResource, DiscoveryRoute, FormatSpec, Grid, ImagePlan,
@@ -23,14 +24,6 @@ mod universum;
 static TILE_URL: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new("_files/\\d+/\\d+_\\d+\\.(jpe?g|png)$").expect("constant DZI tile pattern")
 });
-static SEADRAGON_EMBED: LazyLock<BytesRegex> = LazyLock::new(|| {
-    BytesRegex::new(
-        r#"(?is)\bseadragon\s*\.\s*embed\s*\([^,]*,[^,]*,\s*["'](?P<metadata>[^"']+)["']"#,
-    )
-    .expect("constant Seadragon embed pattern")
-});
-static WDL_MARKER_RE: LazyLock<BytesRegex> =
-    LazyLock::new(|| BytesRegex::new("dziUrlTemplate").expect("constant WDL marker pattern"));
 const ROUTES: &[DiscoveryRoute] = &[
     universum::VIEWER_ROUTE,
     universum::METADATA_ROUTE,
@@ -49,17 +42,27 @@ const ROUTES: &[DiscoveryRoute] = &[
         .non_canonical(),
     paris::ARK_ROUTE,
     paris::MANIFEST_ROUTE.then_decode(decode_catalog),
-    viewer(js_matches(&SEADRAGON_EMBED))
-        .regex_link(&SEADRAGON_EMBED, "$metadata")
-        .then_decode(decode_catalog),
-    viewer(js_matches(&WDL_MARKER_RE)).decode(follow_wdl_template),
-    DiscoveryRoute::regex_link(&DZI_LINK_RE, "$url"),
-    DiscoveryRoute::regex_link(&OPEN_DZI_XML_RE, "$url"),
+    DiscoveryRoute::reference(
+        ScriptSelector::CallArgument(&[Suffix("Seadragon.embed")], 2).literal(),
+    )
+    .then_decode(decode_catalog),
+    viewer(any().specificity(High)).try_decode(follow_wdl_template),
+    DiscoveryRoute::reference(
+        ScriptSelector::ConfiguredUrl(Some(Suffix("openDzi")))
+            .matching(|url| has_link_extension(url, ".dzi")),
+    ),
+    DiscoveryRoute::reference(
+        ScriptSelector::CallArgument(&[Suffix("openDzi")], 0)
+            .matching(|url| has_link_extension(url, ".xml")),
+    ),
     viewer(css("[dzi]"))
         .follow_attribute("dzi")
         .then_decode(decode_catalog),
-    viewer(js_matches(&DZI_MARKER_RE)).try_decode(follow_dzi_attribute),
-    DiscoveryRoute::regex_link(&XML_LINK_RE, "$url").specificity(Low),
+    viewer(any().specificity(High)).try_decode(follow_dzi_option),
+    DiscoveryRoute::reference(
+        ScriptSelector::ConfiguredUrl(None).matching(|url| has_link_extension(url, ".xml")),
+    )
+    .specificity(Low),
     metadata(url_matches(is_dzi_url)).decode(decode_catalog),
     xml_metadata::<DziFile>(),
     metadata(any()).try_decode(embedded_metadata),
@@ -88,55 +91,59 @@ fn is_dzi_url(input: &str) -> bool {
     })
 }
 
-static DZI_LINK_RE: LazyLock<BytesRegex> = LazyLock::new(|| {
-    BytesRegex::new(
-        r#"(?i)(?:[:=\[,]\s*|\bopenDzi\s*\(\s*)["'](?P<url>[^"'<>]+\.dzi(?:[?#][^"'<>]*)?)["']"#,
-    )
-    .expect("constant DZI link pattern")
-});
-
-static OPEN_DZI_XML_RE: LazyLock<BytesRegex> = LazyLock::new(|| {
-    BytesRegex::new(r#"(?i)\bopenDzi\s*\(\s*["'](?P<url>[^"'<>]+\.xml(?:[?#][^"'<>]*)?)["']"#)
-        .expect("constant DZI XML call pattern")
-});
-
-static XML_LINK_RE: LazyLock<BytesRegex> = LazyLock::new(|| {
-    BytesRegex::new(r#"(?i)[:=\[,]\s*["'](?P<url>[^"'<>]+\.xml(?:[?#][^"'<>]*)?)["']"#)
-        .expect("constant generic XML link pattern")
-});
-
-static DZI_MARKER_RE: LazyLock<BytesRegex> = LazyLock::new(|| {
-    BytesRegex::new(r#"\bdzi["']?\s*[:=]"#).expect("constant DZI property marker")
-});
-
-static DZI_ATTR_RE: LazyLock<Regex> = LazyLock::new(|| {
-    crate::javascript::literal_regex(r#"(?:\bdzi|'dzi'|"dzi")\s*[:=]\s*(?:'([^']*)'|"([^"]*)")"#)
-});
-
-fn follow_dzi_attribute(
-    resource: DiscoveryResource<'_>,
-) -> Option<Result<ParsedResource, DiscoveryError>> {
-    let reference = crate::web_page::script_bodies(resource).find_map(|body| {
-        let visible = crate::javascript::mask(std::str::from_utf8(body).ok()?);
-        crate::javascript::captured(&DZI_ATTR_RE, &visible)
-    })?;
-    Some(Ok(resource
-        .follow_relative(&reference)
-        .decode_with(decode_catalog)))
+fn is_metadata_link(url: &str) -> bool {
+    has_link_extension(url, ".dzi") || has_link_extension(url, ".xml")
 }
 
-static WDL_TEMPLATE_RE: LazyLock<BytesRegex> =
-    LazyLock::new(|| BytesRegex::new(r#""([^"]+\.dzi)""#).expect("constant WDL template pattern"));
+fn has_link_extension(url: &str, extension: &str) -> bool {
+    !url.contains(['<', '>'])
+        && url.split(['?', '#']).any(|part| {
+            part.len() > extension.len()
+                && part.as_bytes()[part.len() - extension.len()..]
+                    .eq_ignore_ascii_case(extension.as_bytes())
+        })
+}
+
+fn follow_dzi_option(
+    resource: DiscoveryResource<'_>,
+) -> Option<Result<ParsedResource, DiscoveryError>> {
+    let mut values = resource
+        .script_values(ScriptSelector::Named("dzi"))
+        .filter_map(|option| {
+            let value = option.string()?.trim();
+            (!value.is_empty()).then_some((option.position().0, value))
+        });
+    let (script, first) = values.next()?;
+    let reference = values
+        .take_while(|(source, _)| *source == script)
+        .last()
+        .map_or(first, |(_, value)| value);
+    Some(Ok(resource
+        .follow_relative(reference)
+        .decode_with(decode_catalog)))
+}
 
 static WDL_VIEW_RE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"view/(\d+)/(\d+)").expect("constant WDL view pattern"));
 
-fn follow_wdl_template(resource: DiscoveryResource<'_>) -> Result<ParsedResource, DiscoveryError> {
-    let template = WDL_TEMPLATE_RE
-        .captures(resource.bytes())
-        .and_then(|captures| captures.get(1))
-        .map(|capture| String::from_utf8_lossy(capture.as_bytes()).into_owned())
-        .ok_or_else(|| DiscoveryError::InvalidMetadata("WDL page declares no template".into()))?;
+fn follow_wdl_template(
+    resource: DiscoveryResource<'_>,
+) -> Option<Result<ParsedResource, DiscoveryError>> {
+    let template = resource
+        .script_values(ScriptSelector::Named("dziUrlTemplate"))
+        .find_map(|value| {
+            let template = value
+                .string()
+                .or_else(|| value.same_object_string("template"))?;
+            has_link_extension(template, ".dzi").then_some(template)
+        })?;
+    Some(expand_wdl_template(resource, template))
+}
+
+fn expand_wdl_template(
+    resource: DiscoveryResource<'_>,
+    template: &str,
+) -> Result<ParsedResource, DiscoveryError> {
     let view = WDL_VIEW_RE.captures(resource.uri()).ok_or_else(|| {
         DiscoveryError::InvalidMetadata("WDL page URL has no view coordinates".into())
     })?;

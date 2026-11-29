@@ -27,6 +27,11 @@ aes.workspace = true
 cbc.workspace = true
 thiserror.workspace = true
 html-escape = "0.3"
+oxc_allocator = "0.160"
+oxc_ast = "0.160"
+oxc_ast_visit = "0.160"
+oxc_parser = { version = "0.160", default-features = false }
+oxc_span = "0.160"
 tsify = { workspace = true, optional = true }
 wasm-bindgen = { workspace = true, optional = true }
 futures-util = "0.3"

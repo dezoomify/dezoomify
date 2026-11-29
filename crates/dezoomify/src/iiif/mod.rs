@@ -2,15 +2,14 @@
 use crate::test_support::{grid_tile, resource_uri};
 use std::sync::Arc;
 
-use regex::bytes::Regex as BytesRegex;
 use std::sync::LazyLock;
 use tile_info::ImageInfo;
 use url::Url;
 
 use crate::Vec2d;
 use crate::core::discovery::{
-    Metadata, Specificity::Medium, any, file_name, html_matches, image_url, js_matches,
-    json_metadata, metadata, url_matches, viewer,
+    Metadata, ScriptSelector, Specificity::Medium, any, file_name, image_url, json_metadata,
+    metadata, url_matches, viewer,
 };
 use crate::core::{
     AdaptiveSource, CatalogPlan, DeferredResource, DiscoveryCatalog, DiscoveryError,
@@ -81,17 +80,8 @@ const ROUTES: &[DiscoveryRoute] = &[
     metadata(file_name("manifest.json").specificity(Medium)).decode(decode),
     json_metadata::<Document>(),
     metadata(any()).try_decode(embedded_metadata),
-    viewer(html_matches(&ABS_INFO_JSON_RE).specificity(Medium))
-        .regex_link(&ABS_INFO_JSON_RE, "$0")
-        .then_decode(decode),
-    viewer(html_matches(&REL_INFO_JSON_RE).specificity(Medium))
-        .regex_link(&REL_INFO_JSON_RE, "$url")
-        .then_decode(decode),
-    viewer(js_matches(&ABS_INFO_JSON_RE).specificity(Medium))
-        .regex_link(&ABS_INFO_JSON_RE, "$0")
-        .then_decode(decode),
-    viewer(js_matches(&REL_INFO_JSON_RE).specificity(Medium))
-        .regex_link(&REL_INFO_JSON_RE, "$url")
+    DiscoveryRoute::reference(ScriptSelector::Url.matching(is_info_reference))
+        .specificity(Medium)
         .then_decode(decode),
 ];
 
@@ -233,19 +223,31 @@ fn manifest_parameter_value(uri: &str) -> Option<String> {
         .filter(|value| !value.is_empty())
 }
 
-/// Absolute, protocol-relative, and path-relative `info.json` references,
-/// e.g. `data-image-url="//img.example/iiif/item/info.json"`. Matches are
-/// candidates only: the fetched payload must still parse as IIIF.
-static ABS_INFO_JSON_RE: LazyLock<BytesRegex> = LazyLock::new(|| {
-    BytesRegex::new(
-        r#"(?i)(?:https?:)?//[^\s"'<>()\[\]\\]+?/info\.json(?:[?#][^\s"'<>()\[\]\\]*)?"#,
-    )
-    .expect("constant absolute info.json pattern")
-});
-static REL_INFO_JSON_RE: LazyLock<BytesRegex> = LazyLock::new(|| {
-    BytesRegex::new(r#"(?i)["'=\s(](?P<url>/?(?:[\w.-]+/)+info\.json(?:[?#][^\s"'<>()\[\]\\]*)?)"#)
-        .expect("constant relative info.json pattern")
-});
+fn is_info_reference(uri: &str) -> bool {
+    fn info_filename(path: &str) -> bool {
+        let path = path
+            .split_once("://")
+            .map(|(_, rest)| rest)
+            .or_else(|| path.strip_prefix("//"))
+            .map_or(path, |host_and_path| {
+                host_and_path.split_once('/').map_or("", |(_, path)| path)
+            });
+        !path.contains(['[', ']', '{', '}'])
+            && path
+                .rsplit('/')
+                .next()
+                .is_some_and(|name| name.eq_ignore_ascii_case("info.json"))
+    }
+    let without_fragment = uri.split('#').next().unwrap_or_default();
+    let (path, query) = without_fragment
+        .split_once('?')
+        .unwrap_or((without_fragment, ""));
+    info_filename(path)
+        || query
+            .split('&')
+            .filter_map(|part| part.split_once('='))
+            .any(|(key, value)| key.eq_ignore_ascii_case("iiif") && info_filename(value))
+}
 static IMAGE_REQUEST_RE: LazyLock<regex::Regex> = LazyLock::new(|| {
     regex::Regex::new(
     r"(?i)^(?P<base>https?://[^/?#]+/[^?#]+)/(?:full|square|\d+(?:,\d+){3}|pct:[\d.]+(?:,[\d.]+){3})/(?:\^?(?:max|full|\d+,\d+|\d+,|,\d+|pct:[\d.]+)|\^!?\d+,\d+)/!?\d+(?:\.\d+)?/[\w-]+\.(?:jpe?g|png|tiff?|webp|jp2|gif)(?P<query>\?[^#]*)?(?:#.*)?$",

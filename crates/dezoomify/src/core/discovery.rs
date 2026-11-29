@@ -5,7 +5,7 @@
 use std::{
     borrow::Cow,
     fmt,
-    sync::{Arc, LazyLock},
+    sync::{Arc, LazyLock, OnceLock},
 };
 
 use regex::bytes::Regex as BytesRegex;
@@ -17,6 +17,9 @@ use crate::model::{
     DiscoveryInputKind, Error, HtmlDocument, HtmlElement, HtmlQuery, Interaction, JobInput,
     ViewerPyramid,
 };
+use reference_index::ReferenceIndex;
+pub(crate) use reference_index::{CallName, ReferenceSelector, ScriptSelector, ScriptValue};
+
 static SCRIPT_MARKUP: LazyLock<regex::Regex> = LazyLock::new(|| {
     regex::Regex::new(r"(?i)<(?:script|base|body)\b").expect("constant markup pattern")
 });
@@ -156,6 +159,7 @@ pub struct DiscoveryResource<'a> {
     final_uri: &'a str,
     context: DiscoveryContext<'a>,
     html: Option<&'a HtmlDocument>,
+    references: Option<&'a OnceLock<ReferenceIndex>>,
     selected: Option<&'a HtmlElement>,
 }
 
@@ -169,6 +173,7 @@ impl<'a> DiscoveryResource<'a> {
             final_uri: uri,
             context: DiscoveryContext { history: &[] },
             html: None,
+            references: None,
             selected: None,
         }
     }
@@ -206,8 +211,9 @@ impl<'a> DiscoveryResource<'a> {
         source
             .trim_start_matches(['\u{feff}', ' ', '\n', '\r', '\t'])
             .starts_with('<')
-            || ((self.select("base[href], script").next().is_some()
-                || self.select("body[onload]").next().is_some())
+            || (self
+                .select(HtmlDocument::VIEWER_ELEMENTS)
+                .any(|tag| matches!(tag.name.as_str(), "base" | "script" | "body"))
                 && {
                     let visible =
                         crate::javascript::mask(&source.replace("<!--", "/*").replace("-->", "*/"));
@@ -226,6 +232,19 @@ impl<'a> DiscoveryResource<'a> {
     pub fn with_html(mut self, html: &'a HtmlDocument) -> Self {
         self.html = Some(html);
         self
+    }
+
+    fn reference_index(self) -> Option<&'a ReferenceIndex> {
+        Some(self.references?.get_or_init(|| ReferenceIndex::build(self)))
+    }
+
+    pub(crate) fn script_values(
+        self,
+        selector: ScriptSelector,
+    ) -> impl Iterator<Item = ScriptValue<'a>> {
+        self.reference_index()
+            .into_iter()
+            .flat_map(move |index| index.select(selector))
     }
 
     #[must_use]
@@ -501,6 +520,7 @@ impl RoutePattern {
     pub const fn text_file(self, filename: &'static str) -> DiscoveryRoute {
         self.route(RouteAction::TextFile(filename))
     }
+
     /// Expand every regex match into independently openable resource references.
     pub const fn regex_link(
         self,
@@ -518,6 +538,16 @@ impl RoutePattern {
     ) -> DiscoveryRoute {
         self.route(RouteAction::RegexLink(regex, "$1", Some(filename)))
     }
+
+    /// Follow a metadata file beneath each selected reference.
+    pub(crate) const fn reference_file(
+        self,
+        selector: ReferenceSelector,
+        filename: &'static str,
+    ) -> DiscoveryRoute {
+        self.route(RouteAction::Reference(selector, Some(filename)))
+    }
+
     /// Insert a decoded attribute into a metadata reference.
     pub const fn attribute_url(
         self,
@@ -559,6 +589,7 @@ impl DiscoveryRoute {
             self.handler,
             RouteAction::FollowAttribute { .. }
                 | RouteAction::RegexLink(..)
+                | RouteAction::Reference(..)
                 | RouteAction::TextFile(_)
         )
     }
@@ -586,7 +617,13 @@ impl DiscoveryRoute {
                         && self.matcher.matches_url(resource.uri()))
             }
         };
-        matched.then_some(DiscoveryResource {
+        if !matched {
+            return None;
+        }
+        if let RouteAction::Reference(selector, _) = self.handler {
+            resource.reference_index()?.strings(selector).next()?;
+        }
+        Some(DiscoveryResource {
             selected,
             ..resource
         })
@@ -606,10 +643,15 @@ impl DiscoveryRoute {
         })
     }
 
-    /// Expand every match into an independently openable resource (`$name`).
+    /// Expand raw response matches into independently openable resources (`$name`).
     /// Multiple distinct references become deferred image choices.
     pub const fn regex_link(regex: &'static LazyLock<BytesRegex>, template: &'static str) -> Self {
         viewer(DiscoveryMatch::new(MatchPattern::ContentRegex(regex))).regex_link(regex, template)
+    }
+
+    /// Follow one distinct reference or offer several choices in source order.
+    pub(crate) const fn reference(selector: ReferenceSelector) -> Self {
+        viewer(any().specificity(Specificity::High)).route(RouteAction::Reference(selector, None))
     }
 
     /// Override the evidence strength of this route's matcher.
@@ -678,6 +720,7 @@ enum RouteAction {
         &'static str,
         Option<&'static str>,
     ),
+    Reference(ReferenceSelector, Option<&'static str>),
     TextFile(&'static str),
 }
 
@@ -1120,6 +1163,7 @@ impl ReadResource {
         Some(DiscoveryResource {
             request: Some(&self.request),
             html: Some(&response.html),
+            references: Some(&response.references),
             final_uri: response
                 .final_uri
                 .as_deref()
@@ -1130,16 +1174,18 @@ impl ReadResource {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 struct ParsedResponse {
     bytes: Arc<Vec<u8>>,
     final_uri: Option<String>,
     html: HtmlDocument,
+    references: OnceLock<ReferenceIndex>,
     /// Reconstructed viewer data stays below declared source catalogs, even
     /// when another branch consumes it through a recognized metadata URL.
     snapshot: bool,
 }
 
+mod reference_index;
 mod references;
 mod search;
 pub use search::discover;

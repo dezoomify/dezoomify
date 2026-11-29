@@ -21,25 +21,20 @@ pub(crate) fn scripts(resource: DiscoveryResource<'_>) -> Vec<Script> {
     let mut base = resource.final_uri().to_owned();
     let mut has_base = false;
     let mut scripts = Vec::new();
-    for tag in resource.select("base[href], script") {
-        if tag.name == "base" && !has_base {
-            base = resolve_relative(
-                resource.final_uri(),
-                tag.attribute("href").unwrap_or_default(),
-            );
+    for tag in resource.select(HtmlDocument::VIEWER_ELEMENTS) {
+        if tag.name == "base"
+            && !has_base
+            && let Some(href) = tag.attribute("href")
+        {
+            base = resolve_relative(resource.final_uri(), href);
             has_base = true;
         }
         if tag.name != "script" {
             continue;
         }
-        let kind = tag.attribute("type").unwrap_or_default();
-        let module = kind.trim().eq_ignore_ascii_case("module");
-        if !module
-            && (tag.attribute("nomodule").is_some()
-                || !JAVASCRIPT_TYPE.is_match(kind.split(';').next().unwrap_or_default().trim()))
-        {
+        let Some(module) = javascript_type(tag) else {
             continue;
-        }
+        };
         let source = tag.attribute("src");
         if source.is_some_and(|src| src.trim().is_empty()) {
             continue;
@@ -75,8 +70,8 @@ pub(crate) fn scripts(resource: DiscoveryResource<'_>) -> Vec<Script> {
         .map(|(_, script)| script)
         .chain(
             resource
-                .select("body[onload]")
-                .filter_map(|tag| tag.attribute("onload"))
+                .select(HtmlDocument::VIEWER_ELEMENTS)
+                .filter_map(onload)
                 .map(|body| Script {
                     source: None,
                     body: body.to_owned(),
@@ -87,15 +82,60 @@ pub(crate) fn scripts(resource: DiscoveryResource<'_>) -> Vec<Script> {
         .collect()
 }
 
+fn javascript_type(tag: &crate::model::HtmlElement) -> Option<bool> {
+    let kind = tag.attribute("type").unwrap_or_default();
+    if kind.trim().eq_ignore_ascii_case("module") {
+        return Some(true);
+    }
+    (tag.attribute("nomodule").is_none()
+        && JAVASCRIPT_TYPE.is_match(kind.split(';').next().unwrap_or_default().trim()))
+    .then_some(false)
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ScriptLanguage {
+    JavaScript,
+    Json,
+}
+
+/// Inline JavaScript or JSON data. An external script's element has no body
+/// of its own, and its source URL is not an instruction to fetch a script.
+pub(crate) fn reference_script(tag: &crate::model::HtmlElement) -> Option<ScriptLanguage> {
+    if tag.name != "script" || tag.attribute("src").is_some() {
+        return None;
+    }
+    let kind = tag
+        .attribute("type")
+        .unwrap_or_default()
+        .split(';')
+        .next()?
+        .trim();
+    if kind.eq_ignore_ascii_case("application/json")
+        || kind.eq_ignore_ascii_case("text/json")
+        || kind
+            .rsplit_once('+')
+            .is_some_and(|(_, suffix)| suffix.eq_ignore_ascii_case("json"))
+    {
+        return Some(ScriptLanguage::Json);
+    }
+    javascript_type(tag).map(|_| ScriptLanguage::JavaScript)
+}
+
+pub(crate) fn onload(tag: &crate::model::HtmlElement) -> Option<&str> {
+    (tag.name == "body")
+        .then(|| tag.attribute("onload"))
+        .flatten()
+}
+
 pub(crate) fn script_bodies(resource: DiscoveryResource<'_>) -> impl Iterator<Item = &[u8]> {
     resource
-        .select("base[href], script")
+        .select(HtmlDocument::VIEWER_ELEMENTS)
         .filter(|tag| tag.name == "script" && tag.attribute("src").is_none())
         .map(|tag| tag.text.as_bytes())
         .chain(
             resource
-                .select("body[onload]")
-                .filter_map(|tag| tag.attribute("onload"))
+                .select(HtmlDocument::VIEWER_ELEMENTS)
+                .filter_map(onload)
                 .map(str::as_bytes),
         )
         .chain((!resource.is_html()).then(|| resource.bytes()))
@@ -146,6 +186,7 @@ mod tests {
     fn active_scripts_keep_literal_contents_and_document_bases() {
         let page = concat!(
             "Server warning <!-- <script src=wrong.js></script> -->",
+            "<base data-src='/ignored-without-href/'>",
             "<script src='first.js?x&amp;y'></script>",
             "<base href='../assets/'>",
             "<template><template><script src=wrong.js></script></template></template>",

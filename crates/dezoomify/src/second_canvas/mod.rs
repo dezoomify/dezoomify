@@ -1,6 +1,9 @@
 //! Pure discovery for Second Canvas (Madpixel) `gigapixel` JSON metadata.
 
-use std::sync::{Arc, LazyLock};
+use std::{
+    borrow::Cow,
+    sync::{Arc, LazyLock},
+};
 
 use regex::bytes::Regex as BytesRegex;
 use serde::{Deserialize, de::IntoDeserializer};
@@ -8,7 +11,8 @@ use url::Url;
 
 use crate::Vec2d;
 use crate::core::discovery::{
-    Metadata,
+    CallName::Suffix,
+    Metadata, ScriptSelector,
     Specificity::{Low, Medium},
     css, html_matches, json_metadata, viewer,
 };
@@ -32,32 +36,31 @@ pub const SPEC: FormatSpec = FormatSpec::new("second_canvas", ROUTES)
     .with_display_name("Second Canvas")
     .with_file_extensions(&["json"]);
 
-static EMBEDDED_CONFIG_RE: LazyLock<BytesRegex> = LazyLock::new(|| {
-    BytesRegex::new(
-        r#"(?is)\bsc[wv]\s*\.\s*load\s*\(\s*\{\s*[\"']hash[\"']\s*:\s*[\"'](?P<config>[^\"']+\.json)[\"']"#,
-    )
-    .expect("constant Second Canvas embedded configuration pattern")
-});
-
 fn follow_viewer_config(resource: DiscoveryResource<'_>) -> Result<ParsedResource, DiscoveryError> {
     Ok(ParsedResource::FollowWith(
-        Request::new(viewer_config_uri(resource.final_uri(), resource.bytes())?),
+        Request::new(viewer_config_uri(resource)?),
         decode_catalog,
     ))
 }
 
-fn viewer_config_uri(viewer_uri: &str, viewer_bytes: &[u8]) -> Result<String, DiscoveryError> {
-    let viewer = Url::parse(viewer_uri).map_err(|error| {
+fn viewer_config_uri(resource: DiscoveryResource<'_>) -> Result<String, DiscoveryError> {
+    let viewer = Url::parse(resource.final_uri()).map_err(|error| {
         DiscoveryError::InvalidMetadata(format!("invalid Second Canvas viewer URL: {error}"))
     })?;
     let config = viewer
         .query_pairs()
-        .find_map(|(name, value)| (name == "js").then(|| value.into_owned()))
+        .find_map(|(name, value)| (name == "js").then_some(value))
         .or_else(|| {
-            EMBEDDED_CONFIG_RE
-                .captures(viewer_bytes)
-                .and_then(|captures| captures.name("config"))
-                .map(|config| String::from_utf8_lossy(config.as_bytes()).into_owned())
+            resource
+                .script_values(ScriptSelector::CallProperty(
+                    &[Suffix("scv.load"), Suffix("scw.load")],
+                    0,
+                    "hash",
+                ))
+                .filter_map(|value| value.string())
+                .map(str::trim)
+                .find(|reference| reference.split(['?', '#']).next().is_some_and(is_json_path))
+                .map(Cow::Borrowed)
         })
         .ok_or_else(|| {
             DiscoveryError::InvalidMetadata("Second Canvas viewer has no JSON configuration".into())
@@ -65,12 +68,17 @@ fn viewer_config_uri(viewer_uri: &str, viewer_bytes: &[u8]) -> Result<String, Di
     let config = viewer.join(&config).map_err(|error| {
         DiscoveryError::InvalidMetadata(format!("invalid Second Canvas configuration URL: {error}"))
     })?;
-    if !config.path().to_ascii_lowercase().ends_with(".json") {
+    if !is_json_path(config.path()) {
         return Err(DiscoveryError::InvalidMetadata(
             "Second Canvas viewer js configuration is not JSON".into(),
         ));
     }
     Ok(config.into())
+}
+
+fn is_json_path(path: &str) -> bool {
+    path.rsplit_once('.')
+        .is_some_and(|(_, extension)| extension.eq_ignore_ascii_case("json"))
 }
 
 fn decode_catalog(resource: DiscoveryResource<'_>) -> Result<ParsedResource, DiscoveryError> {
@@ -373,16 +381,26 @@ mod tests {
         for (uri, page, expected) in [
             (
                 "https://fixtures.test/web/index.html?js=metadata%2Fmodern.json&ua=test",
-                br#"<script src="scw.min.js"></script>"#.as_slice(),
+                br#"<script src="scw.min.js"></script><script>scw.load({hash: "ignored.json"});</script>"#.as_slice(),
                 "https://fixtures.test/web/metadata/modern.json",
             ),
             (
                 "https://fixtures.test/web/gallery/metropolis_es.html",
-                br#"<script src="scv.min.js"></script><script>scv.load({ "hash":"metropolis_es.json" });</script>"#,
-                "https://fixtures.test/web/gallery/metropolis_es.json",
+                br#"<script src="scv.min.js"></script><script>
+                    /* scw.load({hash: 'comment.json'}) */
+                    scv.load({
+                        options: { nested: setup("name, value"), hash: 'wrong.json' },
+                        "ha\u0073h": "metadata\/metropolis_es.json?token=exact%2Bvalue&v=2",
+                    });
+                </script>"#,
+                "https://fixtures.test/web/gallery/metadata/metropolis_es.json?token=exact%2Bvalue&v=2",
             ),
         ] {
-            assert_eq!(viewer_config_uri(uri, page).unwrap(), expected, "{uri}");
+            let (result, requests) =
+                crate::test_support::discover(SPEC, uri, &[(page, None), (MODERN, None)]);
+            assert!(result.is_ok(), "{uri}: {result:?}");
+            assert_eq!(requests.len(), 2);
+            assert_eq!(requests[1].uri, expected, "{uri}");
         }
     }
 }

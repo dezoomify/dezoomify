@@ -42,10 +42,11 @@ pub struct HtmlElement {
 
 impl HtmlDocument {
     pub const TITLE_META: &str = "meta[property=\"og:title\" i], meta[property=\"twitter:title\" i], meta:not([property])[name=\"og:title\" i], meta:not([property])[name=\"twitter:title\" i]";
+    // Project known URL-bearing attributes without copying text from every ancestor.
+    pub(crate) const VIEWER_ELEMENTS: &str = "base[href], body[onload], script, [href], [src], [dzi], [data-dzi], [data-url], [data-src], [data-image-url], [data-info-json], [data-preview], [data-tile-source]";
     pub const PAGE_QUERIES: &[&str] = &[
-        "base[href], script",
+        Self::VIEWER_ELEMENTS,
         "base[href]",
-        "body[onload]",
         "title",
         Self::TITLE_META,
         "iframe[src]",

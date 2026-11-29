@@ -1,5 +1,5 @@
 mod support;
-use dezoomify::{dezoomify, model::*};
+use dezoomify::{Host, Job, dezoomify, model::*};
 use futures::FutureExt;
 use std::num::NonZeroU64;
 use support::MemoryHost;
@@ -50,6 +50,82 @@ fn supplied_observations_never_follow_links() {
             .unwrap_err();
     assert!(matches!(error, Error::DiscoveryFailed { .. }), "{error:?}");
     assert!(host.fetched.borrow().is_empty());
+}
+
+#[test]
+fn metadata_requests_keep_decoded_literals_and_source_specific_entities() {
+    let iiif = include_bytes!("../../../fixtures/iiif/v3/info.json").as_slice();
+    for (format, page, expected, metadata) in [
+        (
+            "deepzoom",
+            r#"<script>const sources = [
+                'broken\xZZ.dzi',
+                "https:\/\/images.test\/art\u{2e}dzi?token=exact%2Bvalue\u0026v=2",
+                "https://images.test/art.dzi?token=exact%2Bvalue&v=2"
+            ];</script>"#,
+            "https://images.test/art.dzi?token=exact%2Bvalue&v=2",
+            DZI.as_bytes(),
+        ),
+        (
+            "deepzoom",
+            r#"{"deepZoomManifest":"https:\/\/images.test\/art\u002edzi?token=exact%2Bvalue\u0026v=2"}"#,
+            "https://images.test/art.dzi?token=exact%2Bvalue&v=2",
+            DZI.as_bytes(),
+        ),
+        (
+            "iiif",
+            r#"<script type="application/json">{"sources": [
+                "https:\/\/images.test\/art\/info\xZZ.json",
+                "https:\/\/images.test\/art\/info\x2ejson",
+                "https:\/\/images.test\/art\/info\u002ejson?token=exact%2Bvalue\u0026v=2",
+                "https://images.test/art/info.json?token=exact%2Bvalue&v=2"
+            ]}</script>"#,
+            "https://images.test/art/info.json?token=exact%2Bvalue&v=2",
+            iiif,
+        ),
+        (
+            "deepzoom",
+            r#"<base href="/scans/"><a href="art.dzi?token=exact%2Bvalue&amp;v=2">Image</a>"#,
+            "https://museum.test/scans/art.dzi?token=exact%2Bvalue&v=2",
+            DZI.as_bytes(),
+        ),
+        (
+            "deepzoom",
+            r#"<base href="/scans/"><script>const source = "art.dzi?token=exact%2Bvalue&amp;v=2";</script>"#,
+            "https://museum.test/scans/art.dzi?token=exact%2Bvalue&amp;v=2",
+            DZI.as_bytes(),
+        ),
+    ] {
+        let mut host = MemoryHost::default();
+        host.resources.insert(
+            expected.into(),
+            ResourceResponse {
+                bytes: metadata.to_vec(),
+                final_uri: None,
+            },
+        );
+        let input = JobInput {
+            contents: Some(page.into()),
+            ..JobInput::new("https://museum.test/views/page.html")
+        };
+        let options = Options {
+            format: Some(format.into()),
+            ..Default::default()
+        };
+        let result = futures::executor::block_on(async {
+            let result = Job::start(vec![input], &options, &host).await;
+            host.settle().await;
+            result
+        });
+        let (_, catalog) = result.unwrap();
+        assert_eq!(support::ready_image(catalog).format, format);
+        let requests = host.fetched.borrow();
+        let [request] = requests.as_slice() else {
+            panic!("expected exactly one metadata request, got {requests:?}");
+        };
+        assert_eq!(request.uri, expected);
+        assert_eq!(request.purpose, RequestPurpose::Metadata);
+    }
 }
 fn input() -> Vec<JobInput> {
     vec![JobInput {

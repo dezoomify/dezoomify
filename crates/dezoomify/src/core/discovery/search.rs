@@ -690,6 +690,7 @@ where
         final_uri,
         snapshot,
         html,
+        references: OnceLock::new(),
     })))
 }
 

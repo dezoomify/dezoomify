@@ -25,5 +25,8 @@ public factual JSCE Library metadata (2026-10-02).
 `coverage/iiif/bruun-rasmussen-info.json` is the imported Rust regression for
 https://bruun-rasmussen.dk/m/lots/B7651D2E4677/images/1.
 Observed Zoomify inputs reproduce Museum Ludwig behavior with synthetic data.
+The Flash Zoomify payload and its Paris and Art and Architecture aliases are
+synthetic. Their `FlashVars` markup follows the
+[Ashmolean Museum viewer](https://britisharchaeology.ashmus.ox.ac.uk/highlights/jevans-letter.html).
 Live-triage fixtures (2026-09-07) are synthetic. Memorix demo keys and Arts
 fixture tokens are public test doubles; they are never real credentials.

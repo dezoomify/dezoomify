@@ -210,15 +210,6 @@ fn historical_inputs_preserve_geometry_and_addressed_tiles() {
             "https://fixtures.test/arcgis/MapServer/tile/7/3/4?token=fixture",
         ),
         (
-            "https://fixtures.test/zoomify/flash.html",
-            "zoomify",
-            512,
-            512,
-            4,
-            "https://fixtures.test/zoomify/TileGroup0/1-0-0.jpg",
-            "https://fixtures.test/zoomify/TileGroup0/1-1-1.jpg",
-        ),
-        (
             "https://biblio.unibe.ch/web-apps/maps/zoomify.php?col=ryh&pic=Ryh_7906_6",
             "zoomify",
             512,
