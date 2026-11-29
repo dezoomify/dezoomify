@@ -1,7 +1,6 @@
-import type { JobInput, ViewerLevel } from "@dezoomify/wasm-bindings";
+import type { ViewerLevel, ViewerSource } from "@dezoomify/wasm-bindings";
 import type { ViewerImage } from "./adapter.ts";
 import { registerViewer, type ViewerLoader } from "./session.ts";
-import type { MetadataContext } from "./types.ts";
 
 export interface LiveViewerSource {
   levels: ViewerLevel[];
@@ -13,21 +12,21 @@ export interface LiveViewerSource {
  * library's live source. The collector owns deduplication and handle release. */
 export function viewerImage(
   identity: object,
-  open: () => LiveViewerSource,
-  metadata?: (context: MetadataContext, base: string) => JobInput,
-): ViewerImage {
+  open: (base: string) => LiveViewerSource,
+  metadata?: (base: string) => Exclude<ViewerSource, { protocol: "loader" }>,
+) {
   return {
     identity,
-    read(context, base) {
+    read({ base }) {
       if (metadata) {
         try {
-          return { input: metadata(context, base) };
+          return { entry: { kind: "loaded", source: metadata(base) } };
         } catch {
           // Source-specific URLs and loaders must retain their native behavior.
         }
       }
-      const source = open();
-      return registerViewer(source.levels, context, source.load);
+      const source = open(base);
+      return { entry: registerViewer(source.levels, source.load) };
     },
-  };
+  } satisfies ViewerImage;
 }

@@ -1,11 +1,20 @@
+import type { ViewerKrpanoLevel, ViewerKrpanoShape, ViewerSource } from "@dezoomify/wasm-bindings";
 import { address } from "../viewers/metadata.ts";
 import { PageObject } from "../viewers/page-object.ts";
-import {
-  type KrpanoLevel,
-  type KrpanoShape,
-  type KrpanoSource,
-  krpanoShapes,
-} from "../viewers/types.ts";
+
+type KrpanoSource = Extract<ViewerSource, { protocol: "krpano" }>;
+const shapeNames = [
+  "cube",
+  "cylinder",
+  "flat",
+  "sphere",
+  "left",
+  "right",
+  "front",
+  "back",
+  "up",
+  "down",
+] as const;
 
 function integer(object: PageObject, key: string, fallback = 0): number {
   // Explicit XML levels retain numeric strings; normalized multires levels use numbers.
@@ -27,8 +36,8 @@ function readShapes(
   image: PageObject,
   level: PageObject,
   base: string,
-): KrpanoShape[] {
-  return krpanoShapes.flatMap((name) => {
+): ViewerKrpanoShape[] {
+  return shapeNames.flatMap((name) => {
     const url = level.reference(name)?.string("url");
     if (!url) return [];
     if (/^(get|calc):/i.test(url)) throw new Error("dynamic tile address");
@@ -41,14 +50,13 @@ function readShapes(
     const resolved = runtime.call("parsepath", url);
     if (typeof resolved !== "string" || resolved.length > 2048)
       throw new Error("unsupported tile address");
-    return [{ type: name, url: address(resolved, base) }];
+    return [{ kind: name, url: address(resolved, base) }];
   });
 }
 
 /** Call only with a DOM-identified krpano runtime. Snapshot its active static
  * grid after includes, decryption and multires expansion. Read-only getArray and
- * parsepath APIs (https://krpano.com/docu/js/) supply the configuration. Return
- * detached data so metadata encoding never invokes page code. */
+ * parsepath APIs (https://krpano.com/docu/js/) supply the configuration. */
 export function readTileSource(runtime: PageObject, image: PageObject, base: string): KrpanoSource {
   if (
     runtime.truthy("customParseTilePath") ||
@@ -61,7 +69,7 @@ export function readTileSource(runtime: PageObject, image: PageObject, base: str
   if (!Array.isArray(levels) || !levels.length || levels.length > 64)
     throw new Error("unsupported image levels");
   const array = PageObject.from(levels);
-  const snapshots: KrpanoLevel[] = [];
+  const snapshots: ViewerKrpanoLevel[] = [];
   let tileSize = 0;
   for (let index = 0; index < levels.length; index++) {
     const level = array?.reference(index);
@@ -78,8 +86,8 @@ export function readTileSource(runtime: PageObject, image: PageObject, base: str
   }
   return {
     protocol: "krpano",
-    tileSize,
-    baseIndex: integer(image, "baseindex", 1),
+    tile_size: tileSize,
+    base_index: integer(image, "baseindex", 1),
     levels: snapshots,
   };
 }

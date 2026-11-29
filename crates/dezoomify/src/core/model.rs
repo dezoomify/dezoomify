@@ -1,6 +1,6 @@
 //! Neutral values shared by discovery and tile planning.
 
-use std::fmt::Write as _;
+use std::{collections::BTreeMap, fmt::Write as _, sync::Arc};
 
 use crate::Vec2d;
 use crate::model::{
@@ -208,7 +208,7 @@ impl ImagePlan {
         self
     }
 
-    pub fn compile_entry(self, format: &'static str) -> Result<DiscoveredEntry, DiscoveryError> {
+    pub(crate) fn resolve(self, format: &'static str) -> Result<ResolvedImage, DiscoveryError> {
         if self.levels.is_empty() && self.warnings.is_empty() {
             return Err(DiscoveryError::InvalidMetadata(format!(
                 "{format} image has no levels"
@@ -224,17 +224,20 @@ impl ImagePlan {
                 "{format} tile count exceeds supported ordinals"
             )));
         }
-        Ok(DiscoveredEntry::Ready(ResolvedImage {
+        Ok(ResolvedImage {
             title: self.title,
             source_url: None,
+            observation: None,
             format,
             levels: self.levels,
             warnings: self.warnings,
-        }))
+        })
     }
 
     pub fn compile(self, format: &'static str) -> Result<DiscoveryCatalog, DiscoveryError> {
-        Ok(DiscoveryCatalog::new([self.compile_entry(format)?]))
+        Ok(DiscoveryCatalog::new([DiscoveredEntry::Ready(
+            self.resolve(format)?,
+        )]))
     }
 }
 
@@ -263,7 +266,7 @@ impl CatalogPlan {
             .0
             .into_iter()
             .map(|entry| match entry {
-                CatalogItem::Image(plan) => plan.compile_entry(format),
+                CatalogItem::Image(plan) => plan.resolve(format).map(DiscoveredEntry::Ready),
                 CatalogItem::Deferred(resource) => Ok(DiscoveredEntry::Deferred(resource)),
             })
             .collect::<Result<Vec<_>, _>>()?;
@@ -277,11 +280,23 @@ pub struct ResolvedImage {
     pub title: Option<String>,
     /// Format-designated entry point which can resolve this image's catalog independently.
     pub source_url: Option<String>,
+    pub observation: Option<Arc<crate::viewer::ViewerObservation>>,
     /// Static registry name of the format which produced this descriptor.
     pub format: &'static str,
     pub levels: Vec<ResolvedLevel>,
     pub warnings: Vec<String>,
 }
+
+impl ResolvedImage {
+    #[must_use]
+    pub fn observed_on(&self) -> Option<&str> {
+        self.observation
+            .as_ref()
+            .map(|source| source.document.as_str())
+    }
+}
+
+pub(crate) type DescriptorImages = Arc<BTreeMap<String, ResolvedImage>>;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 #[doc(hidden)]
@@ -301,6 +316,15 @@ pub enum DiscoveredEntry {
 }
 
 impl DiscoveredEntry {
+    /// Entry point of the resource or catalog. A multi-image source URL need
+    /// not identify an individual image.
+    pub(crate) fn uri(&self) -> Option<&str> {
+        match self {
+            Self::Ready(image) => image.source_url.as_deref(),
+            Self::Deferred(link) => Some(&link.uri),
+        }
+    }
+
     /// Compile one deferred resource into a catalog entry.
     #[must_use]
     pub fn deferred(uri: impl Into<String>, title: Option<String>, warnings: Vec<String>) -> Self {
@@ -314,9 +338,40 @@ impl DiscoveredEntry {
     }
 }
 
+impl From<&DiscoveredEntry> for PublicCatalogEntry {
+    fn from(entry: &DiscoveredEntry) -> Self {
+        match entry {
+            DiscoveredEntry::Ready(image) => Self::Image(image.into()),
+            DiscoveredEntry::Deferred(image) => Self::ImageRequest(ImageRequest {
+                title: image.title.clone(),
+                uri: image.uri.clone(),
+                size: image.size.clone(),
+                preview: image.preview.clone(),
+            }),
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default)]
 #[doc(hidden)]
-pub struct DiscoveryCatalog(Vec<DiscoveredEntry>);
+pub struct DiscoveryCatalog {
+    entries: Vec<DiscoveredEntry>,
+    pub(super) order: CatalogOrder,
+    /// The format-designated entry point names the whole catalog, even when
+    /// all its pages are still deferred.
+    pub(super) source_url: Option<String>,
+}
+
+/// Which source gets to assign positions when two catalogs name the same page.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) enum CatalogOrder {
+    Declared,
+    Sequence,
+    References,
+    #[default]
+    Individual,
+    ViewerItem,
+}
 
 /// Floor a fractional tile coordinate, rejecting non-finite or out-of-range
 /// values. `format` names the site format in the error message.
@@ -348,53 +403,69 @@ impl DiscoveryCatalog {
                 });
             }
         }
-        Self(entries)
+        let order = match entries.as_slice() {
+            [] | [DiscoveredEntry::Ready(_)] => CatalogOrder::Individual,
+            _ => CatalogOrder::Declared,
+        };
+        Self {
+            entries,
+            order,
+            source_url: None,
+        }
+    }
+
+    pub(crate) fn sequence(entries: Vec<DiscoveredEntry>) -> Self {
+        let mut catalog = Self::new(entries);
+        catalog.order = if catalog.len() > 1 {
+            CatalogOrder::Sequence
+        } else {
+            CatalogOrder::ViewerItem
+        };
+        catalog
+    }
+
+    pub(super) fn references(urls: Vec<String>) -> Self {
+        Self {
+            entries: urls
+                .into_iter()
+                .map(|url| DiscoveredEntry::deferred(url, None, Vec::new()))
+                .collect(),
+            order: CatalogOrder::References,
+            source_url: None,
+        }
     }
 
     /// Ordered image choices for a host.
     #[must_use]
     pub fn public_catalog(&self) -> Catalog {
         Catalog {
-            entries: self
-                .0
-                .iter()
-                .map(|entry| match entry {
-                    DiscoveredEntry::Ready(image) => PublicCatalogEntry::Image(image.into()),
-                    DiscoveredEntry::Deferred(image) => {
-                        PublicCatalogEntry::ImageRequest(ImageRequest {
-                            title: image.title.clone(),
-                            uri: image.uri.clone(),
-                            size: image.size.clone(),
-                            preview: image.preview.clone(),
-                        })
-                    }
-                })
-                .collect(),
+            entries: self.entries.iter().map(Into::into).collect(),
         }
     }
 
     #[must_use]
     pub fn entries(&self) -> &[DiscoveredEntry] {
-        &self.0
+        &self.entries
     }
 
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.0.is_empty()
+        self.entries.is_empty()
     }
 
     #[must_use]
     pub fn len(&self) -> usize {
-        self.0.len()
+        self.entries.len()
     }
 
     #[must_use]
     pub fn into_entries(self) -> Vec<DiscoveredEntry> {
-        self.0
+        self.entries
     }
 
     pub(crate) fn with_source_url(mut self, uri: &str) -> Self {
-        for entry in &mut self.0 {
+        self.source_url = Some(uri.to_owned());
+        for entry in &mut self.entries {
             if let DiscoveredEntry::Ready(image) = entry {
                 image.source_url = Some(uri.into());
             }
@@ -429,6 +500,7 @@ impl From<&ResolvedImage> for Image {
         Self {
             title: image.title.clone(),
             source_url: image.source_url.clone(),
+            observed_on: image.observed_on().map(str::to_owned),
             preview: image_preview(image),
             format: image.format.to_string(),
             size,
@@ -515,11 +587,9 @@ mod tests {
     #[test]
     fn normalization_orders_levels_deterministically() {
         let catalog = DiscoveryCatalog::new([DiscoveredEntry::Ready(ResolvedImage {
-            title: None,
-            source_url: None,
             format: "test",
             levels: vec![level(300), level(100)],
-            warnings: Vec::new(),
+            ..Default::default()
         })]);
         let DiscoveredEntry::Ready(image) = &catalog.entries()[0] else {
             unreachable!()

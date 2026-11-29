@@ -5,13 +5,13 @@ use crate::{
     core::{self, DiscoveredEntry, DiscoveryCatalog, TileSource, TileSpec},
     model::*,
 };
-use core::discovery::{DiscoveryInput, DiscoveryLimits};
+use core::discovery::{DiscoveryInput, DiscoveryLimits, DiscoveryTarget, discover_target};
 use std::{cell::RefCell, collections::HashSet};
 
 /// Discover and save one selected image from a batch of source/observation inputs.
 ///
-/// Supply at least one [`JobInput`] of kind [`DiscoveryInputKind::Source`]. The
-/// batch contributes evidence to one discovery, not one output per input. Input
+/// Supply at least one resource of kind [`DiscoveryInputKind::Source`]. The
+/// batch contributes evidence to one discovery, not one output per input. Resource
 /// addresses and [`Options`] are validated before host I/O; local paths require
 /// a host that supports them. Selection indices are checked against the catalog.
 ///
@@ -60,6 +60,7 @@ pub struct Job<'a> {
     options: &'a Options,
     followed: RefCell<HashSet<String>>,
     remaining_follows: u32,
+    retained: core::model::DescriptorImages,
 }
 
 impl<'a> Job<'a> {
@@ -75,18 +76,21 @@ impl<'a> Job<'a> {
             total: None,
             ..Default::default()
         });
-        let job = Self {
+        let mut job = Self {
             options,
             followed: RefCell::new(
                 inputs
                     .iter()
-                    .filter(|input| input.kind.unwrap_or_default() == DiscoveryInputKind::Source)
-                    .map(|input| input.url.clone())
+                    .filter_map(JobInput::as_resource)
+                    .filter(|resource| resource.kind == DiscoveryInputKind::Source)
+                    .map(|resource| resource.url.clone())
                     .collect(),
             ),
             remaining_follows: options.max_deferred_follows,
+            retained: Default::default(),
         };
-        let catalog = job.discover(inputs, host).await?;
+        let inputs = inputs.into_iter().map(DiscoveryInput::from).collect();
+        let catalog = job.discover(DiscoveryTarget::Page(inputs), host).await?;
         Ok((job, catalog))
     }
 
@@ -103,8 +107,14 @@ impl<'a> Job<'a> {
             });
         }
         self.remaining_follows -= 1;
-        self.discover(vec![JobInput::new(&resource.uri)], host)
-            .await
+        self.discover(
+            DiscoveryTarget::Selected {
+                uri: resource.uri,
+                images: self.retained.clone(),
+            },
+            host,
+        )
+        .await
     }
 
     /// Choose a resolution and save an exact image descriptor from this job's
@@ -298,8 +308,8 @@ async fn acquire_plan(
 
 impl Job<'_> {
     async fn discover(
-        &self,
-        inputs: Vec<JobInput>,
+        &mut self,
+        target: DiscoveryTarget,
         host: &impl Host,
     ) -> Result<DiscoveryCatalog, Error> {
         let registry = match self.options.format.as_deref() {
@@ -308,27 +318,29 @@ impl Job<'_> {
                 format: format.to_string(),
             })?,
         };
-        let catalog = registry
-            .discover(
-                inputs.into_iter().map(DiscoveryInput::from).collect(),
-                DiscoveryLimits {
-                    concurrent: self.options.max_concurrent as usize,
-                    ..Default::default()
-                },
-                |request, interaction| self.fetch_metadata(request, interaction, host),
-                |query| host.parse_html(query),
-                |interaction| async move {
-                    host.checkpoint(Gate::Cancellation).await?;
-                    Ok(host
-                        .observe(interaction)
-                        .await?
-                        .into_iter()
-                        .map(DiscoveryInput::from)
-                        .collect())
-                },
-            )
-            .await
-            .map_err(discovery_failure)?;
+        let result = discover_target(
+            target,
+            registry.specs(),
+            DiscoveryLimits {
+                concurrent: self.options.max_concurrent as usize,
+                ..Default::default()
+            },
+            |request, interaction| self.fetch_metadata(request, interaction, host),
+            |query| host.parse_html(query),
+            |interaction| async move {
+                host.checkpoint(Gate::Cancellation).await?;
+                Ok(host
+                    .observe(interaction)
+                    .await?
+                    .into_iter()
+                    .map(DiscoveryInput::from)
+                    .collect())
+            },
+        )
+        .await
+        .map_err(discovery_failure)?;
+        self.retained = result.descriptors;
+        let catalog = result.catalog;
         let mut seen = HashSet::new();
         for entry in catalog.entries() {
             let (warnings, levels) = match entry {
@@ -498,11 +510,11 @@ fn validate(inputs: &[JobInput], options: &Options) -> Result<(), Error> {
             Err(_) => false,
         }
     };
-    if inputs.is_empty()
-        || !inputs
-            .iter()
-            .any(|i| i.kind.unwrap_or_default() == DiscoveryInputKind::Source)
-        || inputs.iter().any(|i| !valid(&i.url))
+    let resources = inputs.iter().filter_map(JobInput::as_resource);
+    if !resources
+        .clone()
+        .any(|resource| resource.kind == DiscoveryInputKind::Source)
+        || resources.clone().any(|resource| !valid(&resource.url))
     {
         return Err(Error::InvalidInput(
             "inputs require a user source and valid URLs or local paths up to 2048 bytes"
@@ -537,11 +549,10 @@ fn validate(inputs: &[JobInput], options: &Options) -> Result<(), Error> {
             "max_concurrent cannot exceed max_tiles".to_string().into(),
         ));
     }
-    if inputs.iter().any(|input| {
-        input.contents.as_ref().is_some_and(|contents| {
-            contents.is_empty() || contents.len() as u64 > options.max_bytes
-        })
-    }) {
+    if resources
+        .filter_map(|resource| resource.contents.as_ref())
+        .any(|contents| contents.is_empty() || contents.len() as u64 > options.max_bytes)
+    {
         return Err(Error::ResourceLimit(
             "supplied document exceeds resource limits"
                 .to_string()

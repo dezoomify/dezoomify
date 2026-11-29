@@ -903,6 +903,15 @@ fn a_large_resource_inventory_is_ranked_before_spending_the_read_budget() {
 }
 
 #[test]
+fn iip_deepzoom_inventory_preserves_the_encoded_image_name() {
+    let metadata = "https://archive.test/iipsrv/session?DeepZoom=/book/a%2Bb.jp2.dzi";
+    let tile = "https://archive.test/iipsrv/session?DeepZoom=/book/a%2Bb.jp2_files/9/0_0.jpg";
+    for url in [metadata, tile] {
+        image(vec![observed(url)], &[(metadata, DZI)], "deepzoom");
+    }
+}
+
+#[test]
 fn resource_attempts_are_shared_across_formats_and_navigation() {
     for page in [
         FRAME,

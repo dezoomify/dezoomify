@@ -5,10 +5,8 @@ use serde::{Deserialize, Serialize};
 use std::num::NonZeroU64;
 
 /// Detached Google Arts viewer metadata. Hosts must pair the current asset's
-/// signing data with its loaded TileInfo XML. Encode in [`JobInput::contents`]
-/// with the current asset URL; decoding rejects another asset and never fetches metadata.
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(tag = "format", rename = "google_arts_and_culture")]
+/// signing data with its loaded TileInfo XML and current asset URL.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(tsify::Tsify))]
 pub struct GoogleArtsMetadata {
     pub asset_id: String,
@@ -508,6 +506,10 @@ pub struct Image {
     pub title: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub source_url: Option<String>,
+    /// Document whose loaded viewer supplied this image, including images
+    /// without an independently addressable descriptor.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub observed_on: Option<String>,
     /// A complete, bounded single-tile level suitable for an optional preview.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub preview: Option<Tile>,
@@ -568,40 +570,149 @@ pub enum DiscoveryInputKind {
     Source,
     ObservedDocument,
     ObservedResource,
-    /// Complete metadata reconstructed from a loaded viewer; never fetched.
+    /// Complete bytes for a known metadata resource. No network reads are needed.
     ObservedMetadata,
-    /// Finite grids backed by a live page loader, used after supported metadata.
-    /// Supplied through the typed [`JobInput`] `viewer` payload; never fetched
-    /// and never follow links.
-    ObservedViewer,
 }
 
-/// One discovery input. An omitted kind is a user-supplied source for
-/// products that have no browser observations.
-/// A batch supplies evidence for one image selection, not independent jobs.
+impl DiscoveryInputKind {
+    fn is_source(&self) -> bool {
+        *self == Self::Source
+    }
+}
+
+/// One batch contributes evidence to a single image selection.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+#[cfg_attr(feature = "typescript", derive(tsify::Tsify))]
+pub enum JobInput {
+    Resource(ResourceInput),
+    Viewer(ViewerCatalog),
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(tsify::Tsify))]
-pub struct JobInput {
+pub struct ResourceInput {
     /// Source address and base for relative references; native hosts may accept paths.
     pub url: String,
     /// Supplied UTF-8 document instead of fetching `url`. Initial inputs must be
     /// nonempty and within `Options.max_bytes`; observed metadata never follows links.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub contents: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub kind: Option<DiscoveryInputKind>,
-    /// Live-viewer grids observed in the page at `url`, loaded by a loader the
-    /// Host retained for this job. Only with kind [`DiscoveryInputKind::ObservedViewer`].
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub viewer: Option<ViewerPyramid>,
+    #[serde(default, skip_serializing_if = "DiscoveryInputKind::is_source")]
+    pub kind: DiscoveryInputKind,
+}
+
+/// The observing document owns any live loaders. Preserve the viewer's page order.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(tsify::Tsify))]
+pub struct ViewerCatalog {
+    pub page_url: String,
+    pub entries: Vec<ViewerEntry>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "kebab-case")]
+#[cfg_attr(feature = "typescript", derive(tsify::Tsify))]
+pub enum ViewerEntry {
+    Link {
+        url: String,
+    },
+    Loaded {
+        /// The real descriptor for this image, when known. The document URL alone
+        /// does not identify an image in a multi-image viewer.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        descriptor_url: Option<String>,
+        source: ViewerSource,
+    },
+}
+
+/// Detached protocol facts or a job-owned tile loader. None requires a metadata read.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "protocol", rename_all = "kebab-case")]
+#[cfg_attr(feature = "typescript", derive(tsify::Tsify))]
+pub enum ViewerSource {
+    Dzi {
+        base: String,
+        size: Size,
+        tile_size: u32,
+        overlap: u32,
+        format: String,
+    },
+    Zoomify {
+        base: String,
+        size: Size,
+        tile_size: u32,
+        #[cfg_attr(feature = "typescript", tsify(type = "number"))]
+        tile_count: u64,
+    },
+    Iiif {
+        id: String,
+        version: u8,
+        size: Size,
+        tiles: Vec<ViewerIiifTile>,
+        format: String,
+    },
+    Iip {
+        server: String,
+        image: String,
+        transforms: String,
+        size: Size,
+        tile_size: Size,
+        levels: u32,
+    },
+    Krpano {
+        tile_size: u32,
+        base_index: u32,
+        levels: Vec<ViewerKrpanoLevel>,
+    },
+    GoogleArts(GoogleArtsMetadata),
+    Loader(ViewerPyramid),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(tsify::Tsify))]
+pub struct ViewerIiifTile {
+    pub width: u32,
+    pub height: u32,
+    pub scale_factors: Vec<u32>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(tsify::Tsify))]
+pub struct ViewerKrpanoLevel {
+    pub width: u32,
+    pub height: u32,
+    pub shapes: Vec<ViewerKrpanoShape>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(tsify::Tsify))]
+pub struct ViewerKrpanoShape {
+    pub kind: ViewerKrpanoShapeKind,
+    pub url: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+#[cfg_attr(feature = "typescript", derive(tsify::Tsify))]
+pub enum ViewerKrpanoShapeKind {
+    Cube,
+    Cylinder,
+    Flat,
+    Sphere,
+    Left,
+    Right,
+    Front,
+    Back,
+    Up,
+    Down,
 }
 
 /// Additional discovery evidence supplied by a Host. Empty means no more
 /// sources are available under the requested interaction policy.
 pub type JobInputs = Vec<JobInput>;
 
-/// The enclosing input's `url` names the viewer page. The opaque handle names
-/// an owned loader capability scoped to that exact document and job.
+/// The opaque handle names a loader scoped to the observing document and job.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(tsify::Tsify))]
 pub struct ViewerPyramid {
@@ -640,11 +751,26 @@ pub enum ProbeOutcome {
 impl JobInput {
     #[must_use]
     pub fn new(url: impl Into<String>) -> Self {
-        Self {
+        Self::Resource(ResourceInput {
             url: url.into(),
             contents: None,
-            kind: None,
-            viewer: None,
+            kind: DiscoveryInputKind::Source,
+        })
+    }
+
+    #[must_use]
+    pub fn with_contents(url: impl Into<String>, contents: impl Into<String>) -> Self {
+        Self::Resource(ResourceInput {
+            url: url.into(),
+            contents: Some(contents.into()),
+            kind: DiscoveryInputKind::Source,
+        })
+    }
+
+    pub(crate) fn as_resource(&self) -> Option<&ResourceInput> {
+        match self {
+            Self::Resource(resource) => Some(resource),
+            Self::Viewer(_) => None,
         }
     }
 }

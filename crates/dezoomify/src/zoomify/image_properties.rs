@@ -141,11 +141,11 @@ impl ImageProperties {
             ));
         }
         level_tiles.reverse();
-        let mut total_tiles_before = 0_u32;
+        let mut total_tiles_before = 0_u64;
         let levels_before = level_tiles.iter_mut().zip(tiles_before.iter().rev());
         for (level, &before) in levels_before {
             level.tiles_before = total_tiles_before;
-            total_tiles_before = total_tiles_before.saturating_add(before);
+            total_tiles_before += u64::from(before);
         }
         (level_tiles, warnings)
     }
@@ -155,7 +155,7 @@ impl ImageProperties {
 pub struct ZoomLevelInfo {
     pub size: Vec2d,
     pub tile_size: Vec2d,
-    pub tiles_before: u32,
+    pub tiles_before: u64,
 }
 
 #[test]

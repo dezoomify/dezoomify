@@ -121,8 +121,10 @@ test("catalog choices render metadata and resume with the selected image index",
   assert.equal(h.root.querySelectorAll(".dz-image-row").length, 2);
   assert.match(h.root.textContent, /512 × 256 px/);
   assert.match(h.root.textContent, /https:\/\/images.test\/painting.dzi/);
-  act(() => click(h.root.querySelector('[data-dz-image-index="1"]')));
-  assert.equal(await selected, 1);
+  await act(async () => {
+    click(h.root.querySelector('[data-dz-image-index="1"]'));
+    assert.equal(await selected, 1);
+  });
   assert.equal(h.root.querySelector(".dz-image-picker"), null);
   act(() => h.calls[0].resolve(output));
   await act(() => run);
@@ -164,25 +166,48 @@ test("discovery recovery belongs to the invocation and replacement waits for its
   await act(() => Promise.all([first, second]));
 });
 
-test("recovery can complete discovery but never replaces an acquisition failure", async () => {
-  for (const phase of ["discovery", "acquisition"]) {
-    let recoveries = 0;
+test("page-wide recovery is available only before an image is selected or acquisition starts", async () => {
+  const selected = { kind: "image-request", uri: "https://museum.test/second.dzi" };
+  const refusal = {
+    kind: "http-error",
+    transport: "browser-session",
+    status: 403,
+    request: selected.uri,
+  };
+  for (const [phase, entries] of [
+    ["discovery", []],
+    ["acquisition", []],
+    ["discovery", [selected]],
+    ["discovery", [{ kind: "image-request", uri: "https://museum.test/first.dzi" }, selected]],
+  ]) {
+    let savedFallback = false;
     const h = harness(false, undefined, async () => {
-      recoveries++;
-      return { canvas: output.canvas, disposition: "browser-save-initiated" };
+      savedFallback = true;
+      return output;
     });
-    let run;
+    let running, choice;
     act(() => {
-      run = h.app.run("https://image.test/");
+      running = h.app.run("https://museum.test/book");
     });
     await tick();
+    const job = h.calls[0];
     act(() => {
-      h.calls[0].host.report({ ...progress, phase });
-      h.calls[0].reject({ kind: "discovery-failed" });
+      job.host.report({ ...progress, phase });
+      if (entries.length) choice = job.host.chooseImage({ entries });
     });
-    await act(() => run);
-    assert.equal(recoveries, phase === "discovery" ? 1 : 0);
-    assert.equal(h.app.presentation().phase, phase === "discovery" ? "completed" : "failed");
+    if (entries.length > 1) await tick();
+    await act(async () => {
+      if (entries.length > 1) click(h.root.querySelector('[data-dz-image-index="1"]'));
+      await choice;
+    });
+    act(() => job.reject({ kind: "discovery-failed", cause: refusal }));
+    await act(() => running);
+    const result = h.app.presentation();
+    if (phase === "discovery" && !entries.length) assert.deepEqual(result.output, output);
+    else {
+      assert.equal(savedFallback, false);
+      assert.deepEqual(result.error?.cause, refusal);
+    }
   }
 });
 

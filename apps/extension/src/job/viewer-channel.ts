@@ -6,11 +6,13 @@ type ExtensionPort = ReturnType<WxtBrowser["tabs"]["connect"]>;
 
 /** Injected once into the isolated world of a scanned frame. It hands the
  * page's MAIN world one MessagePort and forwards messages unchanged between
- * that port and the extension's own Port; endpoints validate their own data. */
+ * that port and the extension's own Port. A same-document navigation can
+ * keep both ports open, so check the page before forwarding requests and replies. */
 export function installViewerBridge(channelId: string): { documentUrl: string } {
   type BridgePort = {
     name: string;
     postMessage(message: unknown): void;
+    disconnect(): void;
     onMessage: { addListener(fn: (message: unknown) => void): void };
     onDisconnect: { addListener(fn: () => void): void };
   };
@@ -24,21 +26,30 @@ export function installViewerBridge(channelId: string): { documentUrl: string } 
   const globals = globalThis as unknown as Globals;
   const runtime = globals.browser?.runtime ?? globals.chrome?.runtime;
   if (!runtime) throw new Error("Extension runtime is unavailable in the source frame");
+  const documentUrl = location.href;
 
   const onConnect = (port: BridgePort) => {
     if (port.name !== `dezoomify-viewer:${channelId}`) return;
     runtime.onConnect.removeListener(onConnect);
     const channel = new MessageChannel();
-    channel.port1.onmessage = (event: MessageEvent) => port.postMessage(event.data);
-    port.onMessage.addListener((message: unknown) => channel.port1.postMessage(message));
-    port.onDisconnect.addListener(() => {
+    const close = () => {
       channel.port1.postMessage({ type: "close" });
       channel.port1.close();
-    });
+    };
+    const forward = (message: unknown, to: { postMessage(message: unknown): void }) => {
+      if (location.href === documentUrl) to.postMessage(message);
+      else {
+        close();
+        port.disconnect();
+      }
+    };
+    channel.port1.onmessage = (event: MessageEvent) => forward(event.data, port);
+    port.onMessage.addListener((message: unknown) => forward(message, channel.port1));
+    port.onDisconnect.addListener(close);
     window.postMessage(channelId, location.origin, [channel.port2]);
   };
   runtime.onConnect.addListener(onConnect);
-  return { documentUrl: location.href };
+  return { documentUrl };
 }
 
 /** Own the extension end of one viewer channel bound to an exact document.

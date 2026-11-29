@@ -9,11 +9,11 @@ import {
 import type {
   Error as JobError,
   Size,
+  ViewerEntry,
   ViewerLevel,
   ViewerTileRequest,
 } from "@dezoomify/wasm-bindings";
 import { readTilePixels } from "./tile-image.ts";
-import type { MetadataContext, ViewerEvidence } from "./types.ts";
 
 export type ViewerTileResult =
   | ({ ok: true } & TilePixels)
@@ -45,21 +45,14 @@ export type ViewerLoader = (
 /** Retain each discovered loader behind a document-scoped handle. The host
  * receives only the handle, not the page's viewer objects or credentials.
  * Release invalidates in-flight results and asks cooperative loaders to stop. */
-export function registerViewer(
-  levels: ViewerLevel[],
-  context: MetadataContext,
-  loader: ViewerLoader,
-): ViewerEvidence {
+export function registerViewer(levels: ViewerLevel[], loader: ViewerLoader) {
   const id = crypto.getRandomValues(new Uint32Array(4)).join("-");
   const lifetime = new AbortController();
   loaders.set(id, { lifetime, load });
   return {
-    input: {
-      kind: "observed-viewer",
-      url: context.documentUrl,
-      viewer: { handle: id, levels },
-    },
-  };
+    kind: "loaded",
+    source: { protocol: "loader", handle: id, levels },
+  } satisfies ViewerEntry;
 
   async function load(request: ViewerTileRequest, extent: Size): Promise<ViewerTileResult> {
     let operation = "loading";

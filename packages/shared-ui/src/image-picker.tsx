@@ -53,7 +53,10 @@ export function ImagePicker({
       <ul className="dz-image-list" tabIndex={0} aria-labelledby="dz-image-picker-title">
         {catalog.entries.map((entry, index) => {
           const title = entry.title?.trim() || t("view.images.untitled", { number: index + 1 });
-          const url = entry.kind === "image-request" ? entry.uri : entry.sourceUrl || sourceUrl;
+          const url =
+            entry.kind === "image-request"
+              ? entry.uri
+              : entry.sourceUrl || entry.observedOn || sourceUrl;
           const preview = previews.get(index);
           return (
             // Catalog positions identify distinct images, including otherwise identical entries.

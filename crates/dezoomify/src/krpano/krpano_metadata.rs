@@ -4,6 +4,7 @@ use std::sync::Arc;
 use serde::{Deserialize, Deserializer, de};
 
 use crate::Vec2d;
+use crate::model::ViewerKrpanoShapeKind;
 use crate::template::{Part, Template, push_padded};
 
 #[derive(Debug, Deserialize, Default)]
@@ -172,7 +173,7 @@ fn default_base_index() -> u32 {
 }
 
 pub struct LevelDesc {
-    pub name: &'static str,
+    pub kind: ViewerKrpanoShapeKind,
     pub size: Vec2d,
     pub tilesize: Option<Vec2d>,
     pub url: Template<TemplateVariable>,
@@ -221,6 +222,7 @@ impl KrpanoLevel {
         size: Option<Vec2d>,
         level_index: usize,
     ) -> Vec<Result<LevelDesc, &'static str>> {
+        use ViewerKrpanoShapeKind as Shape;
         match self {
             Self::Level(LevelAttributes {
                 tiledimagewidth,
@@ -236,23 +238,23 @@ impl KrpanoLevel {
                     .flat_map(|level| level.level_descriptions(Some(size), level_index))
                     .collect()
             }
-            Self::Cube(d) => shape_descriptions("Cube", d, size, level_index),
-            Self::Cylinder(d) => shape_descriptions("Cylinder", d, size, level_index),
-            Self::Flat(d) => shape_descriptions("Flat", d, size, level_index),
-            Self::Sphere(d) => shape_descriptions("Sphere", d, size, level_index),
-            Self::Left(d) => shape_descriptions("Left", d, size, level_index),
-            Self::Right(d) => shape_descriptions("Right", d, size, level_index),
-            Self::Front(d) => shape_descriptions("Front", d, size, level_index),
-            Self::Back(d) => shape_descriptions("Back", d, size, level_index),
-            Self::Up(d) => shape_descriptions("Up", d, size, level_index),
-            Self::Down(d) => shape_descriptions("Down", d, size, level_index),
+            Self::Cube(d) => shape_descriptions(Shape::Cube, d, size, level_index),
+            Self::Cylinder(d) => shape_descriptions(Shape::Cylinder, d, size, level_index),
+            Self::Flat(d) => shape_descriptions(Shape::Flat, d, size, level_index),
+            Self::Sphere(d) => shape_descriptions(Shape::Sphere, d, size, level_index),
+            Self::Left(d) => shape_descriptions(Shape::Left, d, size, level_index),
+            Self::Right(d) => shape_descriptions(Shape::Right, d, size, level_index),
+            Self::Front(d) => shape_descriptions(Shape::Front, d, size, level_index),
+            Self::Back(d) => shape_descriptions(Shape::Back, d, size, level_index),
+            Self::Up(d) => shape_descriptions(Shape::Up, d, size, level_index),
+            Self::Down(d) => shape_descriptions(Shape::Down, d, size, level_index),
             Self::Mobile | Self::Tablet => vec![], // Ignore
         }
     }
 }
 
 fn shape_descriptions(
-    name: &'static str,
+    kind: ViewerKrpanoShapeKind,
     desc: ShapeDesc,
     size: Option<Vec2d>,
     level_index: usize,
@@ -263,7 +265,7 @@ fn shape_descriptions(
             .enumerate()
             .map(|(level_index, result)| {
                 result.map(|(size, tilesize)| LevelDesc {
-                    name,
+                    kind,
                     size,
                     tilesize: Some(tilesize),
                     url: url.clone(),
@@ -274,7 +276,7 @@ fn shape_descriptions(
     } else if let Some(size) = size {
         let tilesize = None;
         vec![Ok(LevelDesc {
-            name,
+            kind,
             size,
             tilesize,
             url,
@@ -339,16 +341,28 @@ impl FromStr for Template<TemplateVariable> {
             if chars.next().is_none() {
                 break;
             }
+            let rest = chars.as_str();
             let padding = 1 + chars.take_while_ref(|&c| c == '0').count();
-            parts.push(match chars.next() {
-                Some('h' | 'x' | 'u' | 'c') => Hole(X, padding),
-                Some('v' | 'y' | 'r') => Hole(Y, padding),
-                Some('s') => Hole(Side, padding),
-                Some('l') => Hole(LevelIndex, padding),
-                Some('%') => Literal(Arc::from("%")),
-                Some(x) => return Err(format!("Unknown template variable '{x}' in '{input}'")),
-                None => return Err(format!("Invalid templating syntax in '{input}'")),
-            });
+            let token = match chars.next() {
+                Some('h' | 'x' | 'u' | 'c') => Some(Hole(X, padding)),
+                Some('v' | 'y' | 'r') => Some(Hole(Y, padding)),
+                Some('s') => Some(Hole(Side, padding)),
+                Some('l') => Some(Hole(LevelIndex, padding)),
+                Some('%') => Some(Literal(Arc::from("%"))),
+                _ => None,
+            };
+            // `%00h` is a padded coordinate, while ordinary URL escapes such as
+            // `%20` and `%2B` must reach the tile server byte for byte.
+            if let Some(digits) = rest
+                .get(..2)
+                .filter(|s| s.bytes().all(|c| c.is_ascii_hexdigit()))
+                && (padding == 1 || token.is_none())
+            {
+                parts.push(Literal(Arc::from(format!("%{digits}"))));
+                chars = rest[2..].chars();
+            } else {
+                parts.push(token.ok_or_else(|| format!("Invalid template variable in '{input}'"))?);
+            }
         }
         Ok(Template(parts))
     }
@@ -356,7 +370,7 @@ impl FromStr for Template<TemplateVariable> {
 
 pub fn all_sides(
     template: Template<TemplateVariable>,
-    level: usize,
+    level: u32,
 ) -> impl Iterator<Item = (&'static str, Template<XY>)> + 'static {
     let has_side = template
         .0
@@ -382,7 +396,7 @@ pub fn all_sides(
 }
 
 impl Part<TemplateVariable> {
-    fn with_side(&self, side: &'static str, level: usize) -> Part<XY> {
+    fn with_side(&self, side: &'static str, level: u32) -> Part<XY> {
         use Part::{Hole, Literal};
         use TemplateVariable::{LevelIndex, Side, X, Y};
         match self {

@@ -53,6 +53,10 @@ impl Registry {
         self.specs.push(spec);
     }
 
+    pub(crate) fn specs(&self) -> &[FormatSpec] {
+        &self.specs
+    }
+
     /// Callbacks must bound response sizes and honor the owning job's cancellation.
     /// Reads may overlap; interactive access is deferred until accessible work
     /// is exhausted. Observation batches reuse this search's cache and allowance.

@@ -65,13 +65,14 @@ export async function loadOpenSeadragonTile(
   x: number,
   y: number,
   signal: AbortSignal,
+  base: string,
 ): Promise<ViewerTile> {
   const native = source as TileSource;
   const image = item as TiledImage;
   const tile = { level, x, y };
   const url = native.getTileUrl(level, x, y);
   const src = typeof url === "function" ? url.call(tile) : url;
-  const resolved = await resolveImage(native, image, src, signal);
+  const resolved = await resolveImage(native, image, src, signal, base);
   if (resolved) return resolved;
   const loader = image._imageLoader ?? image.imageLoader ?? image.drawer?.imageLoader;
   const legacyDrawer = image.drawer;
@@ -126,7 +127,12 @@ function usesDefaultDownload(source: TileSource): boolean {
 /** Detached URLs cannot preserve session settings or a custom downloader. */
 export function usesDefaultTileLoading(source: object, item: object): boolean {
   const image = PageObject.from(item);
+  const loader =
+    image?.reference("_imageLoader") ??
+    image?.reference("imageLoader") ??
+    image?.reference("drawer")?.reference("imageLoader");
   return (
+    !(loader && Object.hasOwn(loader.identity, "addJob")) &&
     !image?.truthy("loadTilesWithAjax") &&
     !image?.truthy("ajaxWithCredentials") &&
     !image?.matches("crossOriginPolicy", "use-credentials") &&
@@ -139,9 +145,10 @@ async function resolveImage(
   image: TiledImage,
   src: string,
   signal: AbortSignal,
+  base: string,
 ): Promise<ViewerTile | undefined> {
   if (!usesDefaultTileLoading(source, image)) return undefined;
-  const url = new URL(src, document.baseURI);
+  const url = new URL(src, base);
   if (url.protocol === "http:" || url.protocol === "https:") return { url: url.href };
   if (url.protocol !== "blob:") return undefined;
   // Blob URLs belong to the page's storage partition. Read them here without

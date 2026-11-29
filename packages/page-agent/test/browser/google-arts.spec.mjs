@@ -4,7 +4,7 @@ import { test } from "../../../../test/browser/fixtures.mjs";
 // Synthetic Google controller/protobuf and native XML shapes, based on the live
 // viewer in issue #1361. Internal property names deliberately change per view.
 function showArtwork({ id, mode = "loaded" }) {
-  history.pushState({}, "", `/asset/painting/${id}`);
+  history.pushState({}, "", `/asset/painting/${id}?hl=fr#details`);
   const element = document.querySelector("#viewer");
   const record = [
     "stella.av",
@@ -60,8 +60,18 @@ test("navigation discovers the current Google artwork", async ({ page }) => {
   for (const id of ["first", "second"]) {
     await page.evaluate(showArtwork, { id });
     const inputs = await page.evaluate(async () => (await ViewerScanner.scanViewers()).inputs);
-    const metadata = JSON.parse(inputs[0].contents);
-    assert.equal(metadata.asset_id, id);
+    assert.deepEqual(
+      inputs.map(({ page_url }) => page_url),
+      [page.url()],
+    );
+    const [{ entries }] = inputs;
+    assert.deepEqual(
+      entries.map(({ source }) => source.asset_id),
+      [id],
+    );
+    const [{ descriptor_url, source: metadata }] = entries;
+    assert.equal(descriptor_url, undefined);
+    assert.equal(metadata.protocol, "google-arts");
     assert.equal(metadata.title, `Painting ${id}`);
     assert.equal(metadata.base_url, `https://lh3.googleusercontent.com/ci/${id}`);
     assert.equal(metadata.token, `token-${id}`);

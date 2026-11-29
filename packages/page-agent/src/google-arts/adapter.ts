@@ -1,4 +1,4 @@
-import type { GoogleArtsMetadata, JobInput } from "@dezoomify/wasm-bindings";
+import type { ViewerSource } from "@dezoomify/wasm-bindings";
 import type { ViewerAdapter } from "../viewers/adapter.ts";
 import { address } from "../viewers/metadata.ts";
 import { PageAccess, PageObject } from "../viewers/page-object.ts";
@@ -35,7 +35,10 @@ function microscope(controller: PageObject): PageObject | undefined {
   return undefined;
 }
 
-function snapshot(controller: PageObject, documentUrl: string): JobInput {
+function snapshot(
+  controller: PageObject,
+  documentUrl: string,
+): Extract<ViewerSource, { protocol: "google-arts" }> {
   const asset = controller.reference("asset");
   const viewer = microscope(controller);
   if (!asset || !viewer) throw new Error("Google Arts viewer is unavailable");
@@ -59,16 +62,14 @@ function snapshot(controller: PageObject, documentUrl: string): JobInput {
   )
     throw new Error("Google Arts asset does not match the document");
   validateDimensions(viewer, doc);
-  const metadata: GoogleArtsMetadata = {
-    format: "google_arts_and_culture",
+  return {
+    protocol: "google-arts",
     asset_id: id,
     title: data.string("2"),
     base_url: address(data.string("8"), documentUrl),
     token: data.matches("9", null) ? "" : data.string("9"),
     tile_info: new XMLSerializer().serializeToString(doc),
   };
-  // This describes the current source document, replacing its stale SPA HTML.
-  return { kind: "observed-metadata", url: url.href, contents: JSON.stringify(metadata) };
 }
 
 function validateDimensions(viewer: PageObject, doc: Document): void {
@@ -126,7 +127,9 @@ export const googleArtsAdapter: ViewerAdapter = {
     return [
       {
         identity: controller.identity,
-        read: (context) => ({ input: snapshot(controller, context.documentUrl) }),
+        read: ({ documentUrl }) => ({
+          entry: { kind: "loaded", source: snapshot(controller, documentUrl) },
+        }),
       },
     ];
   },

@@ -2,6 +2,7 @@
   "name": "dezoomify-extension-headless",
   "version": "1.0.0",
   "private": true,
+  "type": "module",
   "description": "Headless browser gate for the packaged extension: run the real store packages in Chromium and Firefox through a verified PNG save.",
   "scripts": {
     "install:driver": "node geckodriver.mjs",

@@ -5,11 +5,12 @@ use dezoomify::core::{DiscoveredEntry, registry_for};
 use dezoomify::model::DiscoveryInputKind;
 
 #[test]
-fn declared_manifest_precedes_a_loaded_snapshot_also_seen_in_network_history() {
+fn supplied_metadata_fills_matching_canvases_and_keeps_unlisted_images_after_them() {
     const PAGE: &str = "https://iiif.nichibun.ac.jp/YSD/detail/002463024.html";
     const MANIFEST: &str = "https://iiif.nichibun.ac.jp/IIIF/manifest/YSD/002463024.json";
     const INFO: &str =
         "https://iiif.nichibun.ac.jp/iipsrv?IIIF=/YSD/002463024/002463024_o.tif/info.json";
+    const EXTRA: &str = "https://images.test/extra.dzi";
     let (catalog, requests) = support::discover_inputs(
         dezoomify::core::default_registry(),
         vec![
@@ -17,10 +18,16 @@ fn declared_manifest_precedes_a_loaded_snapshot_also_seen_in_network_history() {
                 PAGE,
                 include_str!("../../../test/browser/corpus/mirador/viewer.html"),
             ),
+            DiscoveryInput::new(MANIFEST).with_kind(DiscoveryInputKind::ObservedResource),
             DiscoveryInput::new(INFO).with_kind(DiscoveryInputKind::ObservedResource),
             DiscoveryInput::with_contents(
                 INFO,
                 include_str!("../../../test/browser/corpus/mirador/info.json"),
+            )
+            .with_kind(DiscoveryInputKind::ObservedMetadata),
+            DiscoveryInput::with_contents(
+                EXTRA,
+                include_bytes!("../../../fixtures/deepzoom/basic/image.dzi"),
             )
             .with_kind(DiscoveryInputKind::ObservedMetadata),
         ],
@@ -34,13 +41,17 @@ fn declared_manifest_precedes_a_loaded_snapshot_also_seen_in_network_history() {
         },
     );
     let catalog = catalog.unwrap();
-    assert_eq!(catalog.entries().len(), 2);
-    assert!(
-        catalog
-            .entries()
-            .iter()
-            .all(|entry| matches!(entry, DiscoveredEntry::Deferred(_)))
-    );
+    let [
+        DiscoveredEntry::Ready(front),
+        DiscoveredEntry::Deferred(back),
+        DiscoveredEntry::Ready(extra),
+    ] = catalog.entries()
+    else {
+        panic!("unexpected image choices: {:?}", catalog.entries());
+    };
+    assert_eq!(front.source_url.as_deref(), Some(INFO));
+    assert!(back.uri.ends_with("_u.tif/info.json"));
+    assert_eq!(extra.source_url.as_deref(), Some(EXTRA));
     assert_eq!(requests.len(), 1);
 }
 

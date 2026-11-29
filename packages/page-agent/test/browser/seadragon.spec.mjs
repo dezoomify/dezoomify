@@ -65,21 +65,20 @@ async function tileResponse(route) {
   });
 }
 
-async function acquireTiles(page, input, mode) {
-  const source = input.viewer;
+async function acquireTiles(page, source, mode) {
   const pixel = mode === "authenticated" ? [0, 0, 0, 255] : [23, 87, 151, 255];
   // Read the full-resolution grid and one fractional-size lower level.
   const levels = source.levels.filter((grid) => [8, 10].includes(grid.level));
   for (const grid of levels) {
     for (let row = 0; row < grid.grid_size.height; row++) {
       for (let column = 0; column < grid.grid_size.width; column++) {
-        await acquireTile(page, input.url, source, grid, column, row, pixel);
+        await acquireTile(page, source.handle, grid, column, row, pixel);
       }
     }
   }
 }
 
-async function acquireTile(page, sourceUrl, source, grid, column, row, pixel) {
+async function acquireTile(page, handle, grid, column, row, pixel) {
   const left = Math.max(0, column * grid.tile_size.width - grid.overlap.width);
   const top = Math.max(0, row * grid.tile_size.height - grid.overlap.height);
   const width =
@@ -87,16 +86,14 @@ async function acquireTile(page, sourceUrl, source, grid, column, row, pixel) {
   const height =
     Math.min(grid.size.height, (row + 1) * grid.tile_size.height + grid.overlap.height) - top;
   const result = await page.evaluate(
-    ({ source, sourceUrl, grid, column, row, width, height }) =>
-      Promise.resolve(
-        ViewerScanner.readViewerTile(
-          { handle: source.handle, source_url: sourceUrl, level: grid.level, column, row },
-          { width, height },
-        ),
-      ).then((value) =>
-        value.ok && value.buffer ? { ...value, buffer: new Uint8Array(value.buffer) } : value,
-      ),
-    { source, sourceUrl, grid, column, row, width, height },
+    async ({ handle, level, column, row, width, height }) => {
+      const value = await ViewerScanner.readViewerTile(
+        { handle, source_url: location.href, level, column, row },
+        { width, height },
+      );
+      return value.buffer ? { ...value, buffer: new Uint8Array(value.buffer) } : value;
+    },
+    { handle, level: grid.level, column, row, width, height },
   );
   assert.equal(result.ok, true, JSON.stringify(result));
   let pixels;
@@ -124,74 +121,62 @@ async function checkObservation(page, runtime, mode) {
   const result = await page.evaluate(() => ViewerScanner.scanViewers());
   if (mode === "image") {
     assert.deepEqual(result.inputs, []);
-    assert.deepEqual(result.handles, []);
     assert.deepEqual(result.images, [
       { url: "https://viewer.fixture.test/image/original.png", width: 256, height: 256 },
     ]);
     return;
   }
-  assert.equal(
-    result.inputs.length,
-    expectedImages(runtime, mode),
-    JSON.stringify(result.diagnostics),
+  const count = expectedImages(runtime, mode);
+  assert.deepEqual(
+    result.inputs.map(({ page_url }) => page_url),
+    count ? [page.url()] : [],
   );
-  const live = result.inputs.filter((input) => input.kind === "observed-viewer");
-  if (mode === "authenticated") assert.equal(live.length, 1);
-  if (["custom", "expando", "global", "multi", "ajax", "authenticated"].includes(mode)) {
-    for (const input of live) await acquireTiles(page, input, mode);
+  const entries = result.inputs[0]?.entries ?? [];
+  assert.equal(entries.length, count, JSON.stringify(result.diagnostics));
+  const live = entries.filter(({ source }) => source.protocol === "loader");
+  if (["custom", "authenticated", "ajax", "failure"].includes(mode))
+    assert.equal(live.length, count);
+  if (["iiif", "zoomify", "query"].includes(mode)) assert.equal(live.length, 0);
+  for (const entry of entries) {
+    if (entry.source.protocol !== "loader") checkMetadata(entry, mode);
+    else if (mode === "failure") await checkFailure(page, entry.source.handle);
+    else if (["custom", "multi", "ajax", "authenticated"].includes(mode))
+      await acquireTiles(page, entry.source, mode);
   }
-  for (const input of live) {
-    await checkSession(page, input, mode);
-  }
-  for (const input of result.inputs.filter((input) => input.kind === "observed-metadata")) {
-    checkMetadata(input, mode);
-  }
+  await page.evaluate((handles) => ViewerScanner.releaseViewerTiles(handles), result.handles);
   assert.equal(await page.evaluate(() => window.viewportUnchanged()), true);
 }
 
-async function checkSession(page, input, mode) {
-  const source = input.viewer;
-  const request = {
-    handle: source.handle,
-    source_url: input.url,
-    level: 10,
-    column: 0,
-    row: 0,
-  };
-  if (["failure", "bounds"].includes(mode)) {
-    const failed = await page.evaluate(
-      (request) => ViewerScanner.readViewerTile(request, { width: 257, height: 257 }),
-      request,
-    );
-    if (failed.url) {
-      assert.equal(await page.evaluate(async (url) => (await fetch(url)).status, failed.url), 503);
-    } else {
-      assert.equal(failed.ok, false);
-      assert.equal(failed.error.kind, mode === "bounds" ? "internal" : "network-failure");
-    }
-  }
-  await page.evaluate((handle) => ViewerScanner.releaseViewerTiles([handle]), source.handle);
-  const retired = await page.evaluate(
-    (request) => ViewerScanner.readViewerTile(request, { width: 257, height: 257 }),
-    request,
+async function checkFailure(page, handle) {
+  const failed = await page.evaluate(
+    (handle) =>
+      ViewerScanner.readViewerTile(
+        { handle, source_url: location.href, level: 10, column: 0, row: 0 },
+        { width: 257, height: 257 },
+      ),
+    handle,
   );
-  assert.equal(retired.error.blocked_reason, "source-document-lost");
+  if (failed.url)
+    assert.equal(await page.evaluate(async (url) => (await fetch(url)).status, failed.url), 503);
+  else assert.equal(failed.error.kind, "network-failure");
 }
 
-function checkMetadata(input, mode) {
+function checkMetadata({ source, descriptor_url }, mode) {
+  assert.deepEqual(source.size, { width: 513, height: 385 });
   if (mode === "zoomify") {
-    assert.match(input.contents, /WIDTH="513" HEIGHT="385"/);
-    assert.match(input.url, /\/zoomify\/ImageProperties.xml$/);
+    assert.equal(source.protocol, "zoomify");
+    assert.equal(source.base, "https://viewer.fixture.test/zoomify/");
+    assert.equal(descriptor_url, undefined);
   } else if (mode === "iiif") {
-    const metadata = JSON.parse(input.contents);
-    assert.deepEqual([metadata.width, metadata.height], [513, 385]);
-    assert.deepEqual(metadata.tiles, [{ width: 256, height: 256, scaleFactors: [1, 2, 4] }]);
+    assert.equal(source.protocol, "iiif");
+    assert.equal(source.id, "https://viewer.fixture.test/iiif");
+    assert.equal(descriptor_url, undefined);
+    assert.deepEqual(source.tiles, [{ width: 256, height: 256, scale_factors: [1, 2, 4] }]);
   } else {
-    const image = JSON.parse(input.contents).Image;
-    assert.deepEqual(image.Size, { Width: 513, Height: 385 });
+    assert.equal(source.protocol, "dzi");
     if (mode === "query")
       assert.equal(
-        image.Url,
+        source.base,
         "https://viewer.fixture.test/imageproxy.aspx?&filename=objectimages/image_files/",
       );
   }

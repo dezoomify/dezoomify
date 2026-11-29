@@ -1,5 +1,4 @@
 import type { ViewerAdapter } from "../viewers/adapter.ts";
-import { projectMetadata } from "../viewers/metadata.ts";
 import { viewerImage } from "../viewers/source.ts";
 import { readSeadragonSource } from "./metadata.ts";
 import { openSeadragonSource } from "./session.ts";
@@ -22,7 +21,7 @@ export const seadragonAdapter: ViewerAdapter = {
           viewerImage(
             source.identity,
             () => openSeadragonSource(source),
-            (context, base) => projectMetadata(readSeadragonSource(source, base), context),
+            (base) => readSeadragonSource(source, base),
           ),
         ]
       : [];

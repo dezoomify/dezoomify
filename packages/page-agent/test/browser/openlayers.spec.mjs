@@ -78,45 +78,43 @@ for (const runtime of ["ol6", "ol"]) {
         assert.equal(result.inputs.length, 0, "geographic WMS has no finite image pyramid");
         return;
       }
-      assert.equal(
-        result.inputs.length,
-        1,
-        `${fixture.name}: ${JSON.stringify(result.diagnostics)}`,
+      assert.deepEqual(
+        result.inputs.map(({ page_url }) => page_url),
+        [page.url()],
       );
-      const observed = result.inputs[0].viewer;
+      assert.equal(result.inputs[0].entries.length, 1);
+      const observed = result.inputs[0].entries[0].source;
+      assert.equal(observed.protocol, "loader");
       const largest = observed.levels.at(-1);
       assert.deepEqual(largest.size, { width: fixture.width, height: fixture.height });
       assert.deepEqual(largest.tile_size, {
         width: fixture.tileSize,
         height: fixture.tileSize,
       });
-      assert.equal(result.inputs[0].url, page.url());
       const loaded = await page.evaluate(
         async ({ handle, level, size, tileSize }) => {
           const request = { handle, source_url: location.href, level, column: 0, row: 0 };
           const extent = { width: 256, height: 256 };
-          const result = await ViewerScanner.readViewerTile(request, extent);
           const x = Math.ceil(size.width / tileSize) - 1;
           const y = Math.ceil(size.height / tileSize) - 1;
           const width = size.width - x * tileSize;
           const height = size.height - y * tileSize;
           const edgeRequest = { ...request, column: x, row: y };
-          const dimensions = [];
-          const samples = [];
+          const edges = [];
           // A second read must leave the cached drawable usable by its viewer.
           for (let attempt = 0; attempt < 2; attempt++) {
             const edge = await ViewerScanner.readViewerTile(edgeRequest, { width, height });
             if (!edge.ok) throw new Error(JSON.stringify(edge));
-            dimensions.push([edge.width, edge.height]);
-            samples.push([...new Uint8Array(edge.buffer, 0, 4)]);
+            edges.push({
+              size: [edge.width, edge.height],
+              pixel: [...new Uint8Array(edge.buffer, 0, 4)],
+            });
           }
           corpusSuspendLoading();
           const pending = ViewerScanner.readViewerTile(request, extent);
           ViewerScanner.releaseViewerTiles([handle]);
           return {
-            result,
-            dimensions,
-            samples,
+            edges,
             cancelled: await pending,
             viewerTileWidth: await corpusFinishLoading(),
             retired: await ViewerScanner.readViewerTile(request, extent),
@@ -129,23 +127,21 @@ for (const runtime of ["ol6", "ol"]) {
           tileSize: fixture.tileSize,
         },
       );
-      assert.equal(loaded.result.ok, true, `${fixture.name}: ${JSON.stringify(loaded.result)}`);
-      assert.equal(loaded.retired.ok, false);
+      assert.equal(loaded.retired.error?.blocked_reason, "source-document-lost");
       assert.equal(loaded.cancelled.error?.kind, "cancelled");
       assert.equal(
         loaded.viewerTileWidth,
         256,
         "cancelling the download leaves the viewer able to finish loading",
       );
-      const edge = [
-        ((fixture.width - 1) % fixture.tileSize) + 1,
-        ((fixture.height - 1) % fixture.tileSize) + 1,
-      ];
-      assert.deepEqual(loaded.dimensions, [edge, edge]);
-      assert.deepEqual(loaded.samples, [
-        [196, 48, 48, 255],
-        [196, 48, 48, 255],
-      ]);
+      const edge = {
+        size: [
+          ((fixture.width - 1) % fixture.tileSize) + 1,
+          ((fixture.height - 1) % fixture.tileSize) + 1,
+        ],
+        pixel: [196, 48, 48, 255],
+      };
+      assert.deepEqual(loaded.edges, [edge, edge]);
       assert.equal(await page.evaluate(() => corpusViewportUnchanged()), true);
     });
   }

@@ -479,7 +479,7 @@ fn live_observations_win_before_blocked_http_access() {
             async move {
                 assert_eq!(interaction, Interaction::Forbidden);
                 Ok(vec![
-                    DiscoveryInput::with_contents("https://viewer.test/#loaded", DZI)
+                    DiscoveryInput::with_contents("https://viewer.test/loaded.dzi", DZI)
                         .with_kind(dezoomify::model::DiscoveryInputKind::ObservedMetadata),
                 ])
             }
@@ -496,45 +496,22 @@ fn live_observations_win_before_blocked_http_access() {
 }
 
 #[test]
-fn declared_catalog_precedes_the_loaded_pages_snapshot() {
+fn an_observation_cannot_replace_an_explicit_descriptor_body_at_the_same_url() {
     use dezoomify::model::DiscoveryInputKind;
+    let descriptor = "https://images.test/art.dzi";
+    let chosen = include_str!("../../../fixtures/deepzoom/basic/image.dzi");
+    let observed = DiscoveryInput::with_contents(descriptor, chosen.replace("512", "128"))
+        .with_kind(DiscoveryInputKind::ObservedMetadata);
     let catalog = futures::executor::block_on(core::default_registry().discover(
-        vec![
-            DiscoveryInput::with_contents(
-                "https://viewer.onb.ac.at/1000ABD0",
-                "<html></html>",
-            ),
-            DiscoveryInput::with_contents(
-                "https://images.test/first/info.json",
-                include_str!("../../../fixtures/iiif/v3/info.json")
-                    .replace("{{origin}}/fixtures/iiif/v3", "https://images.test/first"),
-            )
-            .with_kind(DiscoveryInputKind::ObservedMetadata),
-            DiscoveryInput::new("https://api.onb.ac.at/iiif/presentation/v3/manifest/1000ABD0")
-                .with_kind(DiscoveryInputKind::ObservedResource),
-        ],
+        vec![DiscoveryInput::with_contents(descriptor, chosen)],
         Default::default(),
-        |request, _| async move {
-            assert_eq!(
-                request.uri,
-                "https://api.onb.ac.at/iiif/presentation/v3/manifest/1000ABD0"
-            );
-            Ok(ResourceRead::Response {
-                response: ResourceResponse {
-                    bytes: include_bytes!("../../../fixtures/iiif/manifest/manifest.json").to_vec(),
-                    final_uri: None,
-                },
-            })
-        },
+        |request, _| async move { panic!("unexpected metadata read: {}", request.uri) },
         support::parse_html,
-        |_| async { Ok(Vec::new()) },
+        |_| async { Ok(vec![observed.clone()]) },
     ))
     .unwrap();
-    assert_eq!(catalog.len(), 1);
-    assert!(
-        matches!(&catalog.entries()[0], core::DiscoveredEntry::Deferred(resource)
-        if resource.uri == "https://api.onb.ac.at/iiif/presentation/v3/v3/info.json")
-    );
+    let image = dezoomify::model::Image::from(&support::ready_image(catalog));
+    assert_eq!(image.size.unwrap().width, 512);
 }
 
 #[test]
@@ -565,7 +542,7 @@ fn live_frame_observations_precede_blocked_resource_permissions() {
                 } else {
                     vec![
                         DiscoveryInput::with_contents(
-                            "https://viewer.test/#loaded",
+                            "https://viewer.test/loaded.dzi",
                             include_bytes!("../../../fixtures/deepzoom/basic/image.dzi"),
                         )
                         .with_kind(dezoomify::model::DiscoveryInputKind::ObservedMetadata),
@@ -661,7 +638,7 @@ fn additional_rendered_documents_replace_inert_reads_and_continue_recursive_disc
         |interaction| {
             observations.borrow_mut().push(interaction);
             let inputs = if interaction == Interaction::Allowed {
-                vec![DiscoveryInput::with_contents("https://test/nested#loaded", DZI)
+                vec![DiscoveryInput::with_contents("https://test/nested/info.dzi", DZI)
                     .with_kind(DiscoveryInputKind::ObservedMetadata)]
             } else if !rendered.replace(true) {
                 vec![DiscoveryInput::with_contents("https://test/frame", br#"<iframe src="/nested"></iframe>"#)
@@ -902,7 +879,7 @@ fn unchanged_rejected_observations_finish_discovery() {
             );
             async {
                 Ok(vec![
-                    DiscoveryInput::with_contents("https://test/#loaded", "<html></html>")
+                    DiscoveryInput::with_contents("https://test/metadata", "<html></html>")
                         .with_kind(DiscoveryInputKind::ObservedMetadata),
                 ])
             }

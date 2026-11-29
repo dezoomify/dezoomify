@@ -1333,6 +1333,7 @@ mod tests {
         let image = Image {
             title: None,
             source_url: None,
+            observed_on: None,
             preview: None,
             format: "test".into(),
             size: None,

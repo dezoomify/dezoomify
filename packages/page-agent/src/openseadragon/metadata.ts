@@ -1,36 +1,44 @@
-import { address, geometry, readTiledSource } from "../viewers/metadata.ts";
+import type { ViewerIiifTile, ViewerSource } from "@dezoomify/wasm-bindings";
+import { address, geometry, readTiledSource, type SourceGeometry } from "../viewers/metadata.ts";
 import type { PageObject } from "../viewers/page-object.ts";
-import type {
-  IiifSource,
-  IiifTile,
-  IipSource,
-  SourceGeometry,
-  TileSource,
-} from "../viewers/types.ts";
 
-function readIiifTile(tile: PageObject): IiifTile {
+type IiifSource = Extract<ViewerSource, { protocol: "iiif" }>;
+
+function readIiifTile(tile: PageObject): ViewerIiifTile {
   return {
     width: tile.number("width"),
     height: tile.number("height", tile.number("width")),
-    scaleFactors: tile.scaleFactors("scaleFactors"),
+    scale_factors: tile.scaleFactors("scaleFactors"),
   };
 }
 
-function readIiifSource(source: PageObject, shape: SourceGeometry, baseURI: string): IiifSource {
+function readIiifSource(
+  source: PageObject,
+  { size, format }: SourceGeometry,
+  baseURI: string,
+): IiifSource {
   const version = source.number("version", 2);
-  if ((version !== 2 && version !== 3) || source.matches("isLevel0", true))
+  if (
+    (version !== 2 && version !== 3) ||
+    source.matches("isLevel0", true) ||
+    (source.truthy("tileQuality") && !source.matches("tileQuality", "default"))
+  )
     throw new Error("unsupported IIIF service");
   const id = address(iiifId(source), baseURI);
   const tiles = source.objects("tiles", 64).map(readIiifTile);
   if (!tiles.length) throw new Error("untiled IIIF");
-  return { ...shape, protocol: "iiif", id, version, tiles };
+  return { protocol: "iiif", id, version, size, tiles, format };
 }
 
-function readIipSource(source: PageObject, shape: SourceGeometry, baseURI: string): IipSource {
+function readIipSource(
+  source: PageObject,
+  { size, tileSize, format }: SourceGeometry,
+  baseURI: string,
+): Extract<ViewerSource, { protocol: "iip" }> {
   if (
-    !["jpg", "jpeg"].includes(shape.format) ||
-    !shape.tileWidth ||
-    !shape.tileHeight ||
+    !["jpg", "jpeg"].includes(format) ||
+    !tileSize.width ||
+    !tileSize.height ||
     source.number("maxLevel") > 31
   )
     throw new Error("unsupported IIP pyramid");
@@ -38,27 +46,28 @@ function readIipSource(source: PageObject, shape: SourceGeometry, baseURI: strin
   const image = source.string("image");
   const transforms = readIipTransforms(source.reference("transform"));
   return {
-    ...shape,
     protocol: "iip",
     server,
     image,
     transforms,
+    size,
+    tile_size: tileSize,
     levels: source.number("maxLevel") + 1,
   };
 }
 
 function readIipTransforms(transform: PageObject | undefined): string {
+  if (!transform) return "";
+  for (const key of transform.keys()) {
+    if (key !== "contrast" && key !== "twist" && transform.truthy(key))
+      throw new Error("unsupported IIP transform");
+  }
+  // The viewer emits CNT before CTW regardless of the options' insertion order.
+  const contrast = transform.scalar("contrast", 256);
+  const twist = transform.scalar("twist", 256);
   return (
-    transform
-      ?.keys()
-      .map((key) => {
-        const value = transform.scalar(key, 256);
-        if (value === undefined) return "";
-        if (!["contrast", "twist"].includes(String(key)))
-          throw new Error("unsupported IIP transform");
-        return `&${key === "contrast" ? "CNT" : "CTW"}=${value}`;
-      })
-      .join("") ?? ""
+    (contrast === undefined ? "" : `&CNT=${contrast}`) +
+    (twist === undefined ? "" : `&CTW=${twist}`)
   );
 }
 
@@ -66,7 +75,7 @@ function iiifId(source: PageObject): string {
   return source.string("_id") || source.string("@id") || source.string("id");
 }
 
-export function readTileSource(source: PageObject, baseURI: string): TileSource {
+export function readTileSource(source: PageObject, baseURI: string) {
   if (source.has("getTileUrl")) throw new Error("unsupported source");
   const shape = geometry(source);
   if (source.truthy("tilesUrl") && source.truthy("fileFormat"))

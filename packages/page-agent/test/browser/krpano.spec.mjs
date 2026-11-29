@@ -13,6 +13,8 @@ function prepare(mode) {
     window.unsafeCalls++;
     throw new Error("unexpected page call");
   };
+  window.fetch = unsafe;
+  XMLHttpRequest.prototype.open = unsafe;
   window.genericAPI = { get: unsafe };
   document.body.appendChild(Object.assign(document.createElement("div"), { get: unsafe }));
   Object.defineProperty(window, "unsafeGetter", { get: unsafe });
@@ -22,20 +24,13 @@ function prepare(mode) {
   else {
     window.referenceFlood = Object.fromEntries(Array.from({ length: 20000 }, (_, i) => [i, i]));
     runtime.image.baseindex = 0;
-    runtime.image.level = {
-      getArray: () => [
-        {
-          tiledimagewidth: "256",
-          tiledimageheight: "256",
-          flat: { url: "%BASEDIR%small/%h-%v.png" },
-        },
-        {
-          tiledimagewidth: "512",
-          tiledimageheight: "512",
-          flat: { url: "%BASEDIR%large/%00h-%v.png?sig=exact+value&v=two" },
-        },
-      ],
-    };
+    const levels = runtime.image.level.getArray();
+    levels[0].flat.url = "%BASEDIR%large/%00h-%v.png?sig=exact%2B+value&v=two";
+    levels.unshift({
+      tiledimagewidth: "256",
+      tiledimageheight: "256",
+      flat: { url: "%BASEDIR%small/%h-%v.png" },
+    });
     runtime.parsepath = (path) => path.replace("%BASEDIR%", "/images/");
   }
 }
@@ -55,49 +50,49 @@ for (const mode of ["normalized", "malformed", "custom-path", "getter"]) {
         body: readFileSync(new URL("private-runtime.js", fixtures)),
       });
     });
-    await page.goto(`${origin}/viewer.html`);
-    await page.evaluate(prepare, mode);
+    await page.goto(`${origin}/viewer.html?lang=en#scene`);
     await loadModule(page);
-    const result = await page.evaluate(async () => {
-      let networkCalls = 0;
-      window.fetch = () => {
-        networkCalls++;
-        throw new Error("scan must not fetch");
-      };
-      XMLHttpRequest.prototype.open = () => {
-        networkCalls++;
-        throw new Error("scan must not request resources");
-      };
-      const scan = await ViewerScanner.scanViewers();
-      const xml =
-        scan.inputs[0] && new DOMParser().parseFromString(scan.inputs[0].contents, "text/xml");
-      return {
-        inputs: scan.inputs,
-        handles: scan.handles,
-        unsafeCalls: window.unsafeCalls,
-        networkCalls,
-        malformedXml: !!xml?.querySelector("parsererror"),
-        baseindex: xml?.querySelector("image")?.getAttribute("baseindex"),
-        levels:
-          xml &&
-          [...xml.querySelectorAll("level")].map((level) => ({
-            width: level.getAttribute("tiledimagewidth"),
-            url: level.querySelector("flat")?.getAttribute("url"),
-          })),
-      };
-    });
-    assert.equal(result.unsafeCalls, 0, mode);
-    assert.equal(result.networkCalls, 0, mode);
+    await page.evaluate(prepare, mode);
+    const inputs = await page.evaluate(async (mode) => {
+      const { inputs } = await ViewerScanner.scanViewers();
+      if (mode === "normalized") {
+        const [level] = document.getElementById("viewer").get("global").image.level.getArray();
+        level.tiledimagewidth = 1;
+        level.flat.url = "/changed.png";
+      }
+      return inputs;
+    }, mode);
+    assert.equal(await page.evaluate(() => window.unsafeCalls), 0);
     if (mode !== "normalized") {
-      assert.deepEqual(result.inputs, [], mode);
+      assert.deepEqual(inputs, []);
       return;
     }
-    assert.equal(result.inputs.length, 1);
-    assert.equal(result.malformedXml, false);
-    assert.equal(result.baseindex, "0");
-    assert.deepEqual(result.levels, [
-      { width: "256", url: `${origin}/images/small/%h-%v.png` },
-      { width: "512", url: `${origin}/images/large/%00h-%v.png?sig=exact+value&v=two` },
-    ]);
+    assert.deepEqual(
+      inputs.flatMap(({ entries }) => entries.map(({ source }) => source)),
+      [
+        {
+          protocol: "krpano",
+          tile_size: 256,
+          base_index: 0,
+          levels: [
+            {
+              width: 256,
+              height: 256,
+              shapes: [{ kind: "flat", url: `${origin}/images/small/%h-%v.png` }],
+            },
+            {
+              width: 512,
+              height: 512,
+              shapes: [
+                {
+                  kind: "flat",
+                  url: `${origin}/images/large/%00h-%v.png?sig=exact%2B+value&v=two`,
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    );
   });
 }

@@ -3,7 +3,7 @@ use crate::test_support::{grid_tile, resource_uri};
 use std::sync::Arc;
 
 use std::sync::LazyLock;
-use tile_info::ImageInfo;
+use tile_info::{ImageInfo, TileInfo, TileSizeFormat};
 use url::Url;
 
 use crate::Vec2d;
@@ -17,8 +17,8 @@ use crate::core::{
     ObservationResult, ParsedResource, Request, ResolvedGrid, ResolvedLevel, TileRole, TileSource,
     TileSpec, resolve_relative,
 };
-use crate::iiif::tile_info::TileSizeFormat;
 use crate::json_utils::all_json;
+use crate::model::ViewerIiifTile;
 
 #[cfg(test)]
 use crate::core::DiscoveredEntry;
@@ -448,102 +448,142 @@ fn levels_from_info(url: &str, mut image_info: ImageInfo) -> Result<Vec<Resolved
     if removed_test_id {
         warnings.push("Removed probably invalid IIIF image identifier".into());
     }
-    let img = Arc::new(image_info);
-    let image_size = img.size();
-    let tiles = img.tiles();
-    let base_url: Arc<str> = service_base_url(url).into();
+    let tiles = image_info.tiles();
+    TileService {
+        image_size: image_info.size(),
+        quality: image_info.best_quality(),
+        format: image_info.best_format(),
+        size_format: image_info.preferred_size_format(),
+        size_upscaling: image_info.supports_v3_size_upscaling(),
+        base_url: image_info.id.unwrap_or_else(|| service_base_url(url)),
+    }
+    .levels(tiles, &warnings)
+}
 
-    let levels: Vec<_> = tiles
-        .iter()
-        .enumerate()
-        .flat_map(|(tile_ordinal, tile_info)| {
-            let tile_size = tile_info.size();
-            let base_url = Arc::clone(&base_url);
-            let quality = Arc::from(img.best_quality());
-            let format = Arc::from(img.best_format());
-            let size_format = img.preferred_size_format();
-            let supports_size_upscaling = img.supports_v3_size_upscaling();
-            let page_info = Arc::clone(&img);
-            let warnings = warnings.clone();
-            tile_info.scale_factors.iter().map(move |&scale_factor| {
-                if scale_factor == 0 {
-                    return Err(IIIFError::GeometryError {
-                        description: "scale factor must be greater than zero".into(),
-                    });
-                }
-                if tile_size.x == 0 || tile_size.y == 0 {
-                    return Err(IIIFError::GeometryError {
-                        description: "IIIF tile dimensions must be greater than zero".into(),
-                    });
-                }
-                let scaled_tile_size = tile_size
-                    .checked_mul(Vec2d::square(scale_factor))
-                    .ok_or_else(|| IIIFError::GeometryError {
-                        description: "scaled IIIF tile dimensions overflow u32".into(),
-                    })?;
-                let level_size = image_size.ceil_div(scale_factor);
-                let shape = level_size.ceil_div(tile_size);
-                let last_coord = Vec2d {
-                    x: shape.x.saturating_sub(1),
-                    y: shape.y.saturating_sub(1),
-                };
-                if last_coord.checked_mul(scaled_tile_size).is_none() {
-                    return Err(IIIFError::GeometryError {
-                        description: "scaled IIIF tile positions overflow u32".into(),
-                    });
-                }
-                let requests = IIIFLevel {
+pub(crate) fn viewer_image(
+    id: &str,
+    version: u8,
+    image_size: Vec2d,
+    tiles: Vec<ViewerIiifTile>,
+    format: String,
+) -> Result<ImagePlan, DiscoveryError> {
+    let size_format = match version {
+        2 => TileSizeFormat::Width,
+        3 => TileSizeFormat::WidthHeight,
+        _ => {
+            return Err(DiscoveryError::InvalidMetadata(
+                "unsupported viewer IIIF version".into(),
+            ));
+        }
+    };
+    let count = 1..=crate::viewer::MAX_LEVELS;
+    if !count.contains(&tiles.len())
+        || tiles
+            .iter()
+            .any(|tile| !count.contains(&tile.scale_factors.len()))
+    {
+        return Err(DiscoveryError::InvalidMetadata(
+            "invalid viewer IIIF tiles or scales".into(),
+        ));
+    }
+    let service = TileService {
+        base_url: id.to_owned(),
+        image_size,
+        quality: "default".into(),
+        format,
+        size_format,
+        size_upscaling: false,
+    };
+    let tiles = tiles.into_iter().map(|tile| TileInfo {
+        width: tile.width,
+        height: Some(tile.height),
+        scale_factors: tile.scale_factors,
+    });
+    Ok(ImagePlan::new(None, service.levels(tiles, &[])?))
+}
+
+struct TileService {
+    image_size: Vec2d,
+    base_url: String,
+    quality: String,
+    format: String,
+    size_format: TileSizeFormat,
+    size_upscaling: bool,
+}
+
+impl TileService {
+    fn levels(
+        self,
+        tiles: impl IntoIterator<Item = TileInfo>,
+        warnings: &[String],
+    ) -> Result<Vec<ResolvedLevel>, IIIFError> {
+        let service = Arc::new(self);
+        let mut levels = Vec::new();
+        for (ordinal, tile) in tiles.into_iter().enumerate() {
+            let tile_size = tile.size();
+            for scale_factor in tile.scale_factors {
+                let source = IIIFLevel {
+                    service: Arc::clone(&service),
                     scale_factor,
-                    page_info: Arc::clone(&page_info),
-                    base_url: Arc::clone(&base_url),
-                    quality: Arc::clone(&quality),
-                    format: Arc::clone(&format),
-                    size_format,
-                    use_size_upscaling: supports_size_upscaling && scale_factor == 1,
                     force_width_only: false,
-                };
-                let source = Grid::new(
-                    requests.image_size(),
-                    tile_size,
-                    Vec2d::default(),
-                    requests.clone(),
-                )
-                .map_err(|error| IIIFError::GeometryError {
-                    description: error.to_string(),
-                })?;
-                let source = if requests.use_size_upscaling {
-                    TileSource::Adaptive(AdaptiveSource::IiifUpscaling(IiifUpscalingProbe {
-                        declared: source,
-                        requests,
-                    }))
-                } else {
-                    TileSource::Grid(source)
-                };
-                Ok(ResolvedLevel::new(source)
-                    .with_title(Some(format!("IIIF level {tile_ordinal}")))
-                    .with_scale_factor(Some(scale_factor))
-                    .with_warnings(warnings.clone()))
-            })
-        })
-        .collect::<Result<Vec<_>, IIIFError>>()?;
-    Ok(levels)
+                }
+                .into_source(tile_size)?;
+                levels.push(
+                    ResolvedLevel::new(source)
+                        .with_title(Some(format!("IIIF level {ordinal}")))
+                        .with_scale_factor(Some(scale_factor))
+                        .with_warnings(warnings.to_vec()),
+                );
+            }
+        }
+        Ok(levels)
+    }
 }
 
 #[derive(Clone)]
 struct IIIFLevel {
+    service: Arc<TileService>,
     scale_factor: u32,
-    page_info: Arc<ImageInfo>,
-    base_url: Arc<str>,
-    quality: Arc<str>,
-    format: Arc<str>,
-    size_format: TileSizeFormat,
-    use_size_upscaling: bool,
     force_width_only: bool,
 }
 
 impl IIIFLevel {
     fn image_size(&self) -> Vec2d {
-        self.page_info.size().ceil_div(self.scale_factor)
+        self.service.image_size.ceil_div(self.scale_factor)
+    }
+
+    fn use_size_upscaling(&self) -> bool {
+        self.service.size_upscaling && self.scale_factor == 1
+    }
+
+    fn into_source(self, tile_size: Vec2d) -> Result<TileSource, IIIFError> {
+        let invalid = |description: &str| IIIFError::GeometryError {
+            description: description.into(),
+        };
+        if self.scale_factor == 0 {
+            return Err(invalid("scale factor must be greater than zero"));
+        }
+        if tile_size.x == 0 || tile_size.y == 0 {
+            return Err(invalid("IIIF tile dimensions must be greater than zero"));
+        }
+        let scaled_tile_size = tile_size
+            .checked_mul(self.scale_factor.into())
+            .ok_or_else(|| invalid("scaled IIIF tile dimensions overflow u32"))?;
+        let level_size = self.image_size();
+        let last_coord = level_size.ceil_div(tile_size) - Vec2d::square(1);
+        if last_coord.checked_mul(scaled_tile_size).is_none() {
+            return Err(invalid("scaled IIIF tile positions overflow u32"));
+        }
+        let grid = Grid::new(level_size, tile_size, Vec2d::default(), self.clone())
+            .map_err(|error| invalid(&error.to_string()))?;
+        Ok(if self.use_size_upscaling() {
+            TileSource::Adaptive(AdaptiveSource::IiifUpscaling(IiifUpscalingProbe {
+                declared: grid,
+                requests: self,
+            }))
+        } else {
+            TileSource::Grid(grid)
+        })
     }
 }
 
@@ -557,13 +597,8 @@ impl GridRequests for IIIFLevel {
         let xy_pos = col_and_row_pos
             .checked_mul(scaled_tile_size)
             .expect("IIIF scaled tile positions were validated");
-        let scaled_tile_size = scaled_tile_size.min(self.page_info.size() - xy_pos);
+        let scaled_tile_size = scaled_tile_size.min(self.service.image_size - xy_pos);
         let tile_size = scaled_tile_size.ceil_div(self.scale_factor);
-        let base = self
-            .page_info
-            .id
-            .as_deref()
-            .unwrap_or_else(|| self.base_url.as_ref());
         let path = format!(
             "{x},{y},{img_w},{img_h}/{tile_size}/{rotation}/{quality}.{format}",
             x = xy_pos.x,
@@ -573,15 +608,15 @@ impl GridRequests for IIIFLevel {
             tile_size = TileSizeFormatter {
                 w: tile_size.x,
                 h: tile_size.y,
-                format: self.size_format,
-                use_size_upscaling: self.use_size_upscaling,
+                format: self.service.size_format,
+                use_size_upscaling: self.use_size_upscaling(),
                 force_width_only: self.force_width_only,
             },
             rotation = 0,
-            quality = self.quality,
-            format = self.format,
+            quality = self.service.quality,
+            format = self.service.format,
         );
-        Request::new(append_tile_path(base, &path)).into()
+        Request::new(append_tile_path(&self.service.base_url, &path)).into()
     }
 }
 
@@ -652,6 +687,20 @@ fn service_base_url(uri: &str) -> String {
     parsed.to_string()
 }
 
+pub(crate) fn service_info_url(service: &str) -> String {
+    if let Some(uri) = append_to_iiif_query(service, "info.json") {
+        return uri;
+    }
+    let Ok(mut url) = Url::parse(service) else {
+        return service.to_owned();
+    };
+    if !url.path().ends_with("/info.json") {
+        let path = format!("{}/info.json", url.path().trim_end_matches('/'));
+        url.set_path(&path);
+    }
+    url.into()
+}
+
 fn append_tile_path(uri: &str, suffix: &str) -> String {
     if let Some(uri) = append_to_iiif_query(uri, suffix) {
         return uri;
@@ -665,12 +714,8 @@ fn append_tile_path(uri: &str, suffix: &str) -> String {
 }
 
 fn append_to_iiif_query(uri: &str, suffix: &str) -> Option<String> {
-    let query_start = uri.find('?')?;
-    let fragment_start = uri[query_start..]
-        .find('#')
-        .map(|offset| query_start + offset);
-    let query_end = fragment_start.unwrap_or(uri.len());
-    let query = &uri[query_start + 1..query_end];
+    let (resource, fragment) = uri.split_at(uri.find('#').unwrap_or(uri.len()));
+    let (base, query) = resource.split_once('?')?;
     let mut found = false;
     let query = query
         .split('&')
@@ -692,10 +737,7 @@ fn append_to_iiif_query(uri: &str, suffix: &str) -> Option<String> {
             Some(format!("{name}={value}/{suffix}"))
         })
         .collect::<Option<Vec<_>>>()?;
-    found.then(|| {
-        let fragment = fragment_start.map_or("", |start| &uri[start..]);
-        format!("{}?{}{}", &uri[..query_start], query.join("&"), fragment)
-    })
+    found.then(|| format!("{base}?{}{fragment}", query.join("&")))
 }
 
 struct TileSizeFormatter {
@@ -724,10 +766,8 @@ impl std::fmt::Display for TileSizeFormatter {
 impl std::fmt::Debug for IIIFLevel {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let name = self
-            .page_info
-            .id
-            .as_deref()
-            .unwrap_or_else(|| self.base_url.as_ref())
+            .service
+            .base_url
             .split('/')
             .next_back()
             .and_then(|s: &str| {
@@ -824,6 +864,61 @@ fn tile_paths_follow_the_iiif_image_identifier() {
             tile_urls(level_with_scale(&levels, 1)).join(","),
             *expected,
             "{uri}"
+        );
+    }
+}
+
+#[test]
+fn loaded_iiif_keeps_its_service_id_declared_scales_and_versioned_sizes() {
+    for (version, id, edge_tile) in [
+        (
+            2,
+            "http://localhost:8080/service?IIIF=a%2Fb&token=S%2B42",
+            "http://localhost:8080/service?IIIF=a%2Fb/512,256,88,44/44,/0/default.png&token=S%2B42",
+        ),
+        (
+            3,
+            "https://images.test/a%2Fb/#view?IIIF=other",
+            "https://images.test/a%2Fb/512,256,88,44/44,22/0/default.png#view?IIIF=other",
+        ),
+    ] {
+        let tiles = vec![ViewerIiifTile {
+            width: 256,
+            height: 64,
+            scale_factors: vec![2],
+        }];
+        let image = viewer_image(id, version, (600, 300).into(), tiles, "png".into()).unwrap();
+        let [level] = image.levels.as_slice() else {
+            panic!("expected only the declared scale")
+        };
+        let grid = crate::test_support::grid(level);
+        assert_eq!(crate::test_support::grid_tile_uri(grid, 5), edge_tile);
+    }
+}
+
+#[test]
+fn malformed_loaded_iiif_tiles_do_not_gain_fallback_levels() {
+    for (width, scale_factors) in [
+        (0, vec![1]),
+        (256, vec![]),
+        (256, vec![1, 0]),
+        (256, vec![u32::MAX]),
+        (256, vec![1; 65]),
+    ] {
+        let tiles = vec![ViewerIiifTile {
+            width,
+            height: 256,
+            scale_factors,
+        }];
+        assert!(
+            viewer_image(
+                "https://images.test/id",
+                2,
+                (600, 300).into(),
+                tiles,
+                "jpg".into()
+            )
+            .is_err()
         );
     }
 }

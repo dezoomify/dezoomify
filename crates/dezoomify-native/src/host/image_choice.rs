@@ -165,6 +165,7 @@ mod tests {
         let image = Image {
             title: None,
             source_url: None,
+            observed_on: None,
             preview: Some(tile),
             size: None,
             format: "test".into(),

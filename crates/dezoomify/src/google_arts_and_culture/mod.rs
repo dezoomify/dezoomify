@@ -1,7 +1,7 @@
 //! Google Arts discovery from page HTML or a detached live-viewer snapshot.
 
 use crate::Vec2d;
-use crate::core::discovery::{Metadata, any, json_metadata, url_matches, viewer};
+use crate::core::discovery::{any, url_matches, viewer};
 use crate::core::{
     DiscoveryError, DiscoveryResource, DiscoveryRoute, FormatSpec, Grid, ImagePlan, ParsedResource,
     ProcessingRecipe, Request, ResolvedLevel,
@@ -13,7 +13,6 @@ mod tile_info;
 mod url;
 
 const ROUTES: &[DiscoveryRoute] = &[
-    json_metadata::<crate::model::GoogleArtsMetadata>(),
     viewer(url_matches(is_google_arts_url)).decode(parse_page),
     viewer(any()).try_decode(|resource| parse_page(resource).ok().map(Ok)),
 ];
@@ -36,34 +35,35 @@ fn parse_page(resource: DiscoveryResource<'_>) -> Result<ParsedResource, Discove
     ))
 }
 
-impl Metadata for crate::model::GoogleArtsMetadata {
-    fn decode(self, resource: DiscoveryResource<'_>) -> Result<ParsedResource, DiscoveryError> {
-        parse_snapshot(self, resource.final_uri())
-    }
-}
-
-fn parse_snapshot(
-    snapshot: crate::model::GoogleArtsMetadata,
-    uri: &str,
-) -> Result<ParsedResource, DiscoveryError> {
-    let source = ::url::Url::parse(uri)
-        .map_err(|error| DiscoveryError::InvalidMetadata(error.to_string()))?;
-    if source.host_str() != Some("artsandculture.google.com")
-        || !source.path().starts_with("/asset/")
-        || source
+pub(crate) fn is_asset_page(page: &::url::Url, asset_id: &str) -> bool {
+    !asset_id.is_empty()
+        && page.host_str() == Some("artsandculture.google.com")
+        && page.path().starts_with("/asset/")
+        && page
             .path_segments()
             .and_then(|mut segments| segments.next_back())
-            != Some(snapshot.asset_id.as_str())
+            == Some(asset_id)
+}
+
+pub(crate) fn viewer_image(
+    source: &::url::Url,
+    snapshot: crate::model::GoogleArtsMetadata,
+) -> Result<ImagePlan, DiscoveryError> {
+    if snapshot.tile_info.len() > 1024 * 1024
+        || !crate::viewer::bounded_text(&snapshot.title, 2048)
+        || !crate::viewer::bounded_text(&snapshot.token, 2048)
     {
+        return Err(DiscoveryError::InvalidMetadata(
+            "invalid Google Arts snapshot".into(),
+        ));
+    }
+    if !is_asset_page(source, &snapshot.asset_id) {
         return Err(DiscoveryError::InvalidMetadata(
             "Google Arts snapshot does not match the source asset".into(),
         ));
     }
-    let base = source
-        .join(&snapshot.base_url)
-        .map_err(|error| DiscoveryError::InvalidMetadata(error.to_string()))?;
-    if !matches!(base.scheme(), "https" | "http")
-        || base.host_str().is_none()
+    let base = crate::viewer::http_url(&snapshot.base_url)?;
+    if base.path() == "/"
         || !base.username().is_empty()
         || base.password().is_some()
         || base.query().is_some()
@@ -74,11 +74,11 @@ fn parse_snapshot(
         ));
     }
     let page = Arc::new(PageInfo {
-        base_url: base.into(),
+        base_url: snapshot.base_url,
         token: snapshot.token,
         name: snapshot.title,
     });
-    decode(&page, snapshot.tile_info.as_bytes()).map(ParsedResource::Image)
+    decode(&page, snapshot.tile_info.as_bytes())
 }
 
 fn page_info(resource: DiscoveryResource<'_>) -> Result<PageInfo, DiscoveryError> {
@@ -127,7 +127,7 @@ fn decode(page: &Arc<PageInfo>, bytes: &[u8]) -> Result<ImagePlan, DiscoveryErro
                 tiles
                     .checked_mul(tile)
                     .and_then(|size| size.checked_sub(empty))
-                    .filter(|size| *size > 0)
+                    .filter(|size| *size > 0 && empty < tile)
                     .ok_or_else(|| {
                         DiscoveryError::InvalidMetadata(
                             "invalid Google Arts level dimensions".into(),
@@ -310,60 +310,57 @@ mod tests {
     }
 
     fn live_snapshot() -> crate::model::GoogleArtsMetadata {
-        let page = std::str::from_utf8(PAGE)
-            .unwrap()
-            .parse::<PageInfo>()
-            .unwrap();
         crate::model::GoogleArtsMetadata {
             asset_id: "current".into(),
-            title: page.name,
-            base_url: page.base_url,
-            token: page.token,
-            tile_info: String::from_utf8(TILE_INFO.to_vec()).unwrap(),
+            title: "Current artwork".into(),
+            base_url: "https://images.test/current".into(),
+            token: "fixture-token".into(),
+            tile_info: std::str::from_utf8(TILE_INFO).unwrap().into(),
         }
     }
 
     #[test]
-    fn live_metadata_recovers_an_asset_without_page_tokens() {
+    fn the_current_artwork_supersedes_stale_page_html() {
         use crate::core::discovery::DiscoveryInput;
-        use crate::model::DiscoveryInputKind;
-        let source = "https://artsandculture.google.com/asset/painting/current";
-        let (catalog, _) = crate::test_support::discover_inputs(
+        use crate::model::{ViewerCatalog, ViewerEntry, ViewerSource};
+        use crate::test_support::{discover_inputs, grid, grid_tile_uri, ready_image};
+        let page = "https://artsandculture.google.com/asset/painting/current?lang=en#view";
+        let (catalog, _) = discover_inputs(
             crate::core::default_registry(),
             vec![
-                DiscoveryInput::with_contents(source, b"<html><h1>Current artwork</h1></html>"),
-                DiscoveryInput::with_contents(
-                    format!("{source}#dezoomify-google-arts"),
-                    serde_json::to_vec(&live_snapshot()).unwrap(),
-                )
-                .with_kind(DiscoveryInputKind::ObservedMetadata),
+                DiscoveryInput::with_contents(page, PAGE),
+                DiscoveryInput::Viewer(ViewerCatalog {
+                    page_url: page.into(),
+                    entries: vec![ViewerEntry::Loaded {
+                        descriptor_url: None,
+                        source: ViewerSource::GoogleArts(live_snapshot()),
+                    }],
+                }),
             ],
             Default::default(),
-            |_| panic!("a detached viewer must work without metadata requests"),
+            |uri| panic!("stale artwork read: {uri}"),
         );
-        let catalog = catalog.unwrap();
-        let [DiscoveredEntry::Ready(image)] = catalog.entries() else {
-            panic!("one artwork");
-        };
-        assert_eq!(image.format, "google_arts_and_culture");
-        assert_fixture_geometry(image);
+        let image = ready_image(catalog.unwrap());
+        assert_eq!(image.title.as_deref(), Some("Current artwork"));
+        assert_eq!(image.source_url.as_deref(), Some(page));
+        let tile = grid_tile_uri(grid(&image.levels[0]), 0);
+        assert!(tile.starts_with("https://images.test/current="), "{tile}");
     }
 
     #[test]
     fn live_metadata_rejects_a_different_asset_or_invalid_geometry() {
+        for wrong_page in [
+            "https://artsandculture.google.com/asset/previous",
+            "https://museum.test/asset/current",
+        ] {
+            let page = ::url::Url::parse(wrong_page).unwrap();
+            assert!(viewer_image(&page, live_snapshot()).is_err());
+        }
+        let page = ::url::Url::parse("https://artsandculture.google.com/asset/current").unwrap();
         let mut snapshot = live_snapshot();
-        assert!(
-            parse_snapshot(
-                snapshot.clone(),
-                "https://artsandculture.google.com/asset/other"
-            )
-            .is_err()
-        );
         snapshot.tile_info = snapshot
             .tile_info
-            .replace("empty_pels_x=\"173\"", "empty_pels_x=\"999999\"");
-        assert!(
-            parse_snapshot(snapshot, "https://artsandculture.google.com/asset/current").is_err()
-        );
+            .replace("empty_pels_x=\"196\"", "empty_pels_x=\"512\"");
+        assert!(viewer_image(&page, snapshot).is_err());
     }
 }
