@@ -235,6 +235,21 @@ test("proxyTransport posts only targetUrl+protocolVersion, credentials omit, siz
   assert.equal(cancelled.code, "TRANSPORT_CANCELLED");
 });
 
+test("proxyTransport loads a page with an accented URL and an escaped query value", async () => {
+  const transport = createProxyTransport(
+    async (_url, init) => {
+      const { targetUrl } = JSON.parse(init.body);
+      return targetUrl === "https://public.test/adora%C3%A7%C3%A3o?key=a%26b"
+        ? new Response("asset page")
+        : new Response(null, { status: 400 });
+    },
+    { protocolVersion: 1, maxBytes: 1024 },
+  );
+  const result = await transport.fetchViaProxy(request("https://public.test/adoração?key=a%26b"));
+  assert.equal(result.status, 200);
+  assert.equal(new TextDecoder().decode(result.bytes), "asset page");
+});
+
 test("proxyTransport surfaces Retry-After on 429 so callers can back off once", async () => {
   const withHint = createProxyTransport(
     async () => new Response(new Uint8Array([1]), { status: 429, headers: { "retry-after": "2" } }),
