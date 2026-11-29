@@ -29,11 +29,11 @@ for (const colorScheme of ["light", "dark"]) {
   test(`page text and navigation links have AA contrast in ${colorScheme} mode`, async ({ page }) => {
     await page.emulateMedia({ colorScheme });
     await page.goto(`${ADDR}/`);
-    await expect(page.getByRole("button", { name: "Help", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "More links", exact: true })).toBeVisible();
     const pairs = await page.locator("body").evaluate((body) => {
       const page = getComputedStyle(body);
       const nav = getComputedStyle(body.querySelector(".dz-nav"));
-      const link = getComputedStyle(body.querySelector(".dz-help-trigger"));
+      const link = getComputedStyle(body.querySelector(".help-link"));
       const navBackgrounds = nav.backgroundImage.match(/rgba?\([^)]+\)/g) ?? [nav.backgroundColor];
       return [
         ["text", page.color, page.backgroundColor],
@@ -108,17 +108,22 @@ test("website saves a no-CORS ZIF URL through real public-data relay policies", 
   }
 });
 
-test("localized Help opens the legacy site and the legacy notice links back", async ({ page }) => {
+test("localized overflow opens the legacy site and the legacy notice links back", async ({ page }) => {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.addInitScript(() => {
     Object.defineProperty(navigator, "languages", { get: () => ["fr-FR"] });
   });
   await page.goto(`${ADDR}/`);
-  const help = page.getByRole("button", { name: "Aide", exact: true });
+  await page.setViewportSize({ width: 320, height: 600 });
+  const more = page.getByRole("button", { name: "Autres liens" });
   const legacyLink = page.getByRole("link", { name: "Ouvrir l’ancienne version" });
-  await help.click();
-  await expect(page.getByRole("button", { name: "Application de bureau", exact: true })).toBeVisible();
+  const nav = page.getByRole("navigation", { name: "Navigation principale" });
+  for (const name of ["Extension de navigateur", "Application de bureau", "Aide", "Faire un don"]) {
+    await expect(nav.getByRole("link", { name, exact: true })).toBeInViewport({ ratio: 1 });
+  }
+  await more.click();
+  await expect(legacyLink).toBeInViewport({ ratio: 1 });
   await legacyLink.click();
   await expect(page).toHaveURL(`${ADDR}/legacy/`);
   await expect(page.locator("#url")).toBeVisible();
@@ -132,13 +137,28 @@ test("localized Help opens the legacy site and the legacy notice links back", as
   await expect(warning).toBeHidden();
   assert.deepEqual(errors, [], "legacy scripts still initialize from the relocated directory");
   await page.goto(`${ADDR}/`);
-  await help.focus();
+  await more.focus();
   await page.keyboard.press("Enter");
   await expect(legacyLink).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(legacyLink).toBeHidden();
-  await expect(help).toBeFocused();
+  await expect(more).toBeFocused();
   await expect(page.locator("#dz-url-input")).toBeVisible();
+});
+
+test("website guide links still open their help pages without JavaScript", async ({ browser }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  try {
+    const page = await context.newPage();
+    for (const [name, stem] of [["Browser Extension", "browser-extension"], ["Desktop App", "desktop-app"]]) {
+      await page.goto(`${ADDR}/`);
+      await page.getByRole("link", { name, exact: true }).click();
+      await expect(page).toHaveURL(`${ADDR}/help/${stem}.html`);
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    }
+  } finally {
+    await context.close();
+  }
 });
 
 for (const fixture of formats) {
@@ -498,8 +518,7 @@ test("desktop guidance downloads directly without leaving the website", async ({
     body: "Mock installer bytes",
   }));
   await page.goto(`${ADDR}/`, { waitUntil: "networkidle" });
-  await page.getByRole("button", { name: "Help", exact: true }).click();
-  await page.getByRole("button", { name: "Desktop app", exact: true }).click();
+  await page.getByRole("link", { name: "Desktop app", exact: true }).click();
   const dialog = page.getByRole("dialog");
   const downloads = dialog.locator(".dz-modal-download-box");
   await expect(downloads.getByRole("link")).toHaveCount(3);

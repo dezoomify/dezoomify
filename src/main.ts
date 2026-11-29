@@ -14,6 +14,8 @@ import {
   mountHelpNavigation,
   pickLocale,
   setLocale,
+  showDesktopAppGuidance,
+  showExtensionGuidance,
   suggestedNameFor,
 } from "@dezoomify/shared-ui";
 import { localizeWebsite } from "./copy.ts";
@@ -64,7 +66,19 @@ const platformHints = {
 };
 
 const helpNavigation = document.getElementById("dz-help-navigation");
-if (helpNavigation) mountHelpNavigation(helpNavigation, platformHints);
+if (helpNavigation) mountHelpNavigation(helpNavigation, "website");
+
+function enhanceGuideLink(id: string, open: () => void) {
+  const link = document.getElementById(id);
+  link?.setAttribute("aria-haspopup", "dialog");
+  link?.addEventListener("click", (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+    event.preventDefault();
+    open();
+  });
+}
+enhanceGuideLink("dz-nav-btn-extension", () => showExtensionGuidance(document));
+enhanceGuideLink("dz-nav-btn-desktop", () => showDesktopAppGuidance(document, platformHints));
 
 const app = root
   ? createBrowserApplication({
