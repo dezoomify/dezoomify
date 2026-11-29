@@ -11,6 +11,7 @@ import {
   getLocale,
   HISTORY_KEY_WEBSITE,
   jobPageTitle,
+  mountHelpNavigation,
   pickLocale,
   setLocale,
   showDesktopAppGuidance,
@@ -25,10 +26,6 @@ import { PROXY_MAX_BYTES } from "./server/security.ts";
 setLocale(pickLocale(navigator.languages?.length ? navigator.languages : navigator.language));
 document.documentElement.lang = getLocale();
 localizeWebsite(document);
-document.getElementById("dz-legacy-notice-close")?.addEventListener("click", () => {
-  const notice = document.getElementById("dz-legacy-notice");
-  if (notice) notice.hidden = true;
-});
 
 const preview = createPreviewControls();
 const proxyTransport = createProxyTransport(fetch, {
@@ -67,6 +64,21 @@ const platformHints = {
   userAgent: navigator.userAgent,
   platform: navigator.platform,
 };
+
+const helpNavigation = document.getElementById("dz-help-navigation");
+if (helpNavigation) mountHelpNavigation(helpNavigation, "website");
+
+function enhanceGuideLink(id: string, open: () => void) {
+  const link = document.getElementById(id);
+  link?.setAttribute("aria-haspopup", "dialog");
+  link?.addEventListener("click", (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+    event.preventDefault();
+    open();
+  });
+}
+enhanceGuideLink("dz-nav-btn-extension", () => showExtensionGuidance(document));
+enhanceGuideLink("dz-nav-btn-desktop", () => showDesktopAppGuidance(document, platformHints));
 
 const app = root
   ? createBrowserApplication({
@@ -133,12 +145,6 @@ const app = root
 
 if (app) {
   preview.initControls(document);
-  document
-    .getElementById("dz-nav-btn-extension")
-    ?.addEventListener("click", () => showExtensionGuidance(document));
-  document
-    .getElementById("dz-nav-btn-desktop")
-    ?.addEventListener("click", () => showDesktopAppGuidance(document, platformHints));
   const openHash = () => {
     const url = parseHash(location.hash);
     if (url && url !== app.currentUrl() && looksLikeUsableUrl(url)) app.submit(url);

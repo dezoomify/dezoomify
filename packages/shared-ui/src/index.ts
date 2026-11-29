@@ -3,6 +3,7 @@ export * from "./activity.ts";
 export * from "./components.ts";
 export * from "./diagnostics.ts";
 export * from "./failure.ts";
+export * from "./help-navigation.tsx";
 export * from "./history.ts";
 export * from "./i18n.ts";
 export * from "./image-picker.tsx";

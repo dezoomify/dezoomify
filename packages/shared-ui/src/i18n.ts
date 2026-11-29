@@ -106,6 +106,7 @@ const en = {
   "page.nav.desktop": "Desktop app",
   "page.nav.help": "Help",
   "page.nav.donate": "Donate",
+  "page.nav.more": "More links",
   "page.nav.donateTitle": "Help cover hosting costs",
   "page.footer.source": "Source code (GPL)",
   "page.footer.faq": "Frequently asked questions",

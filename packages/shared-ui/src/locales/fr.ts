@@ -25,6 +25,7 @@ export const fr = {
   "page.nav.desktop": "Application de bureau",
   "page.nav.help": "Aide",
   "page.nav.donate": "Faire un don",
+  "page.nav.more": "Autres liens",
   "page.nav.donateTitle": "Contribuer aux frais d’hébergement",
   "page.footer.source": "Code source (GPL)",
   "page.footer.faq": "Questions fréquentes",

@@ -16,8 +16,8 @@
     <link rel="stylesheet" href="/src/desktop.css" />
   </head>
   <body>
-    <header class="dz-desktop-bar">
-      <div class="dz-desktop-brand">
+    <header class="dz-nav">
+      <div class="dz-brand">
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 355 355" width="24" height="24" aria-hidden="true">
   <defs>
     <linearGradient id="dezoomify-glass" gradientUnits="userSpaceOnUse" x1="251.05606" y1="282.41232" x2="293.92065" y2="241.85672">
@@ -32,18 +32,9 @@
         </svg>
         <span>Dezoomify</span>
       </div>
-      <div class="dz-desktop-local"><span aria-hidden="true"></span> Runs on this computer</div>
+      <div id="dz-help-navigation"></div>
     </header>
     <div id="root" class="dz-main"></div>
-    <footer class="dz-site-footer dz-footer">
-      <nav class="dz-footer-links" aria-label="Dezoomify links">
-        <a href="https://github.com/dezoomify/dezoomify" target="_blank" rel="noopener">Open Source (GPL)</a>
-        <a href="https://dezoomify.ophir.dev/help/troubleshooting.html" target="_blank" rel="noopener">FAQ</a>
-        <a href="https://dezoomify.ophir.dev/privacy.html" target="_blank" rel="noopener">Privacy</a>
-        <a href="https://dezoomify.ophir.dev/terms.html" target="_blank" rel="noopener">Terms</a>
-        <a href="https://github.com/sponsors/lovasoa/" target="_blank" rel="noopener">Donate</a>
-      </nav>
-    </footer>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
