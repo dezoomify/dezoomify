@@ -274,7 +274,7 @@ abbr[title] {
   line-height: 1;
 }
 
-.dz-brand svg {
+.dz-brand img {
   flex-shrink: 0;
 }
 
@@ -560,6 +560,13 @@ abbr[title] {
 .dz-entry-source {
   width: min(100%, 46rem);
   margin-inline: auto;
+}
+
+.dz-entry-mark {
+  display: block;
+  width: clamp(3rem, min(18vw, 16cqh), 8rem);
+  height: auto;
+  margin: 0 auto clamp(0.75rem, 2cqh, 1.25rem);
 }
 
 .dz-entry-intro {
@@ -1708,7 +1715,7 @@ abbr[title] {
 
 /* When the header and notice leave little reading room, scroll the whole
    workspace so each guide entry can use the available height. */
-@container first-use (max-height: 20rem) {
+@container first-use (max-height: 27rem) {
   .dz-card[data-view-phase="idle"]:has(> .dz-welcome) {
     display: flex;
     gap: 1rem;

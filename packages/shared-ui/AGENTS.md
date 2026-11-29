@@ -4,7 +4,9 @@
   platform capabilities.
 - Preserve the light palette inherited from [the legacy app](../../legacy/style.css)
   and its walnut dark-mode counterpart. Use the shared [theme](src/styles/theme.css)
-  for control sizes, type, color, and focus. Keep the blue-tile [logo](../../favicon.svg) as native SVG.
+  for control sizes, type, color, and focus. Edit the [logo](../../favicon.svg)
+  once and regenerate its browser and desktop icons from the repository root
+  with `node scripts/gen-web-icons.mjs` and `node scripts/gen-desktop-icons.mjs`.
 - Keep the default view uncluttered, with automatic format detection. Use
   left-aligned copy, visible keyboard focus, and accessible controls. Give errors
   a plain explanation and a next action before collapsible diagnostics. Show the

@@ -107,11 +107,6 @@ function renderMarkdown(src, sourcePath) {
   return mdIt.render(src, { sourcePath }).trim();
 }
 
-const LOGO_SVG = readFileSync(path.join(root, "favicon.svg"), "utf8").replace(
-  "<svg ",
-  '<svg width="20" height="20" aria-hidden="true" style="vertical-align: middle;" ',
-);
-
 const pageStyle = `
     <style>
       .dz-help-layout {
@@ -206,7 +201,7 @@ ${pageStyle}
   <body>
     <header class="dz-nav">
       <a href="../index.html" class="dz-brand" title="Online zoomable image download">
-        ${LOGO_SVG}
+        <img src="../favicon.svg" width="20" height="20" alt="" />
         <span>Dezoomify</span>
       </a>
       <nav class="dz-nav-links" aria-label="Main Navigation">

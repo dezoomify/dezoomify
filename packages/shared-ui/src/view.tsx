@@ -30,52 +30,7 @@ import { Notice, NoticeAction, NoticeActions } from "./notice.tsx";
 import { RetryActions } from "./retry-actions.tsx";
 import { UrlInput } from "./url-input.tsx";
 
-// Presentational atoms.
-
-function Logo() {
-  const gradientId = useId();
-  return (
-    <h1 className="dz-product-mark">
-      <svg
-        xmlns="http://www.w3.org/2000/svg"
-        viewBox="0 0 355 355"
-        width="30"
-        height="30"
-        aria-hidden="true"
-        style={{ verticalAlign: "middle", display: "inline-block" }}
-      >
-        <defs>
-          <linearGradient
-            id={gradientId}
-            gradientUnits="userSpaceOnUse"
-            x1="251.05606"
-            y1="282.41232"
-            x2="293.92065"
-            y2="241.85672"
-          >
-            <stop offset="0" stopColor="#58a1bf" />
-            <stop offset="1" stopColor="#a2c9de" stopOpacity="0.90588236" />
-          </linearGradient>
-        </defs>
-        <path
-          fill="#6c5353"
-          fillOpacity="0.11594203"
-          transform="translate(0,-698.0315)"
-          d="M 83.710606,948.58088 A 122.13954,122.13954 0 0 1 37.901269,782.15626 122.13954,122.13954 0 0 1 204.26357,736.12113 122.13954,122.13954 0 0 1 250.52441,902.42081 122.13954,122.13954 0 0 1 84.287665,948.90728"
-        />
-        <path
-          fill="#4197a6"
-          d="m 154.32031,21.091797 0,100.894533 108.07422,0 C 256.62352,85.756403 234.66245,54.12864 202.73242,36.0625 187.83856,27.697292 171.33637,22.594244 154.32031,21.091797 Z m -30,0.900391 C 88.197456,27.781284 56.660431,49.666787 38.597656,81.480469 31.501875,94.028417 26.715096,107.74774 24.464844,121.98633 l 99.855466,0 z M 23.550781,151.98633 c 3.575842,39.19425 26.066341,74.1725 60.242188,93.6914 L 84.363281,246 c 12.398491,6.93578 25.925759,11.6245 39.957029,13.84961 l 0,-107.86328 z"
-        />
-        <path
-          fill={`url(#${gradientId})`}
-          d="M 140.3457 8.6230469 C 56.270852 8.3744884 -10.235031 100.61646 17.734375 180.42383 C 38.056167 255.25884 129.99325 294.54279 198.59375 262.98438 C 225.21791 289.4878 251.60761 316.23724 278.37891 342.58594 C 290.08216 352.81624 307.73827 347.85209 316.35547 336.21289 C 325.52592 327.01519 338.33053 317.14224 334.73828 302.33594 C 331.18645 288.66717 318.0239 281.06875 309.24219 270.84375 C 290.84223 252.44381 272.44097 234.04254 254.04102 215.64258 C 305.83251 145.35252 264.77782 33.617236 179.82031 13.535156 C 168.29224 10.331886 156.32486 8.7030181 144.36328 8.7050781 C 143.02021 8.6541064 141.68022 8.6269922 140.3457 8.6230469 z M 149.70703 25.470703 A 115.05109 115.05109 0 0 1 201.13867 40.261719 A 115.05109 115.05109 0 0 1 244.71484 196.91016 A 115.05109 115.05109 0 0 1 88.125 240.69922 L 87.582031 240.39062 A 115.05109 115.05109 0 0 1 44.429688 83.625 A 115.05109 115.05109 0 0 1 149.70703 25.470703 z "
-        />
-      </svg>
-      <span>Dezoomify</span>
-    </h1>
-  );
-}
+const logoUrl = new URL("../../../favicon.svg?no-inline", import.meta.url).href;
 
 function ExtensionGuideButton({
   onOpen,
@@ -216,10 +171,20 @@ function IdleView({
     ctx?.history?.length === 0 && (ctx.product === "website" || ctx.product === "desktop");
   return (
     <>
-      {ctx?.product === "extension" && <Logo />}
+      {ctx?.product === "extension" && (
+        <h1 className="dz-product-mark">
+          <img src={logoUrl} width={30} height={30} alt="" />
+          <span>Dezoomify</span>
+        </h1>
+      )}
       <div className="dz-entry-controls">
         <div className="dz-entry-source">
-          {showWelcome && <p className="dz-entry-intro">{t("view.welcome.tiles")}</p>}
+          {showWelcome && (
+            <>
+              <img className="dz-entry-mark" src={logoUrl} width={128} height={128} alt="" />
+              <p className="dz-entry-intro">{t("view.welcome.tiles")}</p>
+            </>
+          )}
           <UrlInput
             initialUrl={ctx?.initialUrl}
             selection={selection}
