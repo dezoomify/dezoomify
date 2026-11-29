@@ -1486,6 +1486,50 @@ abbr[title] {
   margin: 0.5rem 0;
 }
 
+/* Give an expanded failure report the space left below the recovery actions.
+ * Older webviews retain the bounded, independently scrollable log. */
+@supports selector(::details-content) {
+  body:has(.dz-error-section + .dz-details[open]) {
+    height: 100dvh;
+  }
+
+  .dz-main:has(.dz-error-section + .dz-details[open]) {
+    margin-block: 1rem;
+  }
+
+  .dz-card:has(> .dz-error-section + .dz-details[open]) {
+    padding-block: 1.25rem;
+    overflow: auto;
+  }
+
+  .dz-main:has(.dz-error-section + .dz-details[open]),
+  .dz-main > :has(> .dz-card > .dz-error-section + .dz-details[open]),
+  .dz-card:has(> .dz-error-section + .dz-details[open]),
+  .dz-error-section + .dz-details[open],
+  .dz-error-section + .dz-details[open]::details-content {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 0;
+    min-height: 0;
+  }
+
+  .dz-error-section + .dz-details[open] {
+    min-height: min-content;
+    margin-top: 1rem;
+  }
+
+  .dz-error-section:has(+ .dz-details[open]) {
+    flex: 0 0 auto;
+  }
+
+  .dz-error-section + .dz-details[open] .dz-log {
+    flex: 1 1 0;
+    min-height: 6rem;
+    max-height: none;
+    overflow: auto;
+  }
+}
+
 /* ============================================================
    NOTICE / DISPLAY-ONLY STATE (Airy, No Nested Boxes)
    ============================================================ */
@@ -1611,6 +1655,19 @@ abbr[title] {
 .dz-error-section .dz-notice-message {
   color: var(--dz-text-secondary);
   font-size: 0.93rem;
+}
+
+.dz-error-section .dz-notice-content {
+  flex: 1;
+}
+
+.dz-failure-source {
+  display: block;
+  color: var(--dz-text-muted);
+  font-size: 0.8rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .dz-error-section .dz-notice-actions {

@@ -768,6 +768,13 @@ function FailedView({
       title={t("view.fail.title")}
       message={plainMessageFor(error, hostFromUrl(source), ctx?.product)}
       messageId="dz-error-message"
+      details={
+        source ? (
+          <bdi className="dz-failure-source" title={source}>
+            {source}
+          </bdi>
+        ) : null
+      }
       actions={
         retry || callbacks.onReset ? (
           <NoticeActions>
