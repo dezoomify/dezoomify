@@ -1,5 +1,6 @@
 @import "./diagnostics.css";
 @import "./history.css";
+@import "./motion.css";
 
 /* Dezoomify Theme - Authentic Parchment Aesthetic, Spacious Layout & Tactile Controls */
 :root {
@@ -8,9 +9,6 @@
   --dz-workspace-top: clamp(0.875rem, (100dvh - 28rem) * 0.28, 13rem);
   --dz-font-sans: system-ui, -apple-system, "Segoe UI", sans-serif;
   --dz-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  --dz-motion-fast: 120ms;
-  --dz-motion-enter: 160ms;
-  --dz-motion-ease: cubic-bezier(0.2, 0.7, 0.3, 1);
 
   /* Authentic Dezoomify Palette (Light Theme - Warm Parchment & Cultural Heritage) */
   --dz-page-bg: #fcfeff;
@@ -241,29 +239,6 @@ abbr[title] {
     position-anchor: --dz-help-button;
     inset: anchor(bottom) anchor(right) auto auto;
     position-try-fallbacks: flip-inline;
-  }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .dz-help-links {
-    --dz-menu-collapsed: inset(0 0 calc(100% - 2px) calc(100% - 2rem) round var(--dz-radius));
-    clip-path: var(--dz-menu-collapsed);
-    pointer-events: none;
-    transition:
-      clip-path var(--dz-motion-fast) var(--dz-motion-ease),
-      display var(--dz-motion-fast) allow-discrete,
-      overlay var(--dz-motion-fast) allow-discrete;
-  }
-
-  .dz-help-links:popover-open {
-    clip-path: inset(-1.5rem round var(--dz-radius));
-    pointer-events: auto;
-  }
-
-  @starting-style {
-    .dz-help-links:popover-open {
-      clip-path: var(--dz-menu-collapsed);
-    }
   }
 }
 
@@ -1104,95 +1079,6 @@ abbr[title] {
   box-sizing: border-box;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  @view-transition {
-    navigation: auto;
-  }
-
-  :root {
-    view-transition-name: none;
-  }
-
-  .dz-nav {
-    view-transition-name: masthead;
-  }
-  .dz-nav > .dz-brand {
-    view-transition-name: brand;
-  }
-  .dz-nav-links .help-link {
-    view-transition-name: help-link;
-  }
-  .dz-nav-links .donate {
-    view-transition-name: donate-link;
-  }
-  .dz-help-topics a[aria-current="page"]::before {
-    view-transition-name: current-topic;
-  }
-
-  ::view-transition-group(*) {
-    animation-duration: var(--dz-motion-enter);
-    animation-timing-function: var(--dz-motion-ease);
-  }
-  ::view-transition-old(*) {
-    display: none;
-  }
-  ::view-transition-new(*) {
-    animation: none;
-  }
-
-  :is(.dz-details, .dz-failure-options, .dz-headers-disclosure)::details-content {
-    interpolate-size: allow-keywords;
-    block-size: 0;
-    overflow: clip;
-    transition:
-      block-size var(--dz-motion-enter) var(--dz-motion-ease),
-      content-visibility var(--dz-motion-enter) allow-discrete;
-  }
-
-  :is(.dz-details, .dz-failure-options, .dz-headers-disclosure)[open]::details-content {
-    block-size: auto;
-  }
-
-  .dz-summary::before {
-    transition: transform var(--dz-motion-fast) var(--dz-motion-ease);
-  }
-
-  .dz-play-pause::before,
-  .dz-play-pause::after {
-    transition: clip-path var(--dz-motion-enter) var(--dz-motion-ease);
-  }
-
-  :where(.dz-progress-track:not(.dz-indeterminate)) > .dz-progress-done,
-  .dz-progress-active {
-    transition:
-      width var(--dz-motion-fast) linear,
-      left var(--dz-motion-fast) linear;
-  }
-
-  :where(button, .dz-help-links a, .dz-history-table tbody tr) {
-    transition:
-      background-color var(--dz-motion-fast) ease-out,
-      border-color var(--dz-motion-fast) ease-out,
-      color var(--dz-motion-fast) ease-out,
-      opacity var(--dz-motion-fast) ease-out;
-  }
-
-  .dz-pulse {
-    animation: dzPulse 1.6s ease-in-out infinite;
-  }
-
-  .dz-indeterminate .dz-progress-done {
-    animation: dzSlide 1.4s ease-in-out infinite alternate;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  :root {
-    --dz-motion-fast: 0s;
-    --dz-motion-enter: 0s;
-  }
-}
-
 .dz-job-source-row {
   margin: 0;
   display: flex;
@@ -1263,25 +1149,6 @@ abbr[title] {
 .dz-job-paused .dz-pulse {
   animation: none;
   opacity: 0.45;
-}
-
-@keyframes dzPulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.25;
-  }
-}
-
-@keyframes dzSlide {
-  from {
-    margin-left: 0;
-  }
-  to {
-    margin-left: calc(100% - 35%);
-  }
 }
 
 .dz-progress-rail {
