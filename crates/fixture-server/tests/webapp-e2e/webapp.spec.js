@@ -217,6 +217,7 @@ for (const fixture of formats) {
 }
 
 test("direct acquisition shows its preview while tile responses are held", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   const tiles = (url) => url.href.includes("pyramid_files");
   const releaseTiles = Promise.withResolvers();
   await page.route(tiles, async (route) => {
@@ -257,6 +258,15 @@ test("direct acquisition shows its preview while tile responses are held", async
     // Completion must follow the held responses, independently of machine speed.
     await expect(page.locator(".dz-completed-section")).toBeVisible({ timeout: 60000 });
     await expect(page.locator(".dz-completed-section")).toContainText(/512/);
+    for (const control of ["#preview-zoom-fit", "#preview-zoom-100"]) {
+      await page.locator(control).click();
+      const preview = await page.locator("#canvas-wrapper").boundingBox();
+      const workspace = await page.getByRole("main").boundingBox();
+      expect(preview.x).toBeCloseTo(workspace.x, 0);
+      expect(preview.width).toBeCloseTo(workspace.width, 0);
+      const root = page.locator("html");
+      expect(await root.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+    }
     const report = await page.locator("#dz-job-diagnostics").textContent();
     assert.match(report, /^Outcome: .*completed/);
     assert.ok(report.includes(`canonical: ${url}`));
