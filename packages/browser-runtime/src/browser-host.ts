@@ -49,10 +49,12 @@ export interface BrowserHostDependencies {
   assembly: CanvasAssembly;
   decoder: TileDecoder;
   observe?(interaction: Interaction, signal: AbortSignal): Promise<JobInput[]>;
+  /** For the website, allow the relay only when the caller needs readable bytes. */
   fetchResource(
     request: ResourceRequest,
     signal: AbortSignal,
     interaction: Interaction,
+    allowProxy?: boolean,
   ): Promise<ResourceRead>;
   loadDisplayImage?(url: string, signal: AbortSignal): Promise<TileImageLike>;
   /** Return owned RGBA pixels or a validated HTTP request for one attempt.
@@ -182,10 +184,11 @@ export class BrowserHost implements Host {
   private async readResource(
     request: ResourceRequest,
     interaction: Interaction,
+    allowProxy?: boolean,
   ): Promise<ResourceRead> {
     try {
       this.signal.throwIfAborted();
-      const result = await this.deps.fetchResource(request, this.signal, interaction);
+      const result = await this.deps.fetchResource(request, this.signal, interaction, allowProxy);
       this.signal.throwIfAborted();
       return result;
     } catch (error) {
@@ -193,8 +196,8 @@ export class BrowserHost implements Host {
     }
   }
 
-  private async readable(request: ResourceRequest): Promise<ArrayBuffer> {
-    const result = await this.fetch(request, "allowed");
+  private async readable(request: ResourceRequest, allowProxy: boolean): Promise<ArrayBuffer> {
+    const result = await this.readResource(request, "allowed", allowProxy);
     if (result.kind === "needs-access")
       throw new PolicyDeniedError({
         blocked_reason: "access-required",
@@ -356,7 +359,7 @@ export class BrowserHost implements Host {
     this.signal.throwIfAborted();
     if (ordinary && this.displayOrigins.has(origin)) return await this.display(request);
     try {
-      return await this.readable(request);
+      return await this.readable(request, !ordinary);
     } catch (error) {
       const failure = this.failure(error, request);
       const cause = causeOf(failure);

@@ -182,7 +182,7 @@ fn credentials_never_leave_the_input_origin() {
     headers.insert("Accept".to_string(), "text/html".to_string());
 
     // Same-origin request: the scoped cookie is sent.
-    let same = UserHeaders::new(headers.clone(), Some("127.0.0.1".to_string()));
+    let same = UserHeaders::new(headers.clone(), &format!("http://127.0.0.1:{port}"));
     fetch(
         &format!("http://127.0.0.1:{port}/a"),
         &BTreeMap::new(),
@@ -191,7 +191,10 @@ fn credentials_never_leave_the_input_origin() {
     )
     .expect("same-origin fetch");
     // Foreign-origin request: the scoped cookie is dropped, plain headers stay.
-    let foreign = UserHeaders::new(headers, Some("other-origin.test".to_string()));
+    let foreign = UserHeaders::new(
+        headers,
+        &format!("http://127.0.0.1:{}", port.wrapping_add(1)),
+    );
     fetch(
         &format!("http://127.0.0.1:{port}/b"),
         &BTreeMap::new(),

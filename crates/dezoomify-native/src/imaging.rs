@@ -1,6 +1,4 @@
 //! Image decoding, metadata, encoders, and format limits.
-use std::path::PathBuf;
-
 use dezoomify::model::{Error, LimitContext, LimitReason, Size};
 
 pub(crate) fn check_dimensions(
@@ -37,14 +35,6 @@ pub fn available_memory_bytes() -> u64 {
     };
     system.refresh_memory();
     system.available_memory()
-}
-
-/// Default on-disk tile-cache root: `<tmp>/dezoomify-tile-cache`. The cache
-/// holds response bodies only (never headers or credentials) under a
-/// versioned per-job namespace; a corrupt entry falls back to a fresh fetch.
-#[must_use]
-pub fn default_tile_cache_dir() -> PathBuf {
-    std::env::temp_dir().join("dezoomify-tile-cache")
 }
 
 /// One owned tile decode, with its embedded metadata.

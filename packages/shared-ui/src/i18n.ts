@@ -278,8 +278,7 @@ const en = {
   "view.done.summary": "{width} × {height} pixels ({mime})",
   "view.done.fallback":
     "Saved an image available on this page. If it isn’t the image you wanted, you can report it using the technical details below.",
-  "view.display.guidance":
-    "Your browser can display this image, but the source site does not allow it to create a downloadable file. Try the desktop app or browser extension to save it.",
+  "view.display.guidance": "Right-click the image and try Save Image As.",
   // Failure section.
   "view.fail.title": "Download failed",
   "view.fail.deskDescLimits":
@@ -355,8 +354,6 @@ const en = {
     "This address cannot be opened through the website. {hint} The browser extension or the desktop app may still work.",
   "view.fail.hintAddress": "Check the address and try again.",
   "view.fail.hintPrivate": "The website cannot open private or local addresses.",
-  "view.fail.hintContentType":
-    "The source site returned a type of file Dezoomify cannot read here.",
   "view.fail.hintRedirect": "The site redirected in a way the website cannot follow.",
   "view.fail.proxyBudget":
     "This file is too large for our server to retrieve. Try the desktop app to download it directly.",
@@ -493,7 +490,7 @@ const en = {
   "desktop.advanced.choose": "Choose…",
   "desktop.advanced.change": "Change…",
   "desktop.advanced.headers": "Request headers",
-  "desktop.advanced.headersDesc": "For protected viewers. Sent only to the image origin.",
+  "desktop.advanced.headersDesc": "Headers apply to the next download only.",
   // Extension job-tab user copy, rendered through the same `t(key, vars)`
   // shape; log and diagnostics lines stay literal English and never use these
   // keys. `test/ui-i18n.test.mjs` fails when the page renders a key outside

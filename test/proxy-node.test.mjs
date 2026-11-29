@@ -72,7 +72,7 @@ test("the adapter relays through the shared policy and maps the response", async
   );
   assert.equal(res.status, 200);
   assert.equal(res.body.toString(), '{"x":1}');
-  assert.equal(res.headers["content-type"], "application/json");
+  assert.equal(res.headers["content-type"], "application/octet-stream");
   assert.equal(res.headers["access-control-allow-origin"], "http://dezoomify.test");
   assert.equal(res.headers["cache-control"], "no-store");
   assert.equal(calls.mock.calls[0].arguments[1].method, "GET");

@@ -173,7 +173,16 @@ fn warn_end_of_input(logging: &str) {
 }
 
 fn job_options_for(parsed: &Args, input: &str, output: &Path) -> JobOptions {
-    let mut user_headers = parsed.headers.clone();
+    let source = parsed
+        .bulk
+        .as_deref()
+        .filter(|url| url.starts_with("http://") || url.starts_with("https://"))
+        .unwrap_or(input);
+    let mut user_headers: BTreeMap<_, _> =
+        dezoomify_native::http::UserHeaders::new(parsed.headers.clone(), source)
+            .for_uri(input)
+            .map(|(name, value)| (name.clone(), value.clone()))
+            .collect();
     if let Some(referer) = parsed.request_referer() {
         if !user_headers.contains_key("referer") {
             user_headers.insert("referer".to_string(), referer.to_string());
@@ -598,8 +607,7 @@ fn fetch_bulk_url(
     accept_invalid_certs: bool,
 ) -> Result<String, String> {
     use dezoomify_native::http::{fetch, FetchLimits, TlsPolicy, UserHeaders};
-    let origin_host = url::parse_host(url);
-    let user = UserHeaders::new(headers.clone(), origin_host);
+    let user = UserHeaders::new(headers.clone(), url);
     let limits = FetchLimits {
         tls: TlsPolicy {
             accept_invalid_certs,
@@ -700,25 +708,6 @@ fn looks_like_url(s: &str) -> bool {
         || s.contains("://")
         || s.contains('.')
         || s.contains('/')
-}
-
-// Small host helper without a new dependency: only the origin host is
-// needed to scope credential headers for the bulk-list fetch.
-mod url {
-    pub fn parse_host(uri: &str) -> Option<String> {
-        let after_scheme = uri.split_once("://")?.1;
-        let host = after_scheme
-            .split(['/', '?', '#'])
-            .next()
-            .unwrap_or_default();
-        let host = host.rsplit('@').next().unwrap_or(host);
-        let host = host.split(':').next().unwrap_or(host);
-        if host.is_empty() {
-            None
-        } else {
-            Some(host.to_string())
-        }
-    }
 }
 
 #[cfg(test)]

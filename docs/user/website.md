@@ -42,9 +42,9 @@ Italian. Help pages, error codes, URLs, and format names remain untranslated.
   [extension](./browser-extension.md) while signed in.
 - **Remove browser size limits.** Use the [desktop app](../../apps/desktop/desktop-app.md)
   for full-size images that will not fit. The extension has the same browser limits.
-- **Save every visible image.** Some sites permit display without readable image
-  data. Dezoomify labels this as display-only; use desktop or the extension to
-  try a readable route instead.
+- **Offer a Save button for every image.** When Dezoomify shows a preview,
+  right-click it and try **Save Image As**. You can also try the desktop
+  app or the browser extension.
 - **Keep original color profiles or photo metadata.** Use desktop when metadata
   preservation matters.
 

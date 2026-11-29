@@ -2,7 +2,6 @@ use dezoomify::model::Error;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-use dezoomify_native::imaging;
 use dezoomify_native::JobOptions;
 mod support;
 use support::{http_response, scenario_payload, start_fixture_server, temp_dir, DZI_256, DZI_512};
@@ -435,32 +434,24 @@ fn tile_cache_reuses_tiles_after_the_server_loses_them() {
 }
 
 #[test]
-fn resume_cache_is_on_by_default() {
-    // The tile cache is on by default (3.1): the default config carries a
-    // cache dir and an explicit `None` still resolves to the default
-    // on-disk cache, so interrupted CLI/desktop jobs resume without
-    // re-fetching completed tiles.
-    let default_dir = imaging::default_tile_cache_dir();
-    let config = JobOptions::default();
-    assert_eq!(config.cache_dir, None);
-    let explicit_none = JobOptions {
-        cache_dir: None,
-        ..Default::default()
-    };
-    assert_eq!(
-        explicit_none
-            .cache_dir
-            .unwrap_or_else(imaging::default_tile_cache_dir),
-        default_dir,
-        "explicit None still resolves to the default on-disk cache"
-    );
-    assert_eq!(
-        config
-            .cache_dir
-            .unwrap_or_else(imaging::default_tile_cache_dir),
-        default_dir,
-        "default config resolves to the default on-disk cache"
-    );
+fn repeated_download_reads_changed_tiles_by_default() {
+    let work = temp_dir("fresh-tiles");
+    let descriptor = work.join("image.dzi");
+    let tiles = work.join("image_files/8");
+    std::fs::create_dir_all(&tiles).unwrap();
+    std::fs::write(&descriptor, DZI_256).unwrap();
+    let tile = tiles.join("0_0.png");
+    for (name, rgb) in [("before", [255u8, 0, 0]), ("after", [0u8, 0, 255])] {
+        image::RgbImage::from_pixel(256, 256, image::Rgb(rgb))
+            .save(&tile)
+            .unwrap();
+        let output = work.join(format!("{name}.png"));
+        support::run_file(descriptor.to_str().unwrap(), &output, |_| {}).unwrap();
+        assert_eq!(
+            image::open(output).unwrap().to_rgb8().get_pixel(0, 0).0,
+            rgb
+        );
+    }
 }
 
 #[test]

@@ -409,7 +409,7 @@ test("metadata proxy failure reaches the error UI with its complete typed contex
 // AES-CBC-encrypted tiles are; the metadata proxy relays the page.
 const ARTS_PAGE_URL = "https://artsandculture.google.com/asset/liza-kottou-0113.html";
 
-test("webapp downloads a Google Arts & Culture image through the metadata proxy", async ({ page }) => {
+test("webapp downloads a no-CORS Google Arts & Culture image through the relay", async ({ page }) => {
   // The asset page is not CORS-readable: the direct fetch fails like in
   // production, so discovery must fall back to the metadata proxy.
   await page.route((url) => url.href === ARTS_PAGE_URL, (route) => route.abort());
@@ -429,14 +429,9 @@ test("webapp downloads a Google Arts & Culture image through the metadata proxy"
     await relayToFixture(route, body.targetUrl);
   });
 
-  // fixtures.test never resolves (RFC 2606): metadata takes the proxy
-  // fallback while this interception stands in for direct tile egress.
-  await page.route(
-    (url) => url.host === "fixtures.test" && url.pathname.startsWith("/arts/gap/path=x"),
-    async (route) => {
-      await relayToFixture(route, route.request().url());
-    },
-  );
+  const isEncryptedTile = (url) =>
+    url.host === "fixtures.test" && url.pathname.startsWith("/arts/gap/path=x");
+  await page.route(isEncryptedTile, (route) => route.abort());
 
   await page.goto(ADDR + "/", { waitUntil: "networkidle" });
   await page.locator("#dz-url-input").fill(ARTS_PAGE_URL);
@@ -466,39 +461,41 @@ test("webapp downloads a Google Arts & Culture image through the metadata proxy"
     proxyTargets.includes(ARTS_PAGE_URL),
     "the asset page must have been fetched through the metadata proxy",
   );
+  assert.equal(proxyTargets.filter((url) => isEncryptedTile(new URL(url))).length, 2);
 });
 
-// Tile host without a CORS grant (the krpano galleria case): readable
-// fetch() calls for tiles fail, while plain <img> loads succeed. The app
-// must paint the tiles as ordinary display and finish display-only:
-// visible picture with app guidance, no TILE_FAILED, no save.
-test("webapp displays CORS-blocked ordinary tiles instead of failing", async ({ page }) => {
-  // The DZI tile base derives from the fetched metadata URL, so tile
-  // fetches are same-origin /fetch URLs here; matching on the tile path
-  // (not the host) aborts exactly the readable tile fetches while plain
-  // <img> loads for the same URLs succeed.
+test("public no-CORS metadata uses the relay and ordinary tiles load directly", async ({ page }) => {
+  const source = "https://source.test";
+  const url = source + "/cli/pyramid.dzi";
+  const relayed = [];
   let readableRequests = 0;
   let imageRequests = 0;
-  await page.route(
-    (url) => url.href.includes("pyramid_files"),
-    async (route) => {
-      if (route.request().resourceType() === "image") {
-        imageRequests += 1;
-        await route.continue();
-      } else {
-        readableRequests += 1;
-        await route.abort();
-      }
-    },
-  );
+  const fixture = (target) => replayUrl(ADDR, target.replace(source, "https://fixtures.test"));
+  await page.route(source + "/**", async (route) => {
+    const request = route.request();
+    if (request.resourceType() !== "image") {
+      if (request.url().includes("pyramid_files")) readableRequests += 1;
+      await route.abort();
+      return;
+    }
+    imageRequests += 1;
+    const response = await route.fetch({ url: fixture(request.url()) });
+    await route.fulfill({ response });
+  });
+  await page.route("**/api/proxy", async (route) => {
+    const { targetUrl } = route.request().postDataJSON();
+    relayed.push(targetUrl);
+    assert.equal(new URL(targetUrl).origin, source);
+    const response = await route.fetch({ url: fixture(targetUrl), method: "GET" });
+    await route.fulfill({ response, headers: { "x-proxy-upstream-url": targetUrl } });
+  });
   await page.goto(ADDR + "/", { waitUntil: "networkidle" });
-  const url = `${ADDR}/fetch?url=https://fixtures.test/cli/pyramid.dzi`;
   await page.locator("#dz-url-input").fill(url);
   await page.getByRole("button", { name: /find image/i }).click();
 
   await expect(page.locator(".dz-notice-section")).toBeVisible({ timeout: 60000 });
   await expect(page.getByRole("heading", { name: /Showing preview/i })).toBeVisible();
-  await expect(page.getByText(/source site does not allow.*downloadable file/i)).toBeVisible();
+  await expect(page.getByText(/Right-click.*Save Image As/i)).toBeVisible();
   await expect(page.locator(".dz-error-section")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Save image" })).toHaveCount(0);
   const canvas = page.locator("#rendering-canvas");
@@ -506,8 +503,9 @@ test("webapp displays CORS-blocked ordinary tiles instead of failing", async ({ 
   const size = await canvas.evaluate((el) => ({ width: el.width, height: el.height }));
   assert.equal(size.width, 512, "displayed image width");
   assert.equal(size.height, 512, "displayed image height");
-  assert.equal(readableRequests, 1, "one tile classifies the CORS policy for the origin");
-  assert.ok(imageRequests > 1, "later tiles load directly as ordinary images");
+  assert.deepEqual(relayed, [url]);
+  assert.ok(readableRequests > 0 && readableRequests < imageRequests);
+  assert.equal(imageRequests, 4);
 });
 
 // IIIF Presentation manifests name an image service rather than a plan. The

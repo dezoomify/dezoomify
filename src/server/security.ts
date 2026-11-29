@@ -1,31 +1,5 @@
-import { hasSignedQuery } from "../../packages/shared-ui/src/source-url.ts";
-
 export const PROXY_MAX_REDIRECTS = 5;
 export const PROXY_MAX_BYTES = 2 * 1024 * 1024;
-
-const HOP_BY_HOP = new Set([
-  "connection",
-  "keep-alive",
-  "proxy-authenticate",
-  "proxy-authorization",
-  "te",
-  "trailer",
-  "transfer-encoding",
-  "upgrade",
-]);
-
-const STRIPPED_INBOUND = new Set([
-  "cookie",
-  "authorization",
-  "proxy-authorization",
-  "referer",
-  "origin",
-  ...HOP_BY_HOP,
-]);
-
-// Viewer HTML and scripts can contain metadata absent from a separate manifest.
-const METADATA_TYPE =
-  /^(?:application\/(?:ld\+)?json|(?:application|text)\/(?:xml|(?:x-)?(?:java|ecma)script)|text\/(?:plain|html|jscript|livescript|javascript1\.[0-5]))$/;
 
 const FORWARDED_CLIENT_HEADERS = ["user-agent", "accept-language", "accept", "range"] as const;
 
@@ -212,30 +186,6 @@ export function isBlockedIPv6(host: string): boolean {
   return false;
 }
 
-export function isAllowedSourceContentType(contentType: string | null | undefined): boolean {
-  const base = contentType?.split(";")[0]?.trim().toLowerCase() ?? "";
-  return (
-    base.startsWith("image/") ||
-    base === "application/octet-stream" ||
-    base.startsWith("application/vnd.") ||
-    METADATA_TYPE.test(base)
-  );
-}
-
-export function stripUpstreamHeaders(headers: Record<string, string>): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const [k, v] of Object.entries(headers)) {
-    const l = k.toLowerCase();
-    if (STRIPPED_INBOUND.has(l)) continue;
-    if (l.startsWith("x-forwarded-") || l.startsWith("sec-")) continue;
-    // Allow only a narrow safe set upstream.
-    if (l === "accept" || l === "accept-language" || l === "user-agent" || l === "range") {
-      out[l] = String(v);
-    }
-  }
-  return out;
-}
-
 export function buildProxyCorsHeaders(
   websiteOrigin: string,
   requestOrigin?: string,
@@ -323,9 +273,6 @@ function proxyUrlReason(u: URL): string | undefined {
   }
   if (u.username !== "" || u.password !== "") {
     return "userinfo";
-  }
-  if (hasSignedQuery(u)) {
-    return "signed-query";
   }
   // Standard ports only unless explicitly allowlisted (not allowlisted here).
   if (u.port !== "") {

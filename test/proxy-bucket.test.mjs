@@ -1,5 +1,3 @@
-// Todo 3.2: proxy ETag-aware revalidation plus per-origin token bucket.
-
 import assert from "node:assert/strict";
 import test from "node:test";
 import { clearProxyOriginBuckets, handleProxyRequest } from "../src/server/proxy.ts";
@@ -11,72 +9,7 @@ function hdr(obj) {
   return { get: (n) => lower[n.toLowerCase()] ?? null };
 }
 
-test("conditional headers flow upstream and validators return with no-store", async () => {
-  clearProxyOriginBuckets();
-  let seenHeaders = null;
-  const res = await handleProxyRequest(
-    {
-      method: "POST",
-      targetUrl: "https://public.test/meta.json",
-      protocolVersion: 1,
-      ifNoneMatch: '"abc123"',
-    },
-    {
-      websiteOrigin: "https://site.test",
-      disableOriginBucket: true,
-      fetchUpstream: async (_url, init) => {
-        seenHeaders = init.headers;
-        return {
-          status: 200,
-          headers: hdr({
-            "content-type": "application/json",
-            etag: '"abc123"',
-            "last-modified": "Wed, 01 Jan 2025 00:00:00 GMT",
-          }),
-          async arrayBuffer() {
-            return new Uint8Array([1]).buffer;
-          },
-        };
-      },
-    },
-  );
-  assert.equal(res.status, 200);
-  assert.equal(res.headers["cache-control"], "no-store");
-  assert.equal(seenHeaders["if-none-match"], '"abc123"');
-  assert.equal(res.headers.etag, '"abc123"');
-  assert.equal(res.headers["last-modified"], "Wed, 01 Jan 2025 00:00:00 GMT");
-  const exposed = res.headers["access-control-expose-headers"] ?? "";
-  assert.match(exposed.toLowerCase(), /etag/);
-});
-
-test("upstream 304 returns without a body and keeps no-store", async () => {
-  clearProxyOriginBuckets();
-  const res = await handleProxyRequest(
-    {
-      method: "POST",
-      targetUrl: "https://public.test/meta.json",
-      protocolVersion: 1,
-      ifNoneMatch: '"abc123"',
-    },
-    {
-      websiteOrigin: "https://site.test",
-      disableOriginBucket: true,
-      fetchUpstream: async () => ({
-        status: 304,
-        headers: hdr({ etag: '"abc123"' }),
-        async arrayBuffer() {
-          return new ArrayBuffer(0);
-        },
-      }),
-    },
-  );
-  assert.equal(res.status, 304);
-  assert.equal(res.body, undefined);
-  assert.equal(res.headers["cache-control"], "no-store");
-  assert.equal(res.headers.etag, '"abc123"');
-});
-
-test("per-origin bucket fails closed with 429 without recording URLs", async () => {
+test("the relay rate limits each source origin separately", async () => {
   clearProxyOriginBuckets();
   let now = 1000000;
   const deps = {

@@ -144,8 +144,7 @@ test("failed presentation retains the canonical failure", () => {
 });
 
 test("save guidance explains saving and browser color limitations", () => {
-  assert.match(renderSaveGuidance(false), /does not allow.*downloadable file/);
-  assert.match(renderSaveGuidance(false), /desktop app or browser extension/);
+  assert.match(renderSaveGuidance(false), /Right-click.*Save Image As/);
   assert.ok(renderSaveGuidance(true).includes("save button"));
   assert.ok(renderSaveGuidance(true).includes("Colors may shift"));
 });

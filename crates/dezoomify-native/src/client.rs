@@ -38,6 +38,7 @@ pub fn rebuild_for_redirect(previous: &EffectiveRequest, next_uri: &str) -> Effe
     let mut headers = previous.headers.clone();
     headers.remove("cookie");
     headers.remove("authorization");
+    headers.remove("proxy-authorization");
     EffectiveRequest {
         uri: next_uri.to_string(),
         headers,

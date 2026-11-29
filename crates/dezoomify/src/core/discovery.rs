@@ -1401,7 +1401,7 @@ mod tests {
             http_cause(403, ErrorTransport::Native),
             http_cause(403, ErrorTransport::DisplayOnly),
             Box::new(Error::PolicyDenied {
-                blocked_reason: BlockedReason::SignedQuery,
+                blocked_reason: BlockedReason::NonStandardPort,
                 transport: ErrorTransport::MetadataProxy,
                 failure: Failure::default(),
             }),
@@ -1429,7 +1429,7 @@ mod tests {
         assert!(
             rendered
                 .iter()
-                .any(|line| line.contains("reason=signed-query"))
+                .any(|line| line.contains("reason=non-standard-port"))
         );
         assert!(
             rendered

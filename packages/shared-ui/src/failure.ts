@@ -119,7 +119,6 @@ const BLOCKED_REASONS = new Set([
   "blocked-ipv4",
   "blocked-ipv6",
   "cancelled",
-  "content-type",
   "dns-rebinding",
   "dns-rebinding-v6",
   "forbidden",
@@ -137,7 +136,6 @@ const BLOCKED_REASONS = new Set([
   "redirect-limit",
   "redirect-target",
   "scheme",
-  "signed-query",
   "source-document-lost",
   "throttled",
   "userinfo",
@@ -287,8 +285,6 @@ function policyHintFor(
     case "loopback-host":
     case "private-host":
       return t("view.fail.hintPrivate");
-    case "content-type":
-      return t("view.fail.hintContentType");
     case "redirect-limit":
     case "redirect-target":
     case "origin":

@@ -2,12 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   BROWSER_LIMITS,
-  BROWSER_MAX_CANVAS_AREA,
-  BROWSER_MAX_CANVAS_SIDE,
   BROWSER_MOBILE_LIMITS,
   browserLimitsFor,
   isMobileClient,
-  MAXIMUM_SELECTION_LIMITS,
   probeLimits,
   selectionLimitsFor,
 } from "../src/limits.ts";
@@ -79,10 +76,4 @@ test("automatic selection limits are 32768 side desktop, 8192 side mobile", () =
   });
   assert.equal(browserLimitsFor({ userAgentData: { mobile: false } }), BROWSER_LIMITS);
   assert.equal(browserLimitsFor({ userAgent: "iPad" }), BROWSER_MOBILE_LIMITS);
-});
-
-test("maximum selection leaves the cap to the canvas gate", () => {
-  assert.ok(MAXIMUM_SELECTION_LIMITS.maxWidth > BROWSER_MAX_CANVAS_SIDE);
-  assert.ok(MAXIMUM_SELECTION_LIMITS.maxHeight > BROWSER_MAX_CANVAS_SIDE);
-  assert.ok(MAXIMUM_SELECTION_LIMITS.maxArea > BROWSER_MAX_CANVAS_AREA);
 });

@@ -198,8 +198,7 @@ export const fr = {
   "view.done.summary": "{width} × {height} pixels ({mime})",
   "view.done.fallback":
     "Une image disponible sur cette page a été enregistrée. Si ce n’est pas celle que vous souhaitiez, vous pouvez le signaler dans les détails techniques ci-dessous.",
-  "view.display.guidance":
-    "Votre navigateur peut afficher cette image, mais le site d’origine ne l’autorise pas à créer un fichier téléchargeable. Essayez l’application de bureau ou l’extension de navigateur pour l’enregistrer.",
+  "view.display.guidance": "Faites un clic droit sur l’image et essayez Enregistrer l’image sous.",
   // Failure section.
   "view.fail.title": "Échec du téléchargement",
   "view.fail.deskDescLimits":
@@ -271,8 +270,6 @@ export const fr = {
     "Cette adresse ne peut pas être ouverte via le site. {hint} L’extension de navigateur ou l’application de bureau peuvent peut-être encore fonctionner.",
   "view.fail.hintAddress": "Vérifiez l’adresse et réessayez.",
   "view.fail.hintPrivate": "Le site ne peut pas ouvrir les adresses privées ou locales.",
-  "view.fail.hintContentType":
-    "Le site d’origine a renvoyé un type de fichier que Dezoomify ne peut pas lire ici.",
   "view.fail.hintRedirect": "Le site a redirigé d’une manière que le site ne peut pas suivre.",
   "view.fail.proxyBudget":
     "Ce fichier est trop volumineux pour notre serveur. Essayez l’application de bureau pour le télécharger directement.",
@@ -419,7 +416,7 @@ export const fr = {
   "desktop.advanced.change": "Modifier…",
   "desktop.advanced.headers": "En-têtes de requête",
   "desktop.advanced.headersDesc":
-    "Pour les visionneuses protégées. Envoyées seulement à l’origine de l’image.",
+    "Les en-têtes s’appliquent uniquement au prochain téléchargement.",
   // Extension job-tab user copy, rendered through the same `t(key, vars)`
   // shape; log and diagnostics lines stay literal English and never use these
   // keys. `test/ui-i18n.test.mjs` fails when the page renders a key outside

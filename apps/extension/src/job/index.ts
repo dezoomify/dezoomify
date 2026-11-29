@@ -3,7 +3,6 @@ import {
   createManualSave,
   DezoomifyError,
   InternalError,
-  loadTileImage,
   originOfUrl,
   PolicyDeniedError,
 } from "@dezoomify/browser-runtime";
@@ -215,7 +214,6 @@ const app = createBrowserApplication({
         manual.dispose();
         source?.releaseTiles();
       },
-      loadDisplayImage: (url, signal) => loadTileImage(url, { signal }),
       loadViewerTile: (request, extent, signal) => {
         if (!source)
           throw new InternalError(

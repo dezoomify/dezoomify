@@ -5,11 +5,9 @@ import {
   buildProxyCorsHeaders,
   createProxyRequestId,
   forwardedClientHeaders,
-  isAllowedSourceContentType,
   isBlockedIPv4Value,
   isBlockedIPv6,
   parseIPv4,
-  stripUpstreamHeaders,
   validateProxyTarget,
 } from "../src/server/security.ts";
 
@@ -75,13 +73,11 @@ test("IPv6 vectors blocked", () => {
   assert.equal(isBlockedIPv6("2606:2800:220:1:248:1893:25c8:1946"), false);
 });
 
-test("userinfo, ports, scheme, signed query rejected", () => {
+test("userinfo, ports, and non-HTTP schemes rejected", () => {
   assert.equal(validateProxyTarget("https://user:pass@public.test/x.json").ok, false);
   assert.equal(validateProxyTarget("https://user@public.test/x.json").ok, false);
   assert.equal(validateProxyTarget("https://public.test:8443/x.json").ok, false);
   assert.equal(validateProxyTarget("ftp://public.test/x").ok, false);
-  assert.equal(validateProxyTarget("https://public.test/x?token=abc").ok, false);
-  assert.equal(validateProxyTarget("https://public.test/x?SIG=1").ok, false);
   assert.equal(validateProxyTarget("https://public.test/x?ok=1").ok, true);
   assert.equal(validateProxyTarget("not a url").ok, false);
   assert.equal(validateProxyTarget("https://localhost/x.json").ok, false);
@@ -96,25 +92,8 @@ test("DNS rebinding double-check blocks private resolution", () => {
   assert.equal(validateProxyTarget("https://evil.test/x.json", { resolveHost: resolve }).ok, false);
 });
 
-test("public source content types", () => {
-  for (const type of [
-    "application/x-javascript",
-    "application/ecmascript; charset=utf-8",
-    "TEXT/JAVASCRIPT; charset=UTF-8",
-    "image/png",
-    "image/jpeg",
-    "image/tiff",
-    "application/octet-stream",
-  ]) {
-    assert.equal(isAllowedSourceContentType(type), true, type);
-  }
-  for (const type of [null, "video/mp4", "application/zip", "application/pdf"]) {
-    assert.equal(isAllowedSourceContentType(type), false, type);
-  }
-});
-
 test("header stripping + restrictive CORS + request ids", () => {
-  const stripped = stripUpstreamHeaders({
+  const stripped = forwardedClientHeaders({
     Cookie: "a=b",
     Authorization: "Bearer x",
     Connection: "keep-alive",

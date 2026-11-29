@@ -77,17 +77,6 @@ export function selectionLimitsFor(hints?: ClientHints | null): SelectionLimits 
   };
 }
 
-/**
- * Selection caps for a "Try maximum" attempt: unbounded, so the Rust algorithm takes
- * the largest known level and the canvas gate reports what cannot work
- * (allocation, context, or PNG encoding) with a desktop-app action.
- */
-export const MAXIMUM_SELECTION_LIMITS: SelectionLimits = {
-  maxWidth: 4294967295,
-  maxHeight: 4294967295,
-  maxArea: Number.MAX_SAFE_INTEGER,
-};
-
 /** Upper bound on tiles materialized into one website plan (allocation guard). */
 export const BROWSER_MAX_PLAN_TILES = 100_000;
 

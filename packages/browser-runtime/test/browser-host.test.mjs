@@ -4,7 +4,6 @@ import { createDiagnosticRecorder } from "../../shared-ui/src/diagnostics.ts";
 import { createCanvasAssembly } from "../src/assembly.ts";
 import { BrowserHost } from "../src/browser-host.ts";
 import { errorPayload, HttpError, NetworkError } from "../src/errors.ts";
-import { MAXIMUM_SELECTION_LIMITS } from "../src/limits.ts";
 import { createTileDecoder } from "../src/tile-decode.ts";
 
 const tick = () => new Promise((resolve) => setImmediate(resolve));
@@ -807,8 +806,6 @@ test("resolution choice fits device limits and defers only unknown geometry", as
     selectionLimits: { maxWidth: 1000, maxHeight: 1000, maxArea: 100 },
   }).host;
   assert.equal(await areaHost.chooseLevel(image([square(10), square(20)])), 0);
-  const maximum = setup({ selectionLimits: MAXIMUM_SELECTION_LIMITS }).host;
-  assert.equal(await maximum.chooseLevel(image([square(256), square(32768)])), 1);
 });
 
 test("invalid resolution limits fail before fetching and cancelled choices reject", async () => {

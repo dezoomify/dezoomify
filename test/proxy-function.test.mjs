@@ -3,7 +3,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { onRequestOptions, onRequestPost } from "../functions/api/proxy.ts";
-import { handleProxyRequest } from "../src/server/proxy.ts";
 
 const SITE_URL = "https://dezoomify.ophir.dev/api/proxy";
 
@@ -40,7 +39,7 @@ test("happy path: relays metadata JSON with CORS and content-type", async (t) =>
   });
   assert.equal(res.status, 200);
   assert.equal(await res.text(), '{"x":1}');
-  assert.equal(res.headers.get("content-type"), "application/json");
+  assert.equal(res.headers.get("content-type"), "application/octet-stream");
   assert.equal(res.headers.get("access-control-allow-origin"), "https://dezoomify.ophir.dev");
   assert.equal(res.headers.get("cache-control"), "no-store");
   assert.equal(calls.mock.calls[0].arguments[1].method, "GET");
@@ -130,7 +129,8 @@ test("viewer HTML page (e.g. a Google Arts asset page) is relayed as metadata", 
   });
   assert.equal(res.status, 200);
   assert.match(await res.text(), /asset page/);
-  assert.equal(res.headers.get("content-type"), "text/html; charset=utf-8");
+  assert.equal(res.headers.get("content-type"), "application/octet-stream");
+  assert.equal(res.headers.get("x-content-type-options"), "nosniff");
 });
 
 test("the Pages adapter forwards Range and exposes the partial response", async (t) => {
@@ -172,63 +172,29 @@ test("successful upstream bodyless statuses remain readable empty proxy payloads
   }
 });
 
-test("transient upstream 429 is retried once and succeeds", async (t) => {
-  let calls = 0;
-  const upstream = t.mock.method(globalThis, "fetch", () => {
-    calls += 1;
-    if (calls === 1) {
-      return Promise.resolve({
-        status: 429,
-        headers: { get: () => null },
-        arrayBuffer: () => Promise.resolve(new ArrayBuffer(0)),
-      });
-    }
-    return Promise.resolve(
-      new Response('{"ok":true}', { status: 200, headers: { "content-type": "application/json" } }),
-    );
+test("upstream throttling retains Retry-After without an extra request", async (t) => {
+  const calls = mockUpstream(() => ({ status: 429, headers: { "retry-after": "120" } }), t);
+  const response = await onRequestPost({
+    request: postRequest('{"targetUrl":"https://public.test/busy.json","protocolVersion":1}'),
   });
-  const result = await handleProxyRequest(
-    {
-      method: "POST",
-      targetUrl: "https://public.test/busy.json",
-      protocolVersion: 1,
-      origin: "https://dezoomify.ophir.dev",
-    },
-    {
-      fetchUpstream: (url, init) => upstream(url, init),
-      websiteOrigin: "https://dezoomify.ophir.dev",
-      rateLimitRetryDelayMs: 1,
-    },
-  );
-  assert.equal(result.status, 200);
-  assert.equal(result.code, undefined);
-  assert.equal(upstream.mock.callCount(), 2, "exactly one retry after the 429");
+  assert.equal(response.status, 429);
+  assert.equal(response.headers.get("retry-after"), "120");
+  assert.equal(calls.mock.callCount(), 1);
 });
 
-test("persistent upstream 429 fails fast after a single retry", async (t) => {
-  const upstream = t.mock.method(globalThis, "fetch", () =>
-    Promise.resolve({
-      status: 429,
-      headers: { get: () => null },
-      arrayBuffer: () => Promise.resolve(new ArrayBuffer(0)),
-    }),
+test("the relay fetches a YAML descriptor with its original URL", async (t) => {
+  const url = "https://public.test/tiles.yaml?key=catalogue%26id%3D42&signature=example";
+  const yaml = "url_template: https://public.test/tile.png\nvariables: []";
+  const calls = mockUpstream(
+    () => ({ headers: { "content-type": "application/yaml" }, body: yaml }),
+    t,
   );
-  const result = await handleProxyRequest(
-    {
-      method: "POST",
-      targetUrl: "https://public.test/busy.json",
-      protocolVersion: 1,
-      origin: "https://dezoomify.ophir.dev",
-    },
-    {
-      fetchUpstream: (url, init) => upstream(url, init),
-      websiteOrigin: "https://dezoomify.ophir.dev",
-      rateLimitRetryDelayMs: 1,
-    },
-  );
-  assert.equal(result.status, 429);
-  assert.equal(result.code, "PROXY_RATE_LIMITED");
-  assert.equal(upstream.mock.callCount(), 2, "no unbounded retry loop");
+  const response = await onRequestPost({
+    request: postRequest(JSON.stringify({ targetUrl: url, protocolVersion: 1 })),
+  });
+  assert.equal(response.status, 200);
+  assert.equal(await response.text(), yaml);
+  assert.equal(calls.mock.calls[0].arguments[0], url);
 });
 
 test("relay exposes the post-redirect upstream URL for relative tile bases", async (t) => {

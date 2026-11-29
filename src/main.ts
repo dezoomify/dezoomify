@@ -102,7 +102,7 @@ const app = root
       resetToIdle: true,
       history: { store: historyStore, key: HISTORY_KEY_WEBSITE },
       onStart(url) {
-        window.location.hash = buildHash(url);
+        history.replaceState(null, "", buildHash(url));
         setCanvasVisible(document, false);
         preview.resetTransform(document);
       },
@@ -129,8 +129,8 @@ const app = root
         const manual = createManualSave(document);
         return {
           inputs: async (url) => [{ url }],
-          async fetchResource(request, signal) {
-            const result = await fetcher.fetchResource(request, signal);
+          async fetchResource(request, signal, _interaction, allowProxy) {
+            const result = await fetcher.fetchResource(request, signal, allowProxy);
             return {
               kind: "response",
               response: { bytes: result.bytes, final_uri: result.finalUri },

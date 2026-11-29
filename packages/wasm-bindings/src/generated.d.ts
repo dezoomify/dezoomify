@@ -796,7 +796,7 @@ export interface ViewerKrpanoShape {
     url: string;
 }
 
-export type BlockedReason = "access-required" | "blocked-ipv4" | "blocked-ipv6" | "cancelled" | "content-type" | "dns-rebinding" | "dns-rebinding-v6" | "forbidden" | "invalid-url" | "limit-exceeded" | "loopback-host" | "malformed" | "malformed-body" | "method" | "network" | "non-standard-port" | "origin" | "private-host" | "protocol-version" | "redirect-limit" | "redirect-target" | "scheme" | "signed-query" | "source-document-lost" | "throttled" | "userinfo";
+export type BlockedReason = "access-required" | "blocked-ipv4" | "blocked-ipv6" | "cancelled" | "dns-rebinding" | "dns-rebinding-v6" | "forbidden" | "invalid-url" | "limit-exceeded" | "loopback-host" | "malformed" | "malformed-body" | "method" | "network" | "non-standard-port" | "origin" | "private-host" | "protocol-version" | "redirect-limit" | "redirect-target" | "scheme" | "source-document-lost" | "throttled" | "userinfo";
 
 export type DesktopBatchItemState = { kind: "pending" } | { kind: "running" } | { kind: "prepared"; output: Output } | { kind: "saved"; result: DesktopOutput } | { kind: "failed"; error: Error } | { kind: "cancelled" };
 
@@ -823,18 +823,10 @@ export type ViewerEntry = { kind: "link"; url: string } | { kind: "loaded"; desc
 export type ViewerKrpanoShapeKind = "cube" | "cylinder" | "flat" | "sphere" | "left" | "right" | "front" | "back" | "up" | "down";
 
 
-export function hasSecretParams(url: string): boolean;
-
 /**
  * UI retry hints must use this verdict to agree with acquisition policy.
  */
 export function isRetryable(error: any): boolean;
-
-/**
- * Prefer this vocabulary when WASM is loaded; the TypeScript copy serves
- * pure callers that cannot load a runtime.
- */
-export function isSecretKey(key: string): boolean;
 
 export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
 
@@ -842,9 +834,7 @@ export interface InitOutput {
     readonly memory: WebAssembly.Memory;
     readonly applyProcessing: (a: any, b: number, c: number) => [number, number, number, number];
     readonly dezoomify: (a: any, b: any, c: any) => any;
-    readonly hasSecretParams: (a: number, b: number) => number;
     readonly isRetryable: (a: any) => [number, number, number];
-    readonly isSecretKey: (a: number, b: number) => number;
     readonly wasm_bindgen_620bae4c4ca883d3___convert__closures_____invoke___js_sys_c6d6ead578b59c8c___Function_fn_wasm_bindgen_620bae4c4ca883d3___JsValue_____wasm_bindgen_620bae4c4ca883d3___sys__Undefined___js_sys_c6d6ead578b59c8c___Function_fn_wasm_bindgen_620bae4c4ca883d3___JsValue_____wasm_bindgen_620bae4c4ca883d3___sys__Undefined_______true_: (a: number, b: number, c: any, d: any) => void;
     readonly wasm_bindgen_620bae4c4ca883d3___convert__closures_____invoke___wasm_bindgen_620bae4c4ca883d3___JsValue__core_37ee0ce0c4cd57d5___result__Result_____wasm_bindgen_620bae4c4ca883d3___JsError___true_: (a: number, b: number, c: any) => [number, number];
     readonly __wbindgen_malloc: (a: number, b: number) => number;

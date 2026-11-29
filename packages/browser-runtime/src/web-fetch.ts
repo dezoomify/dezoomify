@@ -5,7 +5,6 @@
 
 import type { ErrorTransport, Error as JobError, ResourceRequest } from "@dezoomify/wasm-bindings";
 import type { DiagnosticRecorder } from "../../shared-ui/src/diagnostics.ts";
-import { hasSignedQuery } from "../../shared-ui/src/source-url.ts";
 import { readRequestedBytes, requestedByteRange } from "./byte-range.ts";
 import { blockedReason, isJobError } from "./failure.ts";
 import { readErrorPreview, retryAfterMs } from "./response-body.ts";
@@ -16,11 +15,6 @@ import {
   REQUEST_TIMEOUT_MS,
   sleep,
 } from "./tile-policy.ts";
-
-// Signed/credential query keys gate proxy fallback: URLs whose signature would
-// break, or that carry credentials, must never be proxied. The policy lives
-// once in `packages/shared-ui/src/source-url.ts` (`hasSignedQuery`) and is
-// shared with the website proxy validator in `src/server/security.ts`.
 
 function hasCredentialHeader(headers: ResourceRequest["headers"]): boolean {
   if (!headers) return false;
@@ -53,7 +47,6 @@ export function isProxyEligible(req: ResourceRequest): { eligible: boolean; reas
     return { eligible: false, reason: "invalid-url" };
   }
   if (u.username !== "" || u.password !== "") return { eligible: false, reason: "url-userinfo" };
-  if (hasSignedQuery(req.uri)) return { eligible: false, reason: "signed-query" };
   if (isPrivateOrLocalHostname(u.hostname))
     return { eligible: false, reason: "private-local-target" };
   if (u.protocol !== "http:" && u.protocol !== "https:")
@@ -152,6 +145,7 @@ export interface WebFetcher {
   fetchResource(
     request: ResourceRequest,
     signal: AbortSignal,
+    allowProxy?: boolean,
   ): Promise<{ bytes: Uint8Array; finalUri?: string }>;
   getActiveTransport(): ErrorTransport | null;
 }
@@ -166,7 +160,6 @@ export function proxyPolicyReasonText(reason?: string): string | null {
     case "invalid-url":
     case "scheme":
     case "userinfo":
-    case "signed-query":
     case "non-standard-port":
     case "protocol-version":
     case "malformed-body":
@@ -180,8 +173,6 @@ export function proxyPolicyReasonText(reason?: string): string | null {
     case "dns-rebinding":
     case "dns-rebinding-v6":
       return "The website cannot open private or local addresses.";
-    case "content-type":
-      return "The site answered with a file type the website does not check here.";
     case "redirect-limit":
     case "redirect-target":
     case "origin":
@@ -439,9 +430,6 @@ export function createWebFetcher(deps: WebFetchDeps): WebFetcher {
     deps.diagnostics?.count("requests");
     if (!deps.proxyTransport) return { ok: false, status: 502, code: "PROXY_ERROR" };
     if (signal?.aborted) return { ok: false, status: 0, code: "TRANSPORT_CANCELLED" };
-    // Proxy admission budget lives in exactly one owner: the injected
-    // product transport (`src/proxyTransport.ts`, server limits
-    // authoritative).
     const reqId = hooks.onRequestStart();
     const combined = combineTimeout(signal, requestMs);
     try {
@@ -488,17 +476,18 @@ export function createWebFetcher(deps: WebFetchDeps): WebFetcher {
   /** Direct reads and eligible proxy fallback share one transport policy. */
   async function fetchResourceFor(
     request: ResourceRequest,
-    signal?: AbortSignal,
+    signal: AbortSignal,
+    allowProxy: boolean,
   ): Promise<{ bytes: ArrayBuffer; finalUri?: string }> {
-    if (signal?.aborted) throw cancelledFailure();
+    if (signal.aborted) throw cancelledFailure();
     const metadata = request.purpose === "metadata";
     const maxBytes = metadata ? DIRECT_METADATA_MAX_BYTES : DIRECT_TILE_MAX_BYTES;
-    if (signal?.aborted) throw cancelledFailure();
     activeTransport = "direct";
     const direct = await fetchDirect(request, signal, metadata ? metadataMs : requestMs, maxBytes);
     if (
+      allowProxy &&
       direct.outcome === "network-error" &&
-      !signal?.aborted &&
+      !signal.aborted &&
       deps.isProxyEligible(request).eligible
     ) {
       return await fetchProxiedResource(request, signal);
@@ -601,8 +590,12 @@ export function createWebFetcher(deps: WebFetchDeps): WebFetcher {
     return activeTransport;
   }
 
-  async function fetchResource(request: ResourceRequest, signal: AbortSignal) {
-    const result = await fetchResourceFor(request, signal);
+  async function fetchResource(
+    request: ResourceRequest,
+    signal: AbortSignal,
+    allowProxy = request.purpose === "metadata",
+  ) {
+    const result = await fetchResourceFor(request, signal, allowProxy);
     return { bytes: new Uint8Array(result.bytes), finalUri: result.finalUri };
   }
 

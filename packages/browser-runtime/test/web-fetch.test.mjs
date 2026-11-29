@@ -84,7 +84,7 @@ test("CORS-hidden range headers use the relay without accepting unlocated bytes"
         },
       },
     });
-    const result = await fetcher.fetchResource(input, signal);
+    const result = await fetcher.fetchResource(input, signal, true);
     assert.deepEqual([...result.bytes], [1, 2, 3, 4]);
     assert.equal(proxyCalls, 1);
   }
@@ -107,11 +107,14 @@ test("tile proxy throttling returns to Rust without a Host retry", async () => {
       },
     },
   );
-  await assert.rejects(fetcher.fetchResource(request("https://a.test/0.jpg", "tile"), signal), {
-    kind: "rate-limited",
-    transport: "metadata-proxy",
-    retry_after_ms: 3000,
-  });
+  await assert.rejects(
+    fetcher.fetchResource(request("https://a.test/0.jpg", "tile"), signal, true),
+    {
+      kind: "rate-limited",
+      transport: "metadata-proxy",
+      retry_after_ms: 3000,
+    },
+  );
   assert.equal(proxyCalls, 1);
 });
 
@@ -319,11 +322,11 @@ test("proxy policy denials stay distinct from upstream refusals", () => {
   const policy = classifyProxyFailure({
     status: 403,
     code: "PROXY_POLICY_DENIED",
-    reason: "signed-query",
+    reason: "non-standard-port",
   });
   const upstream = classifyProxyFailure({ status: 403, code: "TRANSPORT_HTTP_ERROR" });
   assert.equal(policy.kind, "policy-denied");
-  assert.equal(policy.blocked_reason, "signed-query");
+  assert.equal(policy.blocked_reason, "non-standard-port");
   assert.equal(policy.transport, "metadata-proxy");
   assert.equal(upstream.kind, "http-error");
   assert.equal(upstream.status, 403);
