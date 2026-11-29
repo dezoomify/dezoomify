@@ -13,12 +13,12 @@ when the source prevents direct access.
 
 ## Our promises
 
-The website reads public resources without your browser login. When direct
-access fails, it can use the project's helper proxy to fetch eligible public
-source resources, including description files, viewer pages, and image data.
-That helper necessarily receives the requested address; it does not receive your
-browser cookies or Authorization headers. The application's proxy code does not
-log requested source addresses.
+The website's direct fetches omit browser credentials. Display-only previews
+use ordinary browser image requests. When direct access fails, the project's
+helper proxy can fetch public description files, viewer pages, and image data.
+The proxy receives the requested address and uses its own connection. It
+receives neither browser cookies nor Authorization headers. The application's
+proxy code does not log requested source addresses.
 
 Desktop and CLI fetch from your device without using that helper. Recent-image
 history, settings, cached tiles, and diagnostic reports stay on your device.
@@ -28,9 +28,8 @@ Dezoomify does not automatically send diagnostic reports. Open **Diagnostics**
 to review the report. It can include full page and image addresses, query
 parameters, settings, and error details. These may contain sign-in tokens or
 other sensitive information.
-Review and remove sensitive details before copying, saving, or sharing a report
-or submitting the issue draft the app prepares. Do not assume reports are
-automatically sanitized.
+Review the details before sharing a report. **Report a bug on GitHub** opens a
+draft with diagnostics. Attach the full report if the draft asks for it.
 
 ## The browser extension
 

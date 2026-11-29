@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createWebFetcher, isProxyEligible } from "../packages/browser-runtime/src/web-fetch.ts";
+import { createWebFetcher } from "../packages/browser-runtime/src/web-fetch.ts";
 import { createDiagnosticRecorder } from "../packages/shared-ui/src/diagnostics.ts";
 import { createProxyTransport } from "../src/proxyTransport.ts";
 
@@ -39,7 +39,7 @@ function proxyImpl(bytes = okBytes(9)) {
     calls: 0,
     async fetchViaProxy() {
       this.calls += 1;
-      return { ok: true, status: 200, bytes: bytes.slice(0), contentType: "application/json" };
+      return { ok: true, status: 200, bytes: bytes.slice(0) };
     },
   };
 }
@@ -50,7 +50,6 @@ function webDeps({ direct, proxy }) {
   const deps = {
     fetchImpl: (...args) => direct.fetchImpl(...args),
     proxyTransport: { fetchViaProxy: (...args) => proxy.fetchViaProxy(...args) },
-    isProxyEligible: (req) => isProxyEligible(req),
     diagnostics: createDiagnosticRecorder({
       id: "fetch",
       now: () => 0,
@@ -64,16 +63,8 @@ function webDeps({ direct, proxy }) {
         return started;
       },
       onRequestEnd() {},
-      onLog() {},
       onUpdate() {},
     },
-    messages: {
-      rateLimitedBySite: "rate limited",
-      siteBusy: "busy",
-      discoveryFailed: () => "discovery failed",
-    },
-    sleepFn: async () => {},
-    randomFn: () => 0,
   };
   return { deps, attempts };
 }
@@ -93,12 +84,12 @@ test("direct is always first; proxy not called on direct success", async () => {
   );
 });
 
-test("eligible metadata failure automatically calls proxy without extra user action", async () => {
+test("a public hostname beginning with a number can use the relay", async () => {
   const direct = directCorsFail();
   const proxy = proxyImpl();
   const { deps, attempts } = webDeps({ direct, proxy });
   const fetcher = createWebFetcher(deps);
-  await fetcher.fetchResource(request("https://public.test/image.json"), attemptSignal);
+  await fetcher.fetchResource(request("https://10.images.test/info.json"), attemptSignal);
   assert.equal(direct.calls, 1);
   assert.equal(proxy.calls, 1);
   assert.equal(fetcher.getActiveTransport(), "metadata-proxy");
@@ -106,24 +97,6 @@ test("eligible metadata failure automatically calls proxy without extra user act
     attempts.map((a) => a.transport),
     ["direct", "metadata-proxy"],
   );
-});
-
-test("metadata proxy rate-limit retries once, then succeeds", async () => {
-  const direct = directCorsFail();
-  const proxy = {
-    calls: 0,
-    async fetchViaProxy() {
-      this.calls += 1;
-      if (this.calls === 1)
-        return { ok: false, status: 429, code: "PROXY_RATE_LIMITED", retryAfterMs: 0 };
-      return { ok: true, status: 200, bytes: okBytes(5), contentType: "application/json" };
-    },
-  };
-  const { deps } = webDeps({ direct, proxy });
-  const fetcher = createWebFetcher(deps);
-  const res = await fetcher.fetchResource(request("https://public.test/image.json"), attemptSignal);
-  assert.equal(proxy.calls, 2);
-  assert.ok(res.bytes.byteLength > 0, "retried bytes reach discovery");
 });
 
 test("no proxy for http-error, ineligible targets, or cancelled requests", async () => {
@@ -139,14 +112,16 @@ test("no proxy for http-error, ineligible targets, or cancelled requests", async
     );
     assert.equal(proxy.calls, 0);
   }
-  // Credential-bearing targets are ineligible: no proxy attempt is made.
-  {
+  for (const input of [
+    request("https://user:pw@public.test/x"),
+    request("https://public.test/x", "metadata", [{ name: "Authorization", value: "Bearer x" }]),
+  ]) {
     const direct = directCorsFail();
     const proxy = proxyImpl();
     const { deps } = webDeps({ direct, proxy });
     const fetcher = createWebFetcher(deps);
     await assert.rejects(
-      fetcher.fetchResource(request("https://user:pw@public.test/x"), attemptSignal),
+      fetcher.fetchResource(input, attemptSignal),
       (error) => error.kind === "network-failure",
     );
     assert.equal(proxy.calls, 0);
@@ -195,57 +170,40 @@ test("proxyTransport posts only targetUrl+protocolVersion, credentials omit, siz
       headers: { "content-type": "application/json" },
     });
   };
-  const pt = createProxyTransport(fetchImpl, { protocolVersion: 1, maxBytes: 1024 });
-  const r = await pt.fetchViaProxy(request("https://public.test/x.json"));
+  const pt = createProxyTransport(fetchImpl, 1024);
+  const r = await pt.fetchViaProxy(request("https://public.test/x.json"), attemptSignal);
   assert.equal(r.ok, true);
   assert.equal(seen.init.headers["content-type"], "application/json");
   const withAccept = await pt.fetchViaProxy(
     request("https://public.test/x.json", "metadata", [
       { name: "Accept", value: "application/json" },
     ]),
+    attemptSignal,
   );
   assert.equal(withAccept.ok, true);
   assert.equal(seen.init.headers.accept, "application/json");
-  // Credential-bearing target rejected before request.
-  let called = 0;
-  const pt2 = createProxyTransport(
-    async () => {
-      called += 1;
-      throw new Error("nope");
-    },
-    { protocolVersion: 1, maxBytes: 1024 },
-  );
-  const denied = await pt2.fetchViaProxy(request("https://user:pw@public.test/x"));
-  assert.equal(denied.ok, false);
-  assert.equal(denied.code, "PROXY_POLICY_DENIED");
-  assert.equal(called, 0);
   // Oversize mapped to budget code.
-  const pt3 = createProxyTransport(async () => new Response(new Uint8Array(2048)), {
-    protocolVersion: 1,
-    maxBytes: 1024,
-  });
-  const big = await pt3.fetchViaProxy(request("https://public.test/x.json"));
+  const pt3 = createProxyTransport(async () => new Response(new Uint8Array(2048)), 1024);
+  const big = await pt3.fetchViaProxy(request("https://public.test/x.json"), attemptSignal);
   assert.equal(big.code, "PROXY_BUDGET_EXCEEDED");
   // Cancellation.
   const ctrl = new AbortController();
   ctrl.abort();
-  const cancelled = await pt.fetchViaProxy(request("https://public.test/x.json"), {
-    signal: ctrl.signal,
-  });
+  const cancelled = await pt.fetchViaProxy(request("https://public.test/x.json"), ctrl.signal);
   assert.equal(cancelled.code, "TRANSPORT_CANCELLED");
 });
 
 test("proxyTransport loads a page with an accented URL and an escaped query value", async () => {
-  const transport = createProxyTransport(
-    async (_url, init) => {
-      const { targetUrl } = JSON.parse(init.body);
-      return targetUrl === "https://public.test/adora%C3%A7%C3%A3o?key=a%26b"
-        ? new Response("asset page")
-        : new Response(null, { status: 400 });
-    },
-    { protocolVersion: 1, maxBytes: 1024 },
+  const transport = createProxyTransport(async (_url, init) => {
+    const { targetUrl } = JSON.parse(init.body);
+    return targetUrl === "https://public.test/adora%C3%A7%C3%A3o?key=a%26b"
+      ? new Response("asset page")
+      : new Response(null, { status: 400 });
+  }, 1024);
+  const result = await transport.fetchViaProxy(
+    request("https://public.test/adoração?key=a%26b"),
+    attemptSignal,
   );
-  const result = await transport.fetchViaProxy(request("https://public.test/adoração?key=a%26b"));
   assert.equal(result.status, 200);
   assert.equal(new TextDecoder().decode(result.bytes), "asset page");
 });
@@ -253,17 +211,23 @@ test("proxyTransport loads a page with an accented URL and an escaped query valu
 test("proxyTransport surfaces Retry-After on 429 so callers can back off once", async () => {
   const withHint = createProxyTransport(
     async () => new Response(new Uint8Array([1]), { status: 429, headers: { "retry-after": "2" } }),
-    { protocolVersion: 1, maxBytes: 1024 },
+    1024,
   );
-  const hinted = await withHint.fetchViaProxy(request("https://public.test/busy.json"));
+  const hinted = await withHint.fetchViaProxy(
+    request("https://public.test/busy.json"),
+    attemptSignal,
+  );
   assert.equal(hinted.ok, false);
   assert.equal(hinted.code, "PROXY_RATE_LIMITED");
   assert.equal(hinted.retryAfterMs, 2000);
   const bare = createProxyTransport(
     async () => new Response(new Uint8Array([1]), { status: 429 }),
-    { protocolVersion: 1, maxBytes: 1024 },
+    1024,
   );
-  const unhinted = await bare.fetchViaProxy(request("https://public.test/busy.json"));
+  const unhinted = await bare.fetchViaProxy(
+    request("https://public.test/busy.json"),
+    attemptSignal,
+  );
   assert.equal(unhinted.code, "PROXY_RATE_LIMITED");
   assert.equal(unhinted.retryAfterMs, undefined);
 });
@@ -276,16 +240,16 @@ test("proxyTransport surfaces the upstream URL so proxied metadata keeps its til
         "x-proxy-upstream-url": "https://public.test/galleria_04.xml",
       },
     });
-  const pt = createProxyTransport(fetchImpl, { protocolVersion: 1, maxBytes: 1024 });
-  const r = await pt.fetchViaProxy(request("https://public.test/galleria_04.xml"));
+  const pt = createProxyTransport(fetchImpl, 1024);
+  const r = await pt.fetchViaProxy(request("https://public.test/galleria_04.xml"), attemptSignal);
   assert.equal(r.ok, true);
   assert.equal(r.finalUrl, "https://public.test/galleria_04.xml");
   // Missing header: no finalUrl, callers fall back to the requested URL.
-  const bare = createProxyTransport(async () => new Response(new Uint8Array([1])), {
-    protocolVersion: 1,
-    maxBytes: 1024,
-  });
-  const r2 = await bare.fetchViaProxy(request("https://public.test/galleria_04.xml"));
+  const bare = createProxyTransport(async () => new Response(new Uint8Array([1])), 1024);
+  const r2 = await bare.fetchViaProxy(
+    request("https://public.test/galleria_04.xml"),
+    attemptSignal,
+  );
   assert.equal(r2.ok, true);
   assert.equal(r2.finalUrl, undefined);
 });
@@ -308,7 +272,7 @@ test("proxy client forwards safe headers and preserves partial responses for eve
         },
       });
     },
-    { protocolVersion: 1, maxBytes: 2 * 1024 * 1024 },
+    2 * 1024 * 1024,
   );
   for (const purpose of ["metadata", "tile", "probe"]) {
     const result = await transport.fetchViaProxy(
@@ -317,48 +281,23 @@ test("proxy client forwards safe headers and preserves partial responses for eve
         { name: "Referer", value: "https://public.test/viewer" },
         { name: "X-Custom", value: "must-not-leave" },
       ]),
+      attemptSignal,
     );
     assert.equal(result.ok, true);
     assert.equal(result.status, 206);
-    assert.equal(result.contentType, "image/tiff");
     assert.equal(result.finalUrl, "https://public.test/final.zif");
     assert.deepEqual(new Uint8Array(result.bytes), expected);
   }
 });
 
 test("proxy client retains invalid range response causes", async () => {
-  const transport = createProxyTransport(async () => new Response("whole file"), {
-    protocolVersion: 1,
-    maxBytes: 4,
-  });
+  const transport = createProxyTransport(async () => new Response("whole file"), 4);
   const result = await transport.fetchViaProxy(
     request("https://public.test/image.zif", "tile", [{ name: "Range", value: "bytes=10-13" }]),
+    attemptSignal,
   );
   assert.equal(result.code, "TRANSPORT_NETWORK_ERROR");
   assert.match(result.preview, /expected HTTP 206/);
-});
-
-test("proxy client rejects invalid request headers and over-budget requests before admission", async () => {
-  const transport = createProxyTransport(() => assert.fail("invalid requests cannot be sent"), {
-    protocolVersion: 1,
-    maxBytes: 4,
-  });
-  for (const headers of [
-    [
-      { name: "Range", value: "bytes=0-1" },
-      { name: "range", value: "bytes=0-1" },
-    ],
-    [{ name: "Authorization", value: "Bearer secret" }],
-  ]) {
-    const result = await transport.fetchViaProxy(
-      request("https://public.test/image.zif", "probe", headers),
-    );
-    assert.equal(result.code, "PROXY_POLICY_DENIED");
-  }
-  const large = await transport.fetchViaProxy(
-    request("https://public.test/image.zif", "metadata", [{ name: "Range", value: "bytes=0-4" }]),
-  );
-  assert.equal(large.code, "PROXY_BUDGET_EXCEEDED");
 });
 
 test("ranged proxy requests preserve HTTP refusals and relay error previews", async () => {
@@ -372,14 +311,11 @@ test("ranged proxy requests preserve HTTP refusals and relay error previews", as
   ]) {
     const transport = createProxyTransport(
       async () => new Response(body, { status, headers: { "retry-after": "2" } }),
-      {
-        protocolVersion: 1,
-        maxBytes: 4,
-        rateLimiter: { acquire: async () => () => {}, reset() {} },
-      },
+      4,
     );
     const result = await transport.fetchViaProxy(
       request("https://public.test/image.zif", "probe", [{ name: "Range", value: "bytes=10-13" }]),
+      attemptSignal,
     );
     assert.equal(result.ok, false);
     assert.equal(result.status, status);

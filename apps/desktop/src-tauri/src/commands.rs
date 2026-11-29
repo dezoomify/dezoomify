@@ -10,9 +10,9 @@ pub fn source_input(source: &DesktopSource) -> Result<String, Error> {
         DesktopSource::Url { url } if is_valid_input_url(url) => Ok(url.clone()),
         DesktopSource::File { path } => {
             let file = std::path::Path::new(path);
-            if path.len() > 2048 || !file.is_absolute() {
+            if !file.is_absolute() {
                 return Err(Error::InvalidInput(
-                    "choose an absolute source file path up to 2048 bytes".into(),
+                    "choose an absolute source file path".into(),
                 ));
             }
             let metadata = std::fs::metadata(file).map_err(|error| {
@@ -38,7 +38,7 @@ pub fn source_input(source: &DesktopSource) -> Result<String, Error> {
                 })
         }
         DesktopSource::Url { .. } => Err(Error::InvalidInput(
-            "the image address must be an http(s) URL up to 2048 bytes without userinfo".into(),
+            "the image address must be an HTTP or HTTPS URL without credentials".into(),
         )),
     }
 }
@@ -57,23 +57,10 @@ pub fn is_valid_job_id(job: &str) -> bool {
         .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.')
 }
 
-/// True for http(s) input urls up to 2048 bytes without userinfo.
-pub fn is_valid_input_url(url: &str) -> bool {
-    if url.is_empty() || url.len() > 2048 {
-        return false;
-    }
-    if !(url.starts_with("http://") || url.starts_with("https://")) {
-        return false;
-    }
-    // Reject userinfo credentials embedded in the authority section.
-    if let Some(after_scheme) = url.split("://").nth(1) {
-        let authority = after_scheme.split('/').next().unwrap_or("");
-        let authority = authority.split('?').next().unwrap_or(authority);
-        if authority.contains('@') {
-            return false;
-        }
-    }
-    true
+fn is_valid_input_url(url: &str) -> bool {
+    (url.starts_with("http://") || url.starts_with("https://"))
+        && url::Url::parse(url)
+            .is_ok_and(|url| url.username().is_empty() && url.password().is_none())
 }
 
 #[cfg(test)]
@@ -81,13 +68,26 @@ mod tests {
     use super::*;
     #[test]
     fn input_validation_rejects_untrusted_authorities_and_invalid_ids() {
-        assert!(is_valid_input_url("https://example.com/image"));
+        for url in [
+            "https://example.com#page@2".to_owned(),
+            format!(
+                "https://example.com/info.json?params={}%2Bvalue",
+                "x".repeat(2500)
+            ),
+        ] {
+            assert_eq!(
+                source_input(&DesktopSource::Url { url: url.clone() }).unwrap(),
+                url
+            );
+        }
         for value in [
             "",
             "file:///etc/passwd",
+            "https://",
             "https://user:password@example.com/",
+            "https://:password@example.com/",
         ] {
-            assert!(!is_valid_input_url(value));
+            assert!(source_input(&DesktopSource::Url { url: value.into() }).is_err());
         }
         assert!(is_valid_job_id("job:desktop-1"));
         for value in ["", "job:", "job:a/b", "a"] {

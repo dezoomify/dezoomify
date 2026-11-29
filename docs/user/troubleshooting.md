@@ -24,8 +24,7 @@ fails, resolve access there first. Never share passwords, cookies, or sessions.
 ## The image appears blank, or the browser slows to a halt
 
 Use [desktop](../../apps/desktop/desktop-app.md) for images beyond browser
-limits, or CLI `--max-width` for a smaller copy. **Try maximum** attempts the
-full resolution but cannot remove browser limits. The extension has the same
+limits, or CLI `--max-width` for a smaller copy. The extension has the same
 image-size limits as the website.
 
 ## The image is visible but the browser cannot save it
@@ -50,8 +49,8 @@ jobs do not use that native disk cache; reloading stops the current run.
 
 ## The output name is rejected
 
-Use `.png`, `.jpg`/`.jpeg`, `.tif`/`.tiff`, `.zif`, `.webp`, `.avif`, or `.iiif`;
-an extensionless path creates an IIIF folder. Other extensions are rejected.
+See [CLI output options](./command-line.md#useful-options) for supported
+extensions. An extensionless path creates an IIIF folder.
 JPEG and AVIF are limited to 65,535 pixels per side and WebP to 16,383. Use PNG, TIFF,
 ZIF, or IIIF for larger dimensions. Choose an unused IIIF destination;
 `--overwrite` does not replace an existing directory.
@@ -66,27 +65,11 @@ fetch the source site's ordinary HTTP resources.
 Wait before retrying. On CLI, reduce concurrency or increase pacing with the
 options in `dezoomify --help`. Changing apps does not remove the site's limit.
 
-## The site asks you to wait a few minutes
-
-Follow [request-limit advice](#the-site-limited-requests-for-that-image) above.
-
-## The image shows but cannot be saved
-
-Follow [visible-image advice](#the-image-is-visible-but-the-browser-cannot-save-it)
-above.
-
-## Sending a signed-in image to another app asks for approval
-
-Review any proposed handoff before accepting. Desktop does not receive your
-browser credentials, so a signed-in image may still require the extension.
-See [extension data use](./browser-extension.md#what-the-extension-does-with-your-data).
-
 ## Still stuck?
 
-Open **Diagnostics** to copy or save a report or prepare an issue
-draft. Reports can contain sensitive addresses or settings: review them before
-sharing. Include the viewing page, app, error, and a screenshot in a
-[GitHub issue](https://github.com/dezoomify/dezoomify/issues).
+Open **Diagnostics** and choose **Report a bug on GitHub**. Copy or save the
+full report from **Diagnostics** if the draft asks for it. Add a screenshot
+if it helps explain what happened.
 
 ## Next steps
 

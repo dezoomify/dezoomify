@@ -290,7 +290,7 @@ test("direct acquisition shows its preview while tile responses are held", async
     await page.goto(ADDR + "/", { waitUntil: "networkidle" });
     const input = page.locator("#dz-url-input");
     await expect(input).toBeVisible();
-    const url = `${ADDR}/fetch?url=https://fixtures.test/cli/pyramid.dzi`;
+    const url = `${ADDR}/fetch?url=https://fixtures.test/cli/pyramid.dzi&fields=${"x".repeat(2500)}%2B`;
     await page.route((requestUrl) => requestUrl.href === url, (route) => {
       attempts.push("direct");
       route.continue();

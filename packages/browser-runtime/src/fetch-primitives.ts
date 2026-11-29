@@ -7,7 +7,7 @@
 // boundaries stay with the callers: the extension coordinator validates
 // resource requests, transports enforce their own credential and header
 // policies, and the injected tab operation receives pre-validated input.
-import type { RequestPurpose } from "@dezoomify/wasm-bindings";
+import type { ResourceRequest } from "@dezoomify/wasm-bindings";
 
 // Native base64 codec (Baseline 2025). The extension manifest requires
 // browsers that ship it; the atob fallback below exists only for older
@@ -32,13 +32,7 @@ export const REQUEST_HEADER_LIMITS = Object.freeze({
 });
 
 /** Headers the core may safely ask a browser fetch to forward. */
-export const CORE_REQUEST_HEADERS: readonly string[] = Object.freeze([
-  "accept",
-  "accept-language",
-  "if-modified-since",
-  "if-none-match",
-  "range",
-]);
+const CORE_REQUEST_HEADERS = ["accept", "accept-language", "range"];
 
 /** @param {unknown} value */
 export function isPublicHttpUrl(value: unknown): value is string {
@@ -109,26 +103,14 @@ export function validateRequestHeaders(
   return result;
 }
 
-/**
- * Reduce declared headers to the core forwarding allowlist.
- * @param {unknown} headers @param {RequestPurpose} purpose
- */
+/** Reduce declared headers to the forwarding allowlist. */
 export function forwardCoreHeaders(
-  headers: unknown,
-  purpose: RequestPurpose,
+  headers: ResourceRequest["headers"] = [],
 ): Record<string, string> {
   const out: Record<string, string> = {};
-  const pairs = Array.isArray(headers)
-    ? headers.map((header) => [header?.name, header?.value])
-    : Object.entries(headers && typeof headers === "object" ? headers : {});
-  for (const [rawName, rawValue] of pairs) {
-    if (typeof rawName !== "string" || typeof rawValue !== "string") continue;
-    const name = rawName.toLowerCase();
-    if (!CORE_REQUEST_HEADERS.includes(name) || /\r|\n/.test(rawName) || /\r|\n/.test(rawValue))
-      continue;
-    if ((name === "if-modified-since" || name === "if-none-match") && purpose !== "metadata")
-      continue;
-    out[name] = rawValue;
+  for (const { name, value } of headers) {
+    const key = name.toLowerCase();
+    if (CORE_REQUEST_HEADERS.includes(key) && !/[\r\n]/.test(value)) out[key] = value;
   }
   return out;
 }

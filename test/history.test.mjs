@@ -38,7 +38,7 @@ test("history derives origins", () => {
 });
 
 test("history entries keep the full address", () => {
-  const clean = "https://museum.example.org/painting/1";
+  const clean = `https://museum.example.org/painting/1?fields=${"a".repeat(2500)}%2B`;
   const entry = toHistoryEntry(clean, {
     width: 512,
     height: 512,
@@ -51,6 +51,7 @@ test("history entries keep the full address", () => {
   assert.equal(entry.width, 512);
   assert.equal(entry.format, "png");
   assert.equal(entry.at, 1700000000000);
+  assert.deepEqual(parseHistoryJson(serializeHistory([entry])), [entry]);
   assert.equal(toHistoryEntry("file:///etc/passwd", { at: 0 }), null);
   assert.equal(toHistoryEntry("not a url", { at: 0 }), null);
 });

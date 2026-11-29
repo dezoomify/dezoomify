@@ -777,8 +777,7 @@ function FailedView({
             rel="noopener"
           >
             {t("view.fail.reportBug")}
-          </a>{" "}
-          {t("view.diagnostics.signedInNote")}
+          </a>
         </p>
       ) : null}
       {discovery ? (
