@@ -224,7 +224,7 @@ export const fr = {
     "{percent} % des pixels préparés. Finalisation de l’enregistrement de l’image.",
   "view.welcome.title": "Comment fonctionne Dezoomify ?",
   "view.welcome.tiles":
-    "Certaines images en haute résolution ne sont accessibles que dans une visionneuse. Collez l’adresse de la page. Dezoomify récupère les tuiles de l’image et les assemble en un seul fichier.",
+    "Certaines images en haute résolution ne sont accessibles qu'à travers une visionneuse. Dezoomify utilise son adresse pour récupérer les fragments de l'image et reconstituer le fichier complet.",
   "view.welcome.website": "Site web",
   "view.welcome.webUse": "Enregistrer en PNG une image accessible au public.",
   "view.welcome.extensionUse": "Trouver l’image dans un onglet ouvert, même après connexion.",
