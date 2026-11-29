@@ -30,6 +30,10 @@ beside the code. Preserve user-facing help in `docs/user/` and
 `apps/desktop/desktop-app.md`; link to source or command help for changing
 inventories, values, and schemas.
 
+Use the same terms in instructions, UI text, and guides. Call the complete
+result an *image* and each section loaded by a zoomable viewer a *tile*.
+Use *tuile* in French, *Kachel* in German, and *tassello* in Italian for a tile.
+
 ## Validation
 
 Test user-observable behavior at its owning layer. Never assert source contents,

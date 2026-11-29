@@ -107,6 +107,10 @@ const en = {
   "page.nav.help": "Help",
   "page.nav.donate": "Donate",
   "page.nav.more": "More links",
+  "page.nav.extensionShort": "Extension",
+  "page.nav.desktopShort": "Desktop",
+  "page.nav.donateShort": "Donate",
+  "page.nav.moreShort": "More",
   "page.nav.donateTitle": "Help cover hosting costs",
   "page.footer.source": "Source code (GPL)",
   "page.footer.faq": "Frequently asked questions",
@@ -126,7 +130,7 @@ const en = {
   "view.diagnostics.loadFailed":
     "Could not read the full report. The available details are shown below.",
   "view.retry.title": "Download paused",
-  "view.retry.summary": "{done} of {total} image pieces downloaded.",
+  "view.retry.summary": "{done} of {total} tiles downloaded.",
   "view.retry.explanation":
     "Automatic retries were exhausted. Retry once more or cancel; no file has been saved.",
   "view.retry.retry": "Retry once more",
@@ -175,7 +179,7 @@ const en = {
     "Save images that exceed your browser’s size limits. The app can build the file as it downloads, without keeping the whole image in memory. Very large images may still need a different file format or a smaller size.",
   "view.desktop.why2Title": "Use your own connection:",
   "view.desktop.why2Body":
-    "The app gets image information and every piece of the picture directly from the source site using your internet connection. This can help when a site blocks Dezoomify’s shared server.",
+    "The app gets image information and every tile directly from the source site using your internet connection. This can help when a site blocks Dezoomify’s shared server.",
   "view.desktop.why3Title": "Choose your file format:",
   "view.desktop.why3Body":
     "Save as JPEG, PNG, TIFF, or other formats for viewing, editing, or archiving. Choose the folder where your images are saved.",
@@ -222,14 +226,14 @@ const en = {
   // Job step labels.
   "view.step.discovering": "Finding the zoomable image…",
   "view.step.preflighting": "Checking the image size…",
-  "view.step.downloading": "Downloading image pieces…",
-  "view.step.saving": "Assembling the final picture…",
+  "view.step.downloading": "Downloading tiles…",
+  "view.step.saving": "Assembling the image…",
   "view.step.contactingDetail": "Contacting the source site…",
   // Live job section.
   "view.job.techDetails": "Diagnostics",
   "view.job.manyImages": "{count} images",
   "view.job.paused": "Paused",
-  "view.job.retryingTiles": "Retrying image pieces ({count})…",
+  "view.job.retryingTiles": "Retrying tiles ({count})…",
   "view.job.waiting": "Waiting for {host}…",
   "view.job.sourceLabel": "Source",
   "view.job.pause": "Pause",
@@ -293,24 +297,27 @@ const en = {
   "view.cancel.title": "Save cancelled",
   "view.cancel.message": "The image save was stopped.",
   // Job section and share chrome.
-  "view.job.countsFull": "{current} of {total} image pieces",
+  "view.job.countsFull": "{current} of {total} tiles",
   "view.job.pixelCounts": "{current} of {total}",
   "view.job.pixels": "{count} px",
   "view.job.megapixels": "{count} Mpx",
   "view.job.gigapixels": "{count} Gpx",
   "view.job.preparation": "{percent}% of pixels prepared. Finishing the saved image.",
-  "view.job.countsActive": "{current} of {total} image pieces · {active} in progress",
-  // Recent pictures, including unsuccessful attempts.
-  "view.history.title": "Recent pictures",
-  "view.history.empty": "No recent pictures yet. Images you start appear here.",
+  "view.job.countsActive": "{current} of {total} tiles, {active} in progress",
+  "view.welcome.title": "How Dezoomify works",
+  "view.welcome.tiles":
+    "Some high-resolution images are only available through a viewer. Paste the address of the viewer page. Dezoomify retrieves the image tiles and joins them into a single file.",
+  "view.welcome.website": "Website",
+  "view.welcome.webUse": "Save a public image as a PNG in your browser.",
+  "view.welcome.extensionUse": "Find an image in an open tab, even on a signed-in page.",
+  "view.welcome.desktopUse": "Save very large images, use local files, or choose an output format.",
+  // Recent images, including unsuccessful attempts.
+  "view.history.title": "Recent images",
   "view.history.localOnly": "Kept only on this device.",
   "view.history.clear": "Clear history",
-  "view.history.source": "Source",
-  "view.history.time": "Started",
-  "view.history.size": "Size (px)",
-  "view.history.result": "Result",
+  "view.history.useAddress": "Use the address for {image}",
   "view.history.remove": "Remove",
-  "view.history.removeImage": "Remove {image} from recent pictures",
+  "view.history.removeImage": "Remove {image} from recent images",
   "view.history.status.started": "Started",
   "view.history.status.completed": "Completed",
   "view.history.status.preview": "Preview only",
@@ -324,7 +331,7 @@ const en = {
   "view.history.openFailed": "Could not open file.",
   "view.input.description":
     "Save zoomable images from museums, libraries, archives, and other websites. Paste the address of the page showing your image to get started.",
-  "view.input.placeholder": "Paste a page or image address",
+  "view.input.placeholder": "Page or image URL",
   "view.input.aria": "Address of the webpage containing your zoomable image",
   "view.input.start": "Find image",
   // Rate-limit explainers, rendered from the typed `rate-limited` failure at
@@ -370,14 +377,14 @@ const en = {
   "desktop.output.destDenied":
     "The save destination was not accepted from {host}. Choose a different file to continue.",
   "desktop.job.gone": "This job is no longer active from {host}. Start again with a fresh address.",
-  "desktop.msg.thisPicture": "this picture",
+  "desktop.msg.thisPicture": "this image",
   "desktop.msg.dimsPixels": "{a} by {b} pixels",
   "desktop.output.canvasLimit":
     "Processing this image exceeded the app’s memory limit. This limit is separate from your computer’s total RAM. Try a smaller size in the Size menu, or choose the IIIF tile folder format.",
   "view.fail.memoryLimit":
     "Processing this image exceeded the memory limit. Try a smaller image size and download it again.",
   "desktop.output.codecLimit":
-    "This picture ({dims}) is too large for {format}, which allows at most {maxSide} pixels per side. Save it as PNG instead. From {host}.",
+    "This image ({dims}) is too large for {format}, which allows at most {maxSide} pixels per side. Save it as PNG instead. From {host}.",
   "desktop.tile.failed":
     "Could not retrieve a tile from {host}. Check the source image and try again.",
   "view.discovery.none":
@@ -385,16 +392,16 @@ const en = {
   "view.discovery.noneExtension":
     "No zoomable image was found on this page. Report a bug with the diagnostics, or follow the guide to find the image address.",
   "desktop.plan.none":
-    "This picture has no usable size to save from {host}. Try a different picture or a smaller Max width.",
+    "This image has no usable size to save from {host}. Try a different image or a smaller Max width.",
   "desktop.transport.stalled": "Couldn’t reach {host}. Check your connection and try again.",
   "desktop.output.writeFail":
-    "Could not write this picture from {host}. Choose a different save destination and try again.",
+    "Could not write this image from {host}. Choose a different save destination and try again.",
   "desktop.job.cancelledMsg": "The image save was stopped. Any unfinished file was removed.",
-  "desktop.start.failed": "Could not start saving this picture from {host}. Try again.",
+  "desktop.start.failed": "Could not start saving this image from {host}. Try again.",
   "desktop.choice.failed": "That choice was not accepted. Try again.",
   "desktop.internal.error":
     "An internal Dezoomify error stopped this save from {host}. Report this bug with the diagnostics.",
-  "desktop.save.fallback": "Could not save this picture from {host}. Try again.",
+  "desktop.save.fallback": "Could not save this image from {host}. Try again.",
   "desktop.invoke.startFallback": "Could not start the job.",
   "desktop.invoke.retry": "The retry choice was rejected.",
   "desktop.cancel.note": "Save cancelled. Cleanup is done and any unfinished file was removed.",

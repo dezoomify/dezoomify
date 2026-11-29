@@ -9,7 +9,7 @@ is needed.
 
 1. Copy the address of the page showing the zoomable image.
 2. Paste it into Dezoomify and press **Find image**.
-3. Wait for the picture, then press **Save image now** to download a PNG.
+3. Wait for the image preview, then press **Save image now** to download a PNG.
 
 You can also paste a description address such as `info.json`,
 `ImageProperties.xml`, or a `.dzi` file. If nothing is found, follow
@@ -24,7 +24,7 @@ specific image or level, use the [CLI](./command-line.md).
 
 Use [CLI bulk saving](./command-line.md#saving-many-images) for a list of addresses.
 
-## Recent pictures
+## Recent images
 
 History keeps the last 20 started images on this device, including failed and
 cancelled attempts. Click an entry to fill the address field without starting.

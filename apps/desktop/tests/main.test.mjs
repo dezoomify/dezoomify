@@ -69,6 +69,8 @@ test("desktop failure preserves canonical refusal facts and diagnostic context",
   assert.equal(invocations.length, count);
   click(root.querySelector(".dz-history-remove"));
   assert.deepEqual(JSON.parse(historyStore.get("dezoomify.desktop.history.v2")), []);
+  assert.equal(root.querySelector("#dz-history"), null);
+  assert.ok(root.querySelector(".dz-welcome"));
 });
 
 test("saved history renders during slow disk checks, opens the file after retirement, and detects deletion at click time", async () => {
@@ -83,12 +85,9 @@ test("saved history renders during slow disk checks, opens the file after retire
     root.querySelector("#dz-url-input"),
     "the main input is ready while the disk check is pending",
   );
-  assert.equal(root.querySelector(".dz-history-main").textContent, invocation.request.source.url);
-  assert.equal(
-    root.querySelector("tbody tr td:nth-child(4) .dz-history-output").textContent,
-    saved.filename,
-  );
-  assert.match(root.querySelector("tbody tr").textContent, /Checking file/);
+  assert.equal(root.querySelector(".dz-history-main").title, invocation.request.source.url);
+  assert.equal(root.querySelector(".dz-history-output").textContent, saved.filename);
+  assert.match(root.querySelector("#dz-history li").textContent, /Checking file/);
   root.querySelector("#dz-url-input").value = "https://other.test/image";
   await act(async () => check.resolve("available"));
   await flush();
@@ -102,7 +101,7 @@ test("saved history renders during slow disk checks, opens the file after retire
   await flush();
   assert.equal(root.querySelector("#dz-url-input").value, "https://other.test/image");
   assert.equal(invocations.length, count);
-  assert.match(root.querySelector("tbody tr").textContent, /Deleted/);
+  assert.match(root.querySelector("#dz-history li").textContent, /Deleted/);
   assert.equal(root.querySelector(".dz-history-output").disabled, true);
   click(root.querySelector(".dz-history-main"));
   assert.equal(root.querySelector("#dz-url-input").value, invocation.request.source.url);

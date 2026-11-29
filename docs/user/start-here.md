@@ -2,7 +2,8 @@
 
 # Start here
 
-Dezoomify assembles a full image from the pieces loaded by a zoomable viewer.
+Zoomable viewers load small sections of an image called tiles. Dezoomify
+downloads the tiles and assembles them into one image you can save.
 
 ## Which app should I use?
 

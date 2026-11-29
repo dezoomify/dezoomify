@@ -13,8 +13,8 @@ body {
 /* The job and history views allocate the space below the toolbar. */
 #root.dz-main {
   flex: 1 0 auto;
-  width: min(100% - 3rem, 1080px);
-  margin: clamp(2rem, 7vh, 5rem) auto 3rem;
+  width: auto;
+  margin: clamp(2rem, 7vh, 5rem) var(--dz-workspace-inset) 3rem;
   justify-content: flex-start;
 }
 
@@ -198,17 +198,18 @@ body {
   margin-top: 1.1rem;
   padding-top: 0;
   border-top: 0;
+  container: quick-settings / inline-size;
 }
 
-#root.dz-main:has(.dz-history-section) {
+#root.dz-main:has(> .dz-card[data-view-phase="idle"]) {
   flex: 1 1 0;
-  min-height: min-content;
-  margin-block: 1.25rem 0.75rem;
+  min-height: 0;
+  margin-block: var(--dz-workspace-top) 0.75rem;
 }
 
 #dz-desktop-settings .dz-quick-options {
   display: grid;
-  grid-template-columns: minmax(160px, 1.25fr) repeat(3, minmax(120px, 1fr)) 36px;
+  grid-template-columns: minmax(0, 1fr) repeat(3, max-content) 36px;
   gap: 0.45rem;
   align-items: center;
   width: 100%;
@@ -257,9 +258,8 @@ body {
   display: none;
 }
 #dz-desktop-settings .dz-choice-selected {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 #dz-desktop-settings .dz-quick-menu {
   margin: 0;
@@ -638,7 +638,7 @@ body {
   color: var(--dz-text-muted);
 }
 
-@media (max-width: 720px) {
+@container quick-settings (max-width: 50rem) {
   #dz-desktop-settings .dz-quick-options {
     grid-template-columns: repeat(2, minmax(0, 1fr)) 36px;
   }
@@ -652,7 +652,9 @@ body {
     left: auto;
     right: 0;
   }
+}
 
+@media (max-width: 720px) {
   #dz-desktop-settings .dz-preference-row {
     grid-template-columns: 1fr;
     gap: 0.65rem;
@@ -662,7 +664,6 @@ body {
 
 @media (max-width: 680px) {
   #root.dz-main {
-    width: min(100% - 2rem, 1080px);
     margin-top: 2rem;
   }
   #dz-desktop-settings .dz-settings-summary-value {

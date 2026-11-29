@@ -156,8 +156,9 @@ describe("Dezoomify desktop window", () => {
 
   function historyStatus(expected) {
     return driver.executeScript((expected) => {
-      const row = document.querySelector(".dz-history-table tbody tr");
-      return row?.cells[3]?.textContent.trim() === expected;
+      return (
+        document.querySelector("#dz-history .dz-history-result")?.textContent.trim() === expected
+      );
     }, expected);
   }
 
@@ -224,6 +225,11 @@ describe("Dezoomify desktop window", () => {
       // loaded CI runner, and the product's own startup can block the loop.
       await driver.manage().setTimeouts({ script: 120000, pageLoad: 180000, implicit: 0 });
       await waitForDefaultOutputDirectory(driver);
+      assert.equal(
+        await driver.executeScript(() => document.activeElement?.id),
+        "dz-url-input",
+        "a fresh desktop window is ready for a pasted address",
+      );
       // The format matrix checks exact pixels, so select lossless PNG
       // explicitly rather than relying on Auto's JPEG default.
       await chooseQuickOption(driver, "Format", "PNG");

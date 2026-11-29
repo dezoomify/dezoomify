@@ -1,1 +1,29 @@
 @import "../packages/shared-ui/src/styles/theme.css";
+
+.dz-legacy-notice {
+  position: relative;
+  flex: none;
+  align-self: flex-end;
+  box-sizing: border-box;
+  width: min(20rem, calc(100% - 2rem));
+  margin: 0 1rem 1rem;
+  padding: 0.75rem 2.75rem 0.75rem 1rem;
+  border: 1px solid var(--dz-surface-border);
+  border-radius: var(--dz-radius);
+  background: var(--dz-surface-gradient);
+  box-shadow: var(--dz-surface-shadow);
+  color: var(--dz-text-primary);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  text-align: start;
+}
+
+.dz-legacy-notice p {
+  margin: 0.2rem 0 0;
+}
+
+#dz-legacy-notice-close {
+  top: 0.45rem;
+  right: 0.45rem;
+  padding: 0;
+}

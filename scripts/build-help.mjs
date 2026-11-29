@@ -3,7 +3,7 @@
 // These guides are the single source of truth: never hand-edit help/; run
 // `node scripts/build-help.mjs` after editing any page.
 // Deterministic: same inputs produce byte-identical output.
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import MarkdownIt from "markdown-it";
@@ -79,9 +79,13 @@ mdIt.renderer.rules.heading_open = (tokens, idx, options, env, self) => {
   } else if (next && next.type === "inline") {
     title = next.content;
   }
-  tokens[idx].attrSet("id", slugify(title));
-  if (defaultHeadingOpen) return defaultHeadingOpen(tokens, idx, options, env, self);
-  return self.renderToken(tokens, idx, options);
+  const id = slugify(title);
+  tokens[idx].attrSet("id", id);
+  const heading = defaultHeadingOpen
+    ? defaultHeadingOpen(tokens, idx, options, env, self)
+    : self.renderToken(tokens, idx, options);
+  // Keep published history links in both the website and desktop guides working.
+  return id === "recent-images" ? `<span id="recent-pictures"></span>${heading}` : heading;
 };
 
 const defaultLinkOpen = mdIt.renderer.rules.link_open;
@@ -102,11 +106,6 @@ mdIt.renderer.rules.link_open = (tokens, idx, options, env, self) => {
 function renderMarkdown(src, sourcePath) {
   return mdIt.render(src, { sourcePath }).trim();
 }
-
-const LOGO_SVG = readFileSync(path.join(root, "favicon.svg"), "utf8").replace(
-  "<svg ",
-  '<svg width="20" height="20" aria-hidden="true" style="vertical-align: middle;" ',
-);
 
 const pageStyle = `
     <style>
@@ -202,7 +201,7 @@ ${pageStyle}
   <body>
     <header class="dz-nav">
       <a href="../index.html" class="dz-brand" title="Online zoomable image download">
-        ${LOGO_SVG}
+        <img src="../favicon.svg" width="20" height="20" alt="" />
         <span>Dezoomify</span>
       </a>
       <nav class="dz-nav-links" aria-label="Main Navigation">
@@ -269,9 +268,7 @@ for (const { stem, source } of PAGES) {
 
 mkdirSync(outDir, { recursive: true });
 // Publish the app's actual theme beside the pages: dist/ never serves sources.
-for (const sheet of ["theme.css", "diagnostics.css"]) {
-  copyFileSync(path.join(root, "packages/shared-ui/src/styles", sheet), path.join(outDir, sheet));
-}
+cpSync(path.join(root, "packages/shared-ui/src/styles"), outDir, { recursive: true });
 
 for (const { stem, blurb } of PAGES) {
   const { title } = pageMeta.get(stem);

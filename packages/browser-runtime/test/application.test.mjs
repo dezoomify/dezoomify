@@ -387,5 +387,5 @@ test("website persists a started URL and metadata before failure, then allows pr
   assert.equal(h.calls.length, 1);
   click(h.root.querySelector(".dz-history-remove"));
   assert.deepEqual(JSON.parse(h.store.get("history")), []);
-  assert.equal(h.root.querySelector("tbody tr"), null);
+  assert.equal(h.root.querySelector(".dz-history-main"), null);
 });

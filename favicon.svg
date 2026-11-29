@@ -1,11 +1,87 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 355 355">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <title>Dezoomify</title>
   <defs>
-    <linearGradient id="dezoomify-glass" gradientUnits="userSpaceOnUse" x1="251.05606" y1="282.41232" x2="293.92065" y2="241.85672">
-      <stop offset="0" stop-color="#58a1bf"/>
-      <stop offset="1" stop-color="#a2c9de" stop-opacity="0.90588236"/>
+    <linearGradient id="grip" gradientUnits="userSpaceOnUse" x1="-17" y1="0" x2="17" y2="0">
+      <stop stop-color="#356b83"/>
+      <stop offset=".18" stop-color="#4787a0"/>
+      <stop offset=".47" stop-color="#64a9c1"/>
+      <stop offset=".72" stop-color="#aed2df"/>
+      <stop offset=".86" stop-color="#98c3d6"/>
+      <stop offset="1" stop-color="#538da7"/>
     </linearGradient>
+    <linearGradient id="ferrule">
+      <stop stop-color="#47788b"/>
+      <stop offset=".26" stop-color="#84b0c1"/>
+      <stop offset=".68" stop-color="#c4dfe9"/>
+      <stop offset="1" stop-color="#739fb2"/>
+    </linearGradient>
+    <linearGradient id="neck-shadow" gradientUnits="userSpaceOnUse" x1="0" y1="16" x2="0" y2="44">
+      <stop stop-color="#234e62" stop-opacity=".34"/>
+      <stop offset="1" stop-color="#234e62" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="rim" gradientUnits="userSpaceOnUse" x1="50" y1="14" x2="158" y2="188">
+      <stop stop-color="#e1eff2"/>
+      <stop offset=".17" stop-color="#a2c9de"/>
+      <stop offset=".39" stop-color="#74b4cd"/>
+      <stop offset=".58" stop-color="#5198b4"/>
+      <stop offset=".79" stop-color="#47849d"/>
+      <stop offset=".94" stop-color="#73a8bc"/>
+      <stop offset="1" stop-color="#bed8e2"/>
+    </linearGradient>
+    <linearGradient id="inner-lip" gradientUnits="userSpaceOnUse" x1="60" y1="24" x2="146" y2="181">
+      <stop stop-color="#568c9b"/>
+      <stop offset=".48" stop-color="#315f70"/>
+      <stop offset=".84" stop-color="#91bfcd"/>
+      <stop offset="1" stop-color="#d6e9ed"/>
+    </linearGradient>
+    <radialGradient id="glass" gradientUnits="userSpaceOnUse" cx="70" cy="34" r="168">
+      <stop stop-color="#74bac2"/>
+      <stop offset=".43" stop-color="#4ea2ad"/>
+      <stop offset=".72" stop-color="#4197a6"/>
+      <stop offset="1" stop-color="#2f7988"/>
+    </radialGradient>
+    <radialGradient id="glass-edge" gradientUnits="userSpaceOnUse" cx="103" cy="102" r="86">
+      <stop offset=".83" stop-color="#215d6a" stop-opacity="0"/>
+      <stop offset=".94" stop-color="#215d6a" stop-opacity=".05"/>
+      <stop offset="1" stop-color="#215d6a" stop-opacity=".25"/>
+    </radialGradient>
+    <linearGradient id="reflection" gradientUnits="userSpaceOnUse" x1="70" y1="16" x2="94" y2="95">
+      <stop stop-color="#f3ffff" stop-opacity=".22"/>
+      <stop offset="1" stop-color="#f3ffff" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="aperture"><circle cx="103" cy="102" r="86"/></clipPath>
+    <clipPath id="panes">
+      <path d="M15 14h77v75q0 1-1 1H15z M112 14h80v76h-79q-1 0-1-1z M15 111h76q1 0 1 1v77H15z"/>
+    </clipPath>
   </defs>
-  <path fill="#6c5353" fill-opacity="0.11594203" transform="translate(0,-698.0315)" d="M 83.710606,948.58088 A 122.13954,122.13954 0 0 1 37.901269,782.15626 122.13954,122.13954 0 0 1 204.26357,736.12113 122.13954,122.13954 0 0 1 250.52441,902.42081 122.13954,122.13954 0 0 1 84.287665,948.90728"/>
-  <path fill="#4197a6" d="m 154.32031,21.091797 0,100.894533 108.07422,0 C 256.62352,85.756403 234.66245,54.12864 202.73242,36.0625 187.83856,27.697292 171.33637,22.594244 154.32031,21.091797 Z m -30,0.900391 C 88.197456,27.781284 56.660431,49.666787 38.597656,81.480469 31.501875,94.028417 26.715096,107.74774 24.464844,121.98633 l 99.855466,0 z M 23.550781,151.98633 c 3.575842,39.19425 26.066341,74.1725 60.242188,93.6914 L 84.363281,246 c 12.398491,6.93578 25.925759,11.6245 39.957029,13.84961 l 0,-107.86328 z"/>
-  <path fill="url(#dezoomify-glass)" d="M 140.3457 8.6230469 C 56.270852 8.3744884 -10.235031 100.61646 17.734375 180.42383 C 38.056167 255.25884 129.99325 294.54279 198.59375 262.98438 C 225.21791 289.4878 251.60761 316.23724 278.37891 342.58594 C 290.08216 352.81624 307.73827 347.85209 316.35547 336.21289 C 325.52592 327.01519 338.33053 317.14224 334.73828 302.33594 C 331.18645 288.66717 318.0239 281.06875 309.24219 270.84375 C 290.84223 252.44381 272.44097 234.04254 254.04102 215.64258 C 305.83251 145.35252 264.77782 33.617236 179.82031 13.535156 C 168.29224 10.331886 156.32486 8.7030181 144.36328 8.7050781 C 143.02021 8.6541064 141.68022 8.6269922 140.3457 8.6230469 z M 149.70703 25.470703 A 115.05109 115.05109 0 0 1 201.13867 40.261719 A 115.05109 115.05109 0 0 1 244.71484 196.91016 A 115.05109 115.05109 0 0 1 88.125 240.69922 L 87.582031 240.39062 A 115.05109 115.05109 0 0 1 44.429688 83.625 A 115.05109 115.05109 0 0 1 149.70703 25.470703 z "/>
+
+  <!-- The handle sits behind the bezel, with its highlight across the shaft. -->
+  <g transform="translate(165 167) rotate(-44)">
+    <path d="M-12 0h24v12c0 3 5 6 5 12v63q0 9-9 10a80 80 0 0 1-16 0q-9-1-9-10V24c0-6 5-9 5-12z"
+          fill="url(#grip)" stroke="#3f768c" stroke-width="1.1"/>
+    <path d="M-15 16q15 4 30 0l2 8v20h-34V24z" fill="url(#neck-shadow)"/>
+    <path d="M-16 85q0 7 7 8a69 69 0 0 0 18 0q6-1 7-7" fill="none" stroke="#c2dce6" stroke-opacity=".68" stroke-width="1.1"/>
+    <path d="M-14 8q14 4 28 0l2 8q-16 4-32 0z" fill="url(#ferrule)" stroke="#547d8d" stroke-width="1"/>
+    <path d="M-15 15q15 4 30 0" fill="none" stroke="#dfedf0" stroke-width="1"/>
+  </g>
+
+  <!-- All three panes share one glass surface and one reflected light. -->
+  <g clip-path="url(#aperture)">
+    <g clip-path="url(#panes)">
+      <circle cx="103" cy="102" r="86" fill="url(#glass)"/>
+      <path d="M13 76C48 46 85 36 130 37c30 1 47 6 62 12V10H13z" fill="url(#reflection)"/>
+      <circle cx="103" cy="102" r="86" fill="url(#glass-edge)"/>
+      <path d="M16 89h75V15m22 74h79m-99 24v76" fill="none" stroke="#205e6d" stroke-opacity=".52" stroke-width="2.6"/>
+      <path d="M113.5 14v74M15 112.2h75" fill="none" stroke="#d1eeee" stroke-opacity=".76" stroke-width="1.7"/>
+      <circle cx="103" cy="104" r="85.2" fill="none" stroke="#215d6a" stroke-opacity=".36" stroke-width="2.7"/>
+    </g>
+  </g>
+  <g fill="none">
+    <circle cx="103" cy="102" r="91.6" stroke="#447589" stroke-width="11.7"/>
+    <circle cx="103" cy="101.4" r="91.2" stroke="url(#rim)" stroke-width="10.2"/>
+    <path d="M18.7 141.3a93 93 0 0 1 147.8-108.2" stroke="url(#rim)" stroke-width="1.5" stroke-linecap="round" transform="rotate(-16 103 102)"/>
+    <circle cx="103" cy="102" r="86.1" stroke="url(#inner-lip)" stroke-width="2.5"/>
+    <path d="M17.2 58.9A96 96 0 0 1 125.3 8.7" stroke="#f6ffff" stroke-opacity=".75" stroke-width="1.3" stroke-linecap="round"/>
+    <path d="M92 16.6A86.1 86.1 0 0 1 161.2 38.5" stroke="#e4f6f8" stroke-opacity=".5" stroke-width=".9" stroke-linecap="round"/>
+  </g>
 </svg>
