@@ -1,3 +1,5 @@
+@import "./diagnostics.css";
+
 /* Dezoomify Theme - Authentic Parchment Aesthetic, Spacious Layout & Tactile Controls */
 :root {
   --dz-font-sans:
@@ -1395,105 +1397,6 @@ abbr[title] {
   line-height: 1.55;
 }
 
-/* Technical Details Collapsible */
-.dz-details {
-  border: none;
-  border-top: 1px solid var(--dz-surface-border);
-  background: transparent;
-  margin-top: 1.25rem;
-  padding-top: 0.25rem;
-  position: relative;
-}
-
-.dz-copy-diagnostics {
-  position: absolute;
-  top: 0.35rem;
-  right: 0;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--dz-radius);
-  background: transparent;
-  color: var(--dz-text-muted);
-  cursor: pointer;
-  display: inline-grid;
-  place-items: center;
-}
-
-.dz-copy-diagnostics:hover {
-  color: var(--dz-text-primary);
-  background: var(--dz-btn-secondary-bg);
-}
-
-.dz-copy-diagnostics:focus-visible {
-  outline: none;
-  box-shadow: var(--dz-focus-ring);
-}
-
-.dz-copy-diagnostics svg {
-  width: 15px;
-  height: 15px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linejoin: round;
-}
-
-.dz-summary {
-  padding: 0.65rem 0;
-  font-size: 0.88rem;
-  font-weight: 500;
-  color: var(--dz-text-muted);
-  cursor: pointer;
-  user-select: none;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  list-style: none;
-  transition: color 0.15s ease;
-}
-
-.dz-summary::-webkit-details-marker {
-  display: none;
-}
-
-.dz-summary:hover {
-  color: var(--dz-text-primary);
-}
-
-.dz-summary:focus-visible {
-  outline: none;
-  box-shadow: var(--dz-focus-ring);
-  border-radius: var(--dz-radius);
-}
-
-.dz-summary-icon {
-  transition: transform 0.2s ease;
-}
-
-.dz-details[open] .dz-summary-icon {
-  transform: rotate(180deg);
-}
-
-.dz-diagnostics {
-  font-family: var(--dz-font-mono);
-  font-size: 0.84rem;
-  line-height: 1.6;
-  padding: 0.9rem 0;
-  white-space: pre;
-  overflow-x: auto;
-  overflow-wrap: normal;
-  word-break: normal;
-  color: var(--dz-text-secondary);
-  margin: 0.5rem 0;
-}
-
-.dz-diagnostics-report {
-  font-size: 0.85rem;
-  margin: 0.5rem 0;
-}
-
 /* ============================================================
    NOTICE / DISPLAY-ONLY STATE (Airy, No Nested Boxes)
    ============================================================ */
@@ -1592,9 +1495,68 @@ abbr[title] {
   margin-top: 1.25rem;
 }
 
-.dz-notice > .dz-guidance-section {
-  padding-top: 1.5rem;
-  border-top: 1px solid var(--dz-surface-border);
+.dz-failure-report,
+.dz-failure-help,
+.dz-failure-options {
+  align-self: flex-start;
+  margin: 0.75rem 0 0;
+  font-size: 0.88rem;
+}
+
+.dz-error-section .dz-notice-header {
+  gap: 0.65rem;
+}
+
+.dz-error-section .dz-notice-icon {
+  width: 1.2rem;
+  height: 1.2rem;
+  margin-top: 0.15rem;
+}
+
+.dz-error-section .dz-notice-title {
+  color: var(--dz-text-primary);
+  font-size: 1.15rem;
+  margin-bottom: 0.3rem;
+}
+
+.dz-error-section .dz-notice-message {
+  color: var(--dz-text-secondary);
+  font-size: 0.93rem;
+}
+
+.dz-error-section .dz-notice-content {
+  flex: 1;
+}
+
+.dz-failure-source {
+  display: block;
+  color: var(--dz-text-muted);
+  font-size: 0.8rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dz-error-section .dz-notice-actions {
+  gap: 0.5rem;
+  margin-top: 0.9rem;
+  margin-inline-start: 1.85rem;
+}
+
+.dz-error-section .dz-notice-actions button {
+  min-height: 34px;
+  min-width: 0;
+  padding: 0.35rem 0.85rem;
+  font-size: 0.85rem;
+}
+
+.dz-failure-options summary {
+  color: var(--dz-text-secondary);
+  cursor: pointer;
+}
+
+.dz-failure-options .dz-guidance-grid {
+  padding: 1rem 0.65rem;
 }
 
 .dz-resolution-notice {

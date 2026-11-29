@@ -169,7 +169,7 @@ for (const [id, url] of TARGETS) {
       if (tileFailedUrls.length >= 1 || appOriginTile404s.length >= 1) break;
       const state = await page.locator("#app").innerText().catch(() => "");
       const failed = state.match(
-        /Could not dezoomify|No zoomable image|could not be saved|Part of the image|TILE_FAILED/i,
+        /Download failed|No zoomable image|could not be saved|Part of the image|TILE_FAILED/i,
       );
       if (failed) {
         errorState = failed[0];

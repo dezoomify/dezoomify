@@ -898,6 +898,7 @@ export function createDesktopApplication(
       presentation,
       viewCallbacks(attempt, retry, presentation),
       {
+        product: "desktop",
         diagnosticReport: attempt.diagnostics.report(),
         sourceUrl: attempt.progress?.source_url ?? attempt.sourceText,
         ...(presentation.phase === "completed" ? { outputKey: attempt.activeHandle?.id } : {}),
