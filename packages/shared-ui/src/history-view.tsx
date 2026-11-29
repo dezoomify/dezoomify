@@ -44,7 +44,7 @@ export function HistorySection({
         {callbacks.onClearHistory ? (
           <button
             type="button"
-            className="dz-history-clear"
+            className="dz-btn-ghost"
             id="dz-history-clear"
             onClick={callbacks.onClearHistory}
           >
@@ -178,7 +178,7 @@ function RemoveHistoryButton({
   return (
     <button
       type="button"
-      className="dz-history-remove"
+      className="dz-btn-ghost dz-btn-icon dz-history-remove"
       aria-label={t("view.history.removeImage", { image: label })}
       title={t("view.history.remove")}
       onClick={(event) => {

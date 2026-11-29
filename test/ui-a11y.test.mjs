@@ -273,7 +273,7 @@ test("recent images prefill and focus the URL field without submitting, even aft
   click(button);
   assert.equal(input.value, entry.url);
   assert.equal(focused, true);
-  assert.equal(el.querySelector("#dz-btn-clear").style.display, "flex");
+  assert.equal(el.querySelector("#dz-btn-clear").hidden, false);
   input.value = "https://other.example/another-edit";
   click(button);
   assert.equal(input.value, entry.url);

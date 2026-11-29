@@ -122,6 +122,7 @@ test("the website and legacy notices link to each other and dismiss for the curr
     await expect(nav.getByRole("link", { name, exact: true })).toBeInViewport({ ratio: 1 });
   }
   const notice = page.getByRole("complementary", { name: "Vous cherchez l’ancien Dezoomify ?" });
+  await notice.scrollIntoViewIfNeeded();
   await expect(notice).toBeInViewport({ ratio: 1 });
   await notice.getByRole("link", { name: "Ouvrir l’ancienne version" }).click();
   await expect(page).toHaveURL(`${ADDR}/legacy/`);
@@ -169,6 +170,61 @@ for (const [locale, width, moreName] of [["de", 320, "Weitere Links"], ["it", 80
     }
   });
 }
+
+test.describe("touch layout", () => {
+  test.use({
+    viewport: { width: 320, height: 600 },
+    isMobile: true,
+    hasTouch: true,
+    colorScheme: "dark",
+    reducedMotion: "reduce",
+  });
+
+  test("the source, menu, and dialog controls stay reachable on a narrow phone", async ({ page }) => {
+    async function expectCenteredIcon(button) {
+      await expect(button).toBeInViewport({ ratio: 1 });
+      const target = await button.boundingBox();
+      const icon = await button.locator("svg").boundingBox();
+      expect(target.width).toBeGreaterThanOrEqual(44);
+      expect(target.height).toBe(target.width);
+      expect(icon.x + icon.width / 2).toBeCloseTo(target.x + target.width / 2, 1);
+      expect(icon.y + icon.height / 2).toBeCloseTo(target.y + target.height / 2, 1);
+    }
+
+    await page.goto(ADDR + "/");
+    const source = page.getByRole("textbox", { name: "Source" });
+    await expect(source).toBeVisible();
+    await expect(source).not.toBeFocused();
+    await source.tap();
+    await expect(source).toBeFocused();
+    await source.fill("https://fixtures.test/cli/pyramid.dzi");
+    await expectCenteredIcon(page.getByRole("button", { name: "Find image" }));
+    const clear = page.locator("#dz-btn-clear");
+    await expectCenteredIcon(clear);
+    await clear.tap();
+    await expect(source).toHaveValue("");
+    await expect(clear).toBeHidden();
+
+    const more = page.getByRole("button", { name: "More links" });
+    await expectCenteredIcon(more);
+    await more.tap();
+    const menu = page.getByRole("region", { name: "More links" });
+    await expect(menu).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
+    await expect(more).toBeFocused();
+
+    await page.setViewportSize({ width: 320, height: 420 });
+    await page.getByRole("navigation").getByRole("link", { name: "Browser extension" }).tap();
+    const dialog = page.getByRole("dialog");
+    const close = dialog.getByRole("button", { name: "Close dialog" });
+    await expectCenteredIcon(close);
+    await expect(dialog.getByRole("heading", { level: 2 })).toBeInViewport({ ratio: 1 });
+    await close.tap();
+    await expect(dialog).toBeHidden();
+    expect(await page.locator("html").evaluate((root) => root.scrollWidth - root.clientWidth)).toBe(0);
+  });
+});
 
 test("the source is ready for typing unless another control already has focus", async ({ page }) => {
   await page.goto(ADDR + "/");

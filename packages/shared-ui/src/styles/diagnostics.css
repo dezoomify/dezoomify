@@ -1,22 +1,25 @@
 .dz-details {
-  border: none;
-  border-top: 1px solid var(--dz-surface-border);
-  background: transparent;
-  margin-top: 1.25rem;
-  padding-top: 0.25rem;
-  position: relative;
+  margin-block-start: var(--dz-space-5);
+  padding-block-start: var(--dz-space-1);
 }
 
 .dz-summary {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
-  padding: 0.65rem 0.2rem;
-  font-size: 0.85rem;
+  gap: var(--dz-space-2);
+  min-block-size: var(--dz-control-size);
+  padding-block: var(--dz-space-2);
+  font-size: var(--dz-control-font);
   font-weight: 600;
   color: var(--dz-text-secondary);
+  border-radius: var(--dz-radius);
   cursor: pointer;
   list-style: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.dz-summary:active {
+  background: var(--dz-btn-secondary-hover-bg);
 }
 
 .dz-summary::-webkit-details-marker {
@@ -25,6 +28,8 @@
 
 .dz-summary::before {
   content: "";
+  flex: none;
+  margin-inline: 0.125rem;
   width: 0.4rem;
   height: 0.4rem;
   border: solid currentColor;
@@ -36,56 +41,27 @@
   transform: rotate(45deg);
 }
 
-.dz-diagnostic-tools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.25rem;
-}
-
-.dz-diagnostic-tools > :is(button, a) {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  min-height: 32px;
-  padding: 0.2rem 0.55rem;
-  border: 0;
-  border-radius: var(--dz-radius);
-  background: transparent;
-  color: var(--dz-text-secondary);
-  font: 500 0.8rem / 1.3 var(--dz-font-sans);
-  cursor: pointer;
-  text-decoration: none;
-}
-
-.dz-diagnostic-tools > :is(button, a):hover {
-  background: var(--dz-btn-secondary-hover-bg);
-  color: var(--dz-text-primary);
-}
-
-.dz-summary:focus-visible,
-.dz-diagnostic-tools > :focus-visible {
-  outline: none;
-  box-shadow: var(--dz-focus-ring);
+.dz-details > .dz-actions-row {
+  gap: 0 var(--dz-space-1);
 }
 
 .dz-diagnostics {
   font-family: var(--dz-font-mono);
   font-size: 0.84rem;
   line-height: 1.6;
-  box-sizing: border-box;
-  padding: 0.75rem 0.9rem;
+  padding: var(--dz-space-3);
   background: var(--dz-btn-secondary-bg);
-  border-inline-start: 2px solid var(--dz-surface-border);
+  border: 1px solid var(--dz-divider);
+  border-radius: var(--dz-radius);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   color: var(--dz-text-secondary);
-  margin: 0.5rem 0;
+  margin: var(--dz-space-2) 0 0;
 }
 
-.dz-diagnostics-report {
-  font-size: 0.85rem;
-  margin: 0.5rem 0;
+.dz-log {
+  max-block-size: 12rem;
+  overflow: auto;
 }
 
 /* Give an expanded failure report the space left below the recovery actions.
@@ -95,7 +71,7 @@
     height: 100dvh;
   }
 
-  .dz-main:has(.dz-error-section + .dz-details[open]) {
+  :is(.dz-main, .dz-workspace):has(.dz-error-section + .dz-details[open]) {
     margin-block: 1rem;
   }
 
@@ -104,8 +80,8 @@
     overflow: auto;
   }
 
-  .dz-main:has(.dz-error-section + .dz-details[open]),
-  .dz-main > :has(> .dz-card > .dz-error-section + .dz-details[open]),
+  :is(.dz-main, .dz-workspace):has(.dz-error-section + .dz-details[open]),
+  :is(.dz-main, .dz-workspace) > :has(> .dz-card > .dz-error-section + .dz-details[open]),
   .dz-card:has(> .dz-error-section + .dz-details[open]),
   .dz-error-section + .dz-details[open],
   .dz-error-section + .dz-details[open]::details-content {
@@ -127,7 +103,6 @@
   .dz-error-section + .dz-details[open] .dz-log {
     flex: 1 1 0;
     min-height: 6rem;
-    max-height: none;
-    overflow: auto;
+    max-block-size: none;
   }
 }

@@ -1,0 +1,111 @@
+:root {
+  --dz-space-1: 0.25rem;
+  --dz-space-2: 0.5rem;
+  --dz-space-3: 0.75rem;
+  --dz-space-4: 1rem;
+  --dz-space-5: 1.5rem;
+  --dz-control-size: 2.25rem;
+  --dz-touch-size: 2.75rem;
+  --dz-icon-size: 1.125rem;
+  --dz-control-font: 0.875rem;
+  --dz-control-inset: var(--dz-space-1);
+  --dz-control-group-radius: calc(var(--dz-radius) + var(--dz-control-inset) + 1px);
+}
+
+@media (any-pointer: coarse) {
+  :root {
+    --dz-control-size: var(--dz-touch-size);
+  }
+}
+
+:where(a, button, input, summary) {
+  touch-action: manipulation;
+}
+
+:where(:focus-visible) {
+  outline: 2px solid var(--dz-link-color);
+  outline-offset: 2px;
+}
+
+:is(.dz-btn-tactile, .dz-btn-secondary, .dz-btn-ghost) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--dz-space-2);
+  min-inline-size: var(--dz-control-size);
+  min-block-size: var(--dz-control-size);
+  max-inline-size: 100%;
+  padding: var(--dz-space-2) var(--dz-space-3);
+  border: 1px solid transparent;
+  border-radius: var(--dz-radius);
+  background: transparent;
+  color: var(--dz-text-secondary);
+  font: 550 var(--dz-control-font) / 1.25 var(--dz-font-sans);
+  text-align: center;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+:is(.dz-btn-tactile, .dz-btn-secondary, .dz-btn-ghost) > svg {
+  inline-size: var(--dz-icon-size);
+  block-size: var(--dz-icon-size);
+  flex: none;
+}
+
+.dz-btn-tactile {
+  background: var(--dz-btn-gradient);
+  color: var(--dz-btn-text);
+  border-color: var(--dz-btn-border);
+}
+
+.dz-btn-secondary {
+  background: var(--dz-btn-secondary-bg);
+  color: var(--dz-text-primary);
+}
+
+:is(.dz-btn-secondary, .dz-btn-ghost):is(:hover, :active):not(:disabled),
+.dz-btn-ghost[popovertarget]:has(+ :popover-open) {
+  background: var(--dz-btn-secondary-hover-bg);
+  color: var(--dz-text-primary);
+}
+
+.dz-btn-tactile:is(:hover, :active):not(:disabled) {
+  background: var(--dz-btn-hover-gradient);
+  border-color: var(--dz-btn-hover-border);
+}
+
+:is(.dz-btn-tactile, .dz-btn-secondary, .dz-btn-ghost):disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.dz-btn-icon {
+  flex: none;
+  inline-size: var(--dz-control-size);
+  block-size: var(--dz-control-size);
+  padding: 0;
+}
+
+.dz-visually-hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.dz-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--dz-space-2);
+  min-inline-size: 0;
+}
+
+.dz-section-divider {
+  border-block-start: 1px solid var(--dz-divider);
+  padding-block-start: var(--dz-space-4);
+}
