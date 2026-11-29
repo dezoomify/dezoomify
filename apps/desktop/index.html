@@ -8,8 +8,7 @@
       content="default-src 'self'; img-src 'self' data: blob:; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' http://localhost:*; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
     />
     <title>Dezoomify</title>
-    <link rel="icon" type="image/svg+xml" href="../../favicon.svg" />
-    <link rel="alternate icon" type="image/png" href="../../favicon.png" />
+    <link rel="icon" type="image/png" href="./src-tauri/icons/128x128.png" />
     <!-- Keep styles as document resources. Tauri's WebKit CSP permits these
          reliably in development, unlike Vite's runtime-injected style tags. -->
     <link rel="stylesheet" href="/src/theme.css" />
@@ -18,7 +17,7 @@
   <body>
     <header class="dz-nav dz-workspace-nav">
       <div class="dz-brand">
-        <img src="../../favicon.svg" width="24" height="24" alt="" />
+        <img src="./src-tauri/icons/128x128.png" width="24" height="24" alt="" />
         <span>Dezoomify</span>
       </div>
       <div id="dz-help-navigation"></div>

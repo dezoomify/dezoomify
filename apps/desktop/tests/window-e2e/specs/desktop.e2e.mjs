@@ -118,6 +118,18 @@ async function chooseQuickOption(driver, label, value) {
     By.xpath(`//fieldset[@aria-label="${label}"]//button[span[1]="${value}"]`),
   );
   assert.equal(await choice.isDisplayed(), true);
+  const { menuFits, receivesClick } = await driver.executeScript((button) => {
+    const menu = button.closest("fieldset").getBoundingClientRect();
+    const menuFits = menu.left >= 0 && menu.right <= document.documentElement.clientWidth;
+    button.scrollIntoView({ block: "nearest", inline: "nearest" });
+    const { left, top, width, height } = button.getBoundingClientRect();
+    const receivesClick = button.contains(
+      document.elementFromPoint(left + width / 2, top + height / 2),
+    );
+    return { menuFits, receivesClick };
+  }, choice);
+  assert.ok(menuFits, `${label} menu fits horizontally in the window`);
+  assert.ok(receivesClick, `${label} option ${value} is unobstructed`);
   await choice.click();
   await driver.wait(
     async () =>
@@ -325,6 +337,8 @@ describe("Dezoomify desktop window", () => {
       30000,
       "saved file history",
     );
+    await chooseQuickOption(driver, "Size", "Full resolution");
+    await chooseQuickOption(driver, "Network", "Automatic");
     const title = await driver.findElement(By.css(".dz-history-output"));
     assert.equal(await title.getText(), path.basename(outputs[0]));
     assert.equal(await title.isEnabled(), true);
