@@ -216,9 +216,9 @@ ${pageStyle}
         <span>Dezoomify</span>
       </a>
       <nav class="dz-nav-links" aria-label="Main Navigation">
-        <a href="../index.html" class="dz-nav-link">Dezoomify</a>
-        <a href="index.html" class="dz-nav-link help-link" aria-current="page" title="Help &amp; documentation">Help</a>
-        <a href="https://github.com/sponsors/lovasoa/" class="dz-nav-link donate" target="_blank" rel="noopener" title="Support hosting costs">Donate</a>
+        <a href="../index.html" class="dz-btn-ghost">Dezoomify</a>
+        <a href="index.html" class="dz-btn-ghost help-link" aria-current="page" title="Help &amp; documentation">Help</a>
+        <a href="https://github.com/sponsors/lovasoa/" class="dz-btn-ghost donate" target="_blank" rel="noopener" title="Support hosting costs">Donate</a>
       </nav>
     </header>
 

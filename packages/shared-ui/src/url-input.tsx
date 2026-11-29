@@ -1,5 +1,6 @@
 import type { ReactElement, SubmitEvent } from "react";
 import { useEffect, useRef, useState } from "react";
+import { CloseIcon } from "./close-icon.tsx";
 import { t } from "./i18n.ts";
 
 /** The canonical URL entry and submit control used by graphical products. */
@@ -19,7 +20,12 @@ export function UrlInput({
     // A launch URL can replace the idle form with a job in the same turn.
     queueMicrotask(() => {
       const input = inputRef.current;
-      if (input && input.ownerDocument.activeElement === input.ownerDocument.body) {
+      if (!input) return;
+      const doc = input.ownerDocument;
+      if (
+        doc.activeElement === doc.body &&
+        !doc.defaultView?.matchMedia?.("(any-pointer: coarse)").matches
+      ) {
         input.focus({ preventScroll: true });
       }
     });
@@ -38,7 +44,7 @@ export function UrlInput({
     if (input && selection) {
       input.value = selection.url;
       setHasValue(true);
-      input.focus();
+      input.focus({ preventScroll: true });
     }
   }, [selection]);
 
@@ -64,14 +70,14 @@ export function UrlInput({
         >
           <path d="m10 14 4-4m-6 2-2 2a3.5 3.5 0 0 0 5 5l3-3m2-4 2-2a3.5 3.5 0 0 0-5-5l-3 3" />
         </svg>
-        <span>{t("view.job.sourceLabel")}</span>
+        <span className="dz-visually-hidden">{t("view.job.sourceLabel")}</span>
       </label>
       <div className="dz-input-wrapper" data-dz-anchor="address">
         <input
           ref={inputRef}
           type="url"
           id="dz-url-input"
-          className="dz-input"
+          className="dz-url-field"
           placeholder={t("view.input.placeholder")}
           required
           defaultValue={initialUrl ?? ""}
@@ -79,11 +85,11 @@ export function UrlInput({
         />
         <button
           type="button"
-          className="dz-input-clear"
+          className="dz-btn-ghost dz-btn-icon"
           id="dz-btn-clear"
           title={t("view.idle.clearTitle")}
           aria-label={t("view.idle.clearTitle")}
-          style={{ display: hasValue ? "flex" : "none" }}
+          hidden={!hasValue}
           onClick={() => {
             const input = inputRef.current;
             if (!input) return;
@@ -92,22 +98,16 @@ export function UrlInput({
             input.focus();
           }}
         >
-          <svg
-            aria-hidden="true"
-            width="14"
-            height="14"
-            viewBox="0 0 16 16"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-          >
-            <path d="m4 4 8 8m0-8-8 8" />
-          </svg>
+          <CloseIcon />
         </button>
       </div>
       <div className="dz-button-row">
-        <button type="submit" className="dz-btn-tactile" title={t("view.input.start")}>
+        <button
+          type="submit"
+          className="dz-btn-tactile dz-source-submit"
+          aria-label={t("view.input.start")}
+          title={t("view.input.start")}
+        >
           <span>{t("view.input.start")}</span>
           <svg
             aria-hidden="true"

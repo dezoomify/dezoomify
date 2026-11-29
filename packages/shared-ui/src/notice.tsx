@@ -67,7 +67,7 @@ export function Notice({
 }
 
 export function NoticeActions({ className = "", ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <div {...props} className={`dz-actions-row dz-notice-actions ${className}`} />;
+  return <div {...props} className={`dz-actions-row ${className}`} />;
 }
 
 export function NoticeAction({

@@ -396,10 +396,6 @@ test("extension entry identifies the product and offers stop and diagnostics dur
   assert.equal(card.querySelector("h1"), null);
   const stopBtn = card.querySelector("#dz-btn-cancel");
   assert.ok(stopBtn, "stop button exists on the progress rail");
-  assert.ok(
-    stopBtn.classList.contains("dz-progress-control"),
-    "stop button uses compact rail-control styling",
-  );
   const copyBtn = card.querySelector("#dz-btn-copy-diagnostics");
   assert.ok(copyBtn, "technical details include a diagnostics copy control");
 

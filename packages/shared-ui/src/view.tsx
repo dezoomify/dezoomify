@@ -7,6 +7,7 @@ import { flushSync } from "react-dom";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import type { JobActivity } from "./activity.ts";
+import { CloseIcon } from "./close-icon.tsx";
 import { canRetry, causeOf, isDiscoveryFailure, plainMessageFor } from "./failure.ts";
 import { HistorySection } from "./history-view.tsx";
 import type { Presentation, ResolutionChoice } from "./presentation.ts";
@@ -119,7 +120,7 @@ function ResolutionNotice({
   return (
     <Notice
       id="dz-resolution-notice"
-      className="dz-resolution-notice"
+      className="dz-resolution-notice dz-section-divider"
       tone="warning"
       title={t("view.resolution.title")}
       message={t("view.resolution.sizes", {
@@ -430,9 +431,7 @@ function JobView({
       <div className="dz-progress-header">
         <span className="dz-progress-status" data-dz-anchor="heading">
           <span className="dz-pulse" aria-hidden="true" />
-          <span className="dz-progress-step-text" id="dz-job-step-text">
-            {d.step}
-          </span>
+          <span id="dz-job-step-text">{d.step}</span>
           {d.detail ? (
             <span className="dz-progress-step-detail" id="dz-job-step-detail">
               {d.detail}
@@ -448,7 +447,7 @@ function JobView({
           {acquisitionControls && togglePause && (
             <button
               type="button"
-              className="dz-progress-control"
+              className="dz-btn-secondary dz-btn-icon"
               id={d.paused ? "dz-btn-resume" : "dz-btn-pause"}
               aria-label={pauseLabel}
               title={pauseLabel}
@@ -459,14 +458,14 @@ function JobView({
           )}
           <button
             type="button"
-            className="dz-progress-control dz-stop-control"
+            className="dz-btn-secondary dz-btn-icon"
             id="dz-btn-cancel"
             aria-label={t("view.job.stopReturn")}
             title={t("view.job.stopReturn")}
             onClick={() => callbacks.onCancel()}
           >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <rect x="6" y="6" width="12" height="12" />
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <rect x="6" y="6" width="12" height="12" rx="1" />
             </svg>
           </button>
         </div>
@@ -901,7 +900,10 @@ function SharedView({
       </>
     );
   return (
-    <div className="dz-card" data-view-phase={phase}>
+    <div
+      className={ctx?.product === "extension" ? "dz-card dz-view--panel" : "dz-card"}
+      data-view-phase={phase}
+    >
       {phase === "idle" ? <IdleView callbacks={callbacks} ctx={ctx} options={options} /> : null}
       {phase === "job" ? (
         <JobView
@@ -1005,7 +1007,7 @@ function ModalCard({
           'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), [tabindex="0"]',
         ) ?? [],
       );
-    (focusable()[0] ?? dialog.current)?.focus();
+    (focusable()[0] ?? dialog.current)?.focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => {
       if (dialog.current?.parentElement?.inert) return;
       if (e.key === "Escape") onClose();
@@ -1026,23 +1028,27 @@ function ModalCard({
       aria-labelledby="dz-modal-title"
     >
       <div className="dz-modal-card dz-dialog-surface">
-        {showClose ? (
-          <button
-            type="button"
-            className="dz-modal-close"
-            aria-label={t("view.modal.closeDialog")}
-            title={t("view.modal.closeTitle")}
-            onClick={onClose}
-          >
-            ×
-          </button>
-        ) : null}
-        <h2 id="dz-modal-title" className="dz-modal-title">
-          {title}
-        </h2>
-        {subtitle ? <p className="dz-modal-subtitle">{subtitle}</p> : null}
-        <div className="dz-modal-body">{body}</div>
-        {actions ? <div className="dz-modal-actions">{actions}</div> : null}
+        <div className="dz-modal-header">
+          <h2 id="dz-modal-title" className="dz-modal-title">
+            {title}
+          </h2>
+          {showClose ? (
+            <button
+              type="button"
+              className="dz-btn-ghost dz-btn-icon dz-modal-close"
+              aria-label={t("view.modal.closeDialog")}
+              title={t("view.modal.closeTitle")}
+              onClick={onClose}
+            >
+              <CloseIcon />
+            </button>
+          ) : null}
+        </div>
+        <div className="dz-modal-content">
+          {subtitle ? <p className="dz-modal-subtitle">{subtitle}</p> : null}
+          <div className="dz-modal-body">{body}</div>
+          {actions ? <div className="dz-modal-actions">{actions}</div> : null}
+        </div>
       </div>
     </div>
   );
@@ -1170,7 +1176,7 @@ function DesktopDownloadLinks({ hints }: { hints?: PlatformHints }) {
           <li key={platform}>
             <a
               href={`${RELEASES_URL}/download/dezoomify-desktop.${extension}`}
-              className={platform === preferred ? "dz-btn-tactile dz-handoff-download" : undefined}
+              className={platform === preferred ? "dz-btn-tactile" : undefined}
             >
               {t(`view.desktop.download.${platform}`)}
             </a>
@@ -1366,7 +1372,12 @@ export function showExtensionGuidance(hostDocument: Document, invoker?: HTMLElem
       body={
         <>
           <div className="dz-modal-stores">
-            <a href={CHROME_STORE_URL} target="_blank" rel="noopener" className="dz-btn-store">
+            <a
+              href={CHROME_STORE_URL}
+              target="_blank"
+              rel="noopener"
+              className="dz-btn-secondary dz-btn-store"
+            >
               <svg
                 width="24"
                 height="24"
@@ -1387,7 +1398,12 @@ export function showExtensionGuidance(hostDocument: Document, invoker?: HTMLElem
                 <div style={storeNameStyle}>{t("view.ext.chromeStore")}</div>
               </div>
             </a>
-            <a href={FIREFOX_STORE_URL} target="_blank" rel="noopener" className="dz-btn-store">
+            <a
+              href={FIREFOX_STORE_URL}
+              target="_blank"
+              rel="noopener"
+              className="dz-btn-secondary dz-btn-store"
+            >
               <svg
                 width="24"
                 height="24"

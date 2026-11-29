@@ -212,7 +212,7 @@ export function DiagnosticDetails({
   }
   return (
     <details
-      className="dz-details"
+      className="dz-details dz-section-divider"
       data-dz-anchor="diagnostics"
       onToggle={(event) => {
         if (event.currentTarget.open) void load();
@@ -220,10 +220,11 @@ export function DiagnosticDetails({
     >
       <summary className="dz-summary">{t("view.job.techDetails")}</summary>
       {shown.context.product === "extension" ? <p>{t("view.diagnostics.signedInNote")}</p> : null}
-      <div className="dz-diagnostic-tools">
+      <div className="dz-actions-row">
         {callbacks.onCopyDiagnostics ? (
           <button
             type="button"
+            className="dz-btn-ghost"
             id="dz-btn-copy-diagnostics"
             onClick={async () => {
               try {
@@ -241,6 +242,7 @@ export function DiagnosticDetails({
         {callbacks.onSaveDiagnostics ? (
           <button
             type="button"
+            className="dz-btn-ghost"
             onClick={async () => {
               try {
                 await callbacks.onSaveDiagnostics?.(await load());
@@ -253,7 +255,12 @@ export function DiagnosticDetails({
             {t("view.diagnostics.save")}
           </button>
         ) : null}
-        <a href={diagnosticIssueUrl(shown, error)} target="_blank" rel="noopener">
+        <a
+          className="dz-btn-ghost"
+          href={diagnosticIssueUrl(shown, error)}
+          target="_blank"
+          rel="noopener"
+        >
           <ToolIcon name="external" />
           {t("view.fail.reportBug")}
         </a>

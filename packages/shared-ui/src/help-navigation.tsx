@@ -32,21 +32,16 @@ function HelpNavigation({ website }: { website: boolean }) {
         type="button"
         ref={trigger}
         popoverTarget={id}
-        className="dz-help-trigger"
+        className={website ? "dz-btn-ghost dz-btn-icon" : "dz-btn-ghost"}
         aria-label={label}
         title={label}
       >
         {website ? (
-          <>
-            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="currentColor">
-              <circle cx="3" cy="9" r="1.5" />
-              <circle cx="9" cy="9" r="1.5" />
-              <circle cx="15" cy="9" r="1.5" />
-            </svg>
-            <span className="dz-nav-short" aria-hidden="true">
-              {t("page.nav.moreShort")}
-            </span>
-          </>
+          <svg aria-hidden="true" viewBox="0 0 18 18" fill="currentColor">
+            <circle cx="3" cy="9" r="1.5" />
+            <circle cx="9" cy="9" r="1.5" />
+            <circle cx="15" cy="9" r="1.5" />
+          </svg>
         ) : (
           <>
             {label}
@@ -64,15 +59,16 @@ function HelpNavigation({ website }: { website: boolean }) {
       </button>
       <section id={id} ref={panel} popover="auto" aria-label={label} className="dz-help-links">
         {!website && (
-          <a href="./help/" onClick={dismiss}>
+          <a className="dz-btn-ghost" href="./help/" onClick={dismiss}>
             {t("page.nav.help")}
           </a>
         )}
-        <a href="./help/troubleshooting.html" onClick={dismiss}>
+        <a className="dz-btn-ghost" href="./help/troubleshooting.html" onClick={dismiss}>
           {t("page.footer.faq")}
         </a>
         <hr />
         <a
+          className="dz-btn-ghost"
           href="https://github.com/dezoomify/dezoomify"
           target="_blank"
           rel="noopener"
@@ -82,6 +78,7 @@ function HelpNavigation({ website }: { website: boolean }) {
         </a>
         {!website && (
           <a
+            className="dz-btn-ghost"
             href="https://github.com/sponsors/lovasoa/"
             target="_blank"
             rel="noopener"
@@ -90,10 +87,10 @@ function HelpNavigation({ website }: { website: boolean }) {
             {t("page.nav.donate")}
           </a>
         )}
-        <a href="./privacy.html" onClick={dismiss}>
+        <a className="dz-btn-ghost" href="./privacy.html" onClick={dismiss}>
           {t("page.footer.privacy")}
         </a>
-        <a href="./terms.html" onClick={dismiss}>
+        <a className="dz-btn-ghost" href="./terms.html" onClick={dismiss}>
           {t("page.footer.terms")}
         </a>
       </section>

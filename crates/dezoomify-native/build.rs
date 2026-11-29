@@ -5,6 +5,7 @@ fn main() {
     for input in [
         "build.rs",
         "viewer",
+        "../../packages/shared-ui/src/styles",
         "../../scripts/build-iiif-viewer.mjs",
         "../../pnpm-lock.yaml",
     ] {

@@ -44,7 +44,8 @@ for (const reducedMotion of ["no-preference", "reduce"]) {
       const ctx = {
         diagnosticReport: createDiagnosticRecorder({ id: "motion", now: () => 0 }).report(),
       };
-      const render = (presentation) => renderView(root, presentation, {}, ctx);
+      const callbacks = { onReset: () => {} };
+      const render = (presentation) => renderView(root, presentation, callbacks, ctx);
       const progress = (completed) =>
         presentProgress({ phase: "acquisition", completed, total: 10 });
       function measure() {
