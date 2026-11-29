@@ -25,7 +25,7 @@ function render(el, presentation, callbacks, ctx) {
     renderView(
       el,
       presentation,
-      { onCopyDiagnostics() {}, ...callbacks },
+      { onCopyText() {}, ...callbacks },
       { diagnosticReport: d.report(), ...ctx },
     ),
   );
@@ -573,13 +573,15 @@ test("desktop handoff shows and copies the discovered URL, handles failure and u
   );
   assert.equal(dialog.querySelector("input").value, source);
   assert.ok(dialog.querySelector("label").textContent.includes("Paste"));
-  const copy = dialog.querySelector(".dz-btn-secondary");
+  const copy = dialog.querySelector('button[aria-label="Copy address"]');
   await act(async () => click(copy));
   assert.equal(copied, source);
+  assert.match(copy.title, /Address copied/);
   assert.match(dialog.querySelector('[role="status"]').textContent, /Address copied/);
   rejectCopy = true;
   await act(async () => click(copy));
   assert.match(dialog.querySelector('[role="alert"]').textContent, /copy it manually/);
+  assert.equal(copy.title, "Copy address");
   assert.equal(dialog.querySelector("input").value, source);
   click(dialog.querySelector(".dz-modal-close"));
   assert.equal(document.querySelector('[role="dialog"]'), null);

@@ -18,8 +18,7 @@ export interface ViewCallbacks {
   onRemoveHistory?(entry: HistoryEntry): void;
   onOpenHistory?(entry: HistoryEntry): Promise<void>;
   onOpenExternalLink?(url: string): void;
-  onCopyDiagnostics?(text: string): void | Promise<void>;
-  onCopyText?(text: string): Promise<void>;
+  onCopyText?(text: string): void | Promise<void>;
   onSaveDiagnostics?(report: DiagnosticReport): void | Promise<void>;
   onLoadDiagnostics?(): Promise<DiagnosticReport>;
   onClearHistory?(): void;

@@ -784,7 +784,7 @@ export function createDesktopApplication(
       ...(retry
         ? { onRetryChoice: (choice: RetryChoice) => answerRetry(attempt, retry, choice) }
         : {}),
-      onCopyDiagnostics: copyDiagnosticText,
+      onCopyText: copyDiagnosticText,
       onSaveDiagnostics: saveDiagnosticReport,
       async onLoadDiagnostics() {
         const local = attempt.diagnostics.report();

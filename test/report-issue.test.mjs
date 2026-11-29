@@ -105,24 +105,35 @@ test("issue labels use composed structured errors and do not infer bugs from pro
   r.outcome.fields = { "error.kind": "write-failed" };
   assert.equal(labels(), "unconfirmed,desktop,output");
 });
-test("failed clipboard leaves selectable report and never claims success", async () => {
+test("failed clipboard leaves selectable diagnostics and a retry copies the report", async () => {
   const el = makeContainer();
   const root = createRoot(el);
   onCleanup(() => root.unmount());
+  let rejectCopy = true;
+  let copied;
   act(() =>
     root.render(
       createElement(DiagnosticDetails, {
         report: report(),
         callbacks: {
-          onCopyDiagnostics: async () => {
-            throw Error("denied");
+          onCopyText: async (text) => {
+            if (rejectCopy) throw Error("denied");
+            copied = text;
           },
         },
       }),
     ),
   );
-  await act(async () => click(el.querySelector("button")));
+  const copy = el.querySelector('button[aria-label="Copy diagnostics"]');
+  await act(async () => click(copy));
   assert.match(el.querySelector('[role="alert"]').textContent, /Could not copy/);
-  assert.equal(el.querySelector('[role="status"]'), null);
+  assert.equal(el.querySelector('[role="status"]').textContent, "");
+  assert.equal(copy.title, "Copy diagnostics");
   assert.match(el.querySelector("pre").textContent, /challenge/);
+
+  rejectCopy = false;
+  await act(async () => click(copy));
+  assert.equal(copied, el.querySelector("pre").textContent);
+  assert.equal(el.querySelector('[role="alert"]'), null);
+  assert.match(el.querySelector('[role="status"]').textContent, /Copied/);
 });

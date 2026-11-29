@@ -46,22 +46,22 @@
 }
 
 .dz-diagnostics {
-  font-family: var(--dz-font-mono);
-  font-size: 0.84rem;
-  line-height: 1.6;
-  padding: var(--dz-space-3);
   background: var(--dz-btn-secondary-bg);
-  border: 1px solid var(--dz-divider);
-  border-radius: var(--dz-radius);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  color: var(--dz-text-secondary);
-  margin: var(--dz-space-2) 0 0;
+  border-color: var(--dz-divider);
+  margin-block-start: var(--dz-space-2);
 }
 
 .dz-log {
+  margin: 0;
+  padding: var(--dz-space-2);
   max-block-size: 12rem;
   overflow: auto;
+  font-family: var(--dz-font-mono);
+  font-size: 0.84rem;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--dz-text-secondary);
 }
 
 /* Give an expanded failure report the space left below the recovery actions.
@@ -100,9 +100,13 @@
     flex: 0 0 auto;
   }
 
-  .dz-error-section + .dz-details[open] .dz-log {
+  .dz-error-section + .dz-details[open] .dz-diagnostics {
+    align-items: stretch;
     flex: 1 1 0;
     min-height: 6rem;
+  }
+
+  .dz-error-section + .dz-details[open] .dz-log {
     max-block-size: none;
   }
 }

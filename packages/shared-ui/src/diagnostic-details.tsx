@@ -1,5 +1,6 @@
 import type { Error as JobError } from "@dezoomify/wasm-bindings";
 import { useState } from "react";
+import { CopyableText } from "./copyable-text.tsx";
 import { type DiagnosticReport, diagnosticFields, formatDiagnosticReport } from "./diagnostics.ts";
 import { plainMessageFor } from "./failure.ts";
 import { t } from "./i18n.ts";
@@ -162,7 +163,6 @@ function fitIssueBody(
 }
 
 const toolPaths = {
-  copy: "M8 6V4h11v13h-3M5 8h10v13H5z",
   save: "M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4",
   external: "M14 4h6v6m0-6L10 14m1-8H5v13h13v-6",
 };
@@ -195,8 +195,8 @@ export function DiagnosticDetails({
   error?: JobError;
 }) {
   const [loaded, setLoaded] = useState<DiagnosticReport>();
-  const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
   const [loadFailed, setLoadFailed] = useState(false);
+  const { onCopyText } = callbacks;
   const shown = loaded ?? report;
   async function load(): Promise<DiagnosticReport> {
     if (!callbacks.onLoadDiagnostics) return report;
@@ -221,24 +221,6 @@ export function DiagnosticDetails({
       <summary className="dz-summary">{t("view.job.techDetails")}</summary>
       {shown.context.product === "extension" ? <p>{t("view.diagnostics.signedInNote")}</p> : null}
       <div className="dz-actions-row">
-        {callbacks.onCopyDiagnostics ? (
-          <button
-            type="button"
-            className="dz-btn-ghost"
-            id="dz-btn-copy-diagnostics"
-            onClick={async () => {
-              try {
-                await callbacks.onCopyDiagnostics?.(formatDiagnosticReport(await load()));
-                setCopyState("copied");
-              } catch {
-                setCopyState("failed");
-              }
-            }}
-          >
-            <ToolIcon name="copy" />
-            {t("desktop.copy.diagnostics")}
-          </button>
-        ) : null}
         {callbacks.onSaveDiagnostics ? (
           <button
             type="button"
@@ -265,12 +247,19 @@ export function DiagnosticDetails({
           {t("view.fail.reportBug")}
         </a>
       </div>
-      {copyState === "copied" ? <p role="status">{t("desktop.copy.copied")}</p> : null}
-      {copyState === "failed" ? <p role="alert">{t("view.diagnostics.copyFailed")}</p> : null}
       {loadFailed ? <p role="alert">{t("view.diagnostics.loadFailed")}</p> : null}
-      <pre className="dz-diagnostics dz-log" id="dz-job-diagnostics">
-        {formatDiagnosticReport(shown)}
-      </pre>
+      <CopyableText
+        className="dz-diagnostics"
+        buttonId="dz-btn-copy-diagnostics"
+        label={t("desktop.copy.diagnostics")}
+        copiedMessage={t("desktop.copy.copied")}
+        failedMessage={t("view.diagnostics.copyFailed")}
+        onCopy={onCopyText && (async () => onCopyText(formatDiagnosticReport(await load())))}
+      >
+        <pre className="dz-log" id="dz-job-diagnostics">
+          {formatDiagnosticReport(shown)}
+        </pre>
+      </CopyableText>
     </details>
   );
 }
