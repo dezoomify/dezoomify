@@ -3,11 +3,11 @@
 
 use super::descriptors::Descriptors;
 use super::{DescriptorImages, DiscoveryCatalog, DiscoveryResult};
-use crate::core::DiscoveredEntry;
 use crate::core::model::CatalogOrder;
+use crate::core::{DiscoveredEntry, ResolvedImage};
 use crate::model::CatalogEntry;
 use crate::viewer::ViewerObservation;
-use std::sync::Arc;
+use std::{collections::BTreeMap, sync::Arc};
 
 #[derive(PartialEq, Eq)]
 enum Choice {
@@ -49,23 +49,24 @@ impl DiscoveryCatalog {
         mut descriptors: Descriptors,
     ) -> DiscoveryResult {
         let mut catalogs: Vec<_> = catalogs.into_iter().enumerate().collect();
-        for image in descriptors.index_decoded(catalogs.iter().map(|(_, catalog)| catalog)) {
-            catalogs.push((catalogs.len(), Self::new([DiscoveredEntry::Ready(image)])));
-        }
+        let mut unmatched = descriptors.index_decoded(catalogs.iter().map(|(_, catalog)| catalog));
         let images = descriptors.images;
         catalogs.sort_by_key(|(_, catalog)| catalog.order);
         let mut result = vec![Vec::new(); catalogs.len()];
         let mut seen = Vec::<Choice>::new();
         for (position, catalog) in catalogs {
-            let previous = seen.len();
-            let order = catalog.order;
-            for entry in catalog.into_entries() {
-                let choice = Choice::of(&entry, order, &images);
-                // Compare only with earlier catalogs. A book may use the same
-                // image for two different pages, even with identical labels.
-                if !seen[..previous].iter().any(|old| old.covers(&choice)) {
-                    seen.push(choice);
-                    result[position].push(bind(entry, &images));
+            let extra = catalog.unmatched_images(&mut unmatched);
+            for source in std::iter::once(catalog).chain(extra) {
+                let previous = seen.len();
+                let order = source.order;
+                for entry in source.into_entries() {
+                    let choice = Choice::of(&entry, order, &images);
+                    // Compare only with earlier catalogs. A book may use the same
+                    // image for two different pages, even with identical labels.
+                    if !seen[..previous].iter().any(|old| old.covers(&choice)) {
+                        seen.push(choice);
+                        result[position].push(bind(entry, &images));
+                    }
                 }
             }
         }
@@ -73,6 +74,25 @@ impl DiscoveryCatalog {
             catalog: Self::new(result.into_iter().flatten()),
             descriptors: images,
         }
+    }
+
+    /// If a viewer's descriptor opens a catalog, the live image remains a
+    /// separate choice after that viewer's slots. A repeated slot claims it once.
+    fn unmatched_images(&self, unmatched: &mut BTreeMap<String, ResolvedImage>) -> Vec<Self> {
+        let mut extra = Vec::new();
+        if !unmatched.is_empty()
+            && matches!(
+                self.order,
+                CatalogOrder::Sequence | CatalogOrder::ViewerItem
+            )
+        {
+            for entry in self.entries() {
+                if let Some(image) = entry.uri().and_then(|uri| unmatched.remove(uri)) {
+                    extra.push(Self::new([DiscoveredEntry::Ready(image)]));
+                }
+            }
+        }
+        extra
     }
 }
 

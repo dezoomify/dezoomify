@@ -370,6 +370,7 @@ pub(super) enum CatalogOrder {
     References,
     #[default]
     Individual,
+    ViewerItem,
 }
 
 /// Floor a fractional tile coordinate, rejecting non-finite or out-of-range
@@ -418,7 +419,7 @@ impl DiscoveryCatalog {
         catalog.order = if catalog.len() > 1 {
             CatalogOrder::Sequence
         } else {
-            CatalogOrder::Individual
+            CatalogOrder::ViewerItem
         };
         catalog
     }

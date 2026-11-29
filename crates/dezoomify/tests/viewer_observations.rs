@@ -357,7 +357,8 @@ fn a_viewer_sequence_keeps_repeated_covers_and_beats_the_flat_page_inventory() {
 }
 
 #[test]
-fn a_link_to_a_multi_image_page_stays_deferred_alongside_its_images() {
+fn multi_image_links_stay_deferred_and_their_live_images_keep_viewer_order() {
+    let manifest = "https://museum.test/album/manifest.json";
     let image = |base: &str| {
         serde_json::json!({
             "TileSize": 256, "Overlap": 0, "Format": "png", "Url": base, "Size": {"Width": 512, "Height": 512},
@@ -370,15 +371,28 @@ fn a_link_to_a_multi_image_page_stays_deferred_alongside_its_images() {
     );
     let catalog = local_catalog(vec![
         DiscoveryInput::with_contents(PAGE, page).with_kind(DiscoveryInputKind::ObservedDocument),
-        viewer("https://museum.test/register", vec![link(PAGE)]),
+        DiscoveryInput::with_contents(
+            manifest,
+            include_str!("../../../fixtures/iiif/catalog/manifest.json"),
+        )
+        .with_kind(DiscoveryInputKind::ObservedMetadata),
+        viewer(manifest, vec![loader(Some(manifest), pyramid())]),
         viewer(PAGE, vec![loader(Some(PAGE), pyramid())]),
+        viewer(
+            "https://museum.test/register",
+            vec![link(PAGE), link(manifest)],
+        ),
     ])
     .unwrap();
     let [
         DiscoveredEntry::Ready(left),
         DiscoveredEntry::Ready(right),
+        DiscoveredEntry::Deferred(_),
+        DiscoveredEntry::Deferred(_),
         DiscoveredEntry::Deferred(page),
+        DiscoveredEntry::Deferred(album),
         DiscoveredEntry::Ready(live),
+        DiscoveredEntry::Ready(other),
     ] = catalog.entries()
     else {
         panic!("lost independent images: {:?}", catalog.entries())
@@ -391,9 +405,11 @@ fn a_link_to_a_multi_image_page_stays_deferred_alongside_its_images() {
         let tile = support::grid_tile_uri(support::grid(&image.levels[0]), 0);
         assert!(tile.starts_with(prefix), "{tile}");
     }
-    assert_eq!(page.uri, PAGE);
-    assert_eq!(live.source_url, None);
-    assert_eq!(live.observed_on(), Some(PAGE));
+    for (link, image, document) in [(page, live, PAGE), (album, other, manifest)] {
+        assert_eq!(link.uri, document);
+        assert_eq!(image.source_url, None);
+        assert_eq!(image.observed_on(), Some(document));
+    }
 }
 
 #[test]

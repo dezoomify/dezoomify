@@ -69,7 +69,7 @@ impl Descriptors {
     pub(super) fn index_decoded<'a>(
         &mut self,
         catalogs: impl Iterator<Item = &'a DiscoveryCatalog>,
-    ) -> Vec<ResolvedImage> {
+    ) -> BTreeMap<String, ResolvedImage> {
         let mut decoded = BTreeMap::<&str, Option<&ResolvedImage>>::new();
         for catalog in catalogs {
             let Some(uri) = catalog.source_url.as_deref() else {
@@ -90,16 +90,15 @@ impl Descriptors {
                 })
                 .or_insert(single);
         }
-        let mut unmatched = Vec::new();
+        let mut unmatched = BTreeMap::new();
         for (uri, image) in decoded {
             if let Some(image) = image {
                 Arc::make_mut(&mut self.images).insert(uri.to_owned(), image.clone());
             } else if self.images.contains_key(uri)
                 && let Some(mut image) = Arc::make_mut(&mut self.images).remove(uri)
-                && self.declarations.get(uri) == Some(&Declaration::Viewer)
             {
                 image.source_url = None;
-                unmatched.push(image);
+                unmatched.insert(uri.to_owned(), image);
             }
         }
         unmatched
