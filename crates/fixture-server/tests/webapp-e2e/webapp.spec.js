@@ -108,17 +108,18 @@ test("website saves a no-CORS ZIF URL through real public-data relay policies", 
   }
 });
 
-test("website and legacy notices link to each other and can be dismissed", async ({ page }) => {
+test("localized Help opens the legacy site and the legacy notice links back", async ({ page }) => {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.addInitScript(() => {
     Object.defineProperty(navigator, "languages", { get: () => ["fr-FR"] });
   });
   await page.goto(`${ADDR}/`);
-  const notice = page.getByRole("complementary", { name: "Vous cherchez l’ancien Dezoomify ?" });
+  const help = page.getByRole("button", { name: "Aide", exact: true });
+  const legacyLink = page.getByRole("link", { name: "Ouvrir l’ancienne version" });
+  await help.click();
   await expect(page.getByRole("button", { name: "Application de bureau", exact: true })).toBeVisible();
-  await expect(notice).toBeVisible();
-  await notice.getByRole("link", { name: "Ouvrir l’ancienne version" }).click();
+  await legacyLink.click();
   await expect(page).toHaveURL(`${ADDR}/legacy/`);
   await expect(page.locator("#url")).toBeVisible();
   const warning = page.getByRole("complementary", { name: "Legacy Dezoomify is going away" });
@@ -131,8 +132,12 @@ test("website and legacy notices link to each other and can be dismissed", async
   await expect(warning).toBeHidden();
   assert.deepEqual(errors, [], "legacy scripts still initialize from the relocated directory");
   await page.goto(`${ADDR}/`);
-  await notice.getByRole("button", { name: "Fermer", exact: true }).click();
-  await expect(notice).toBeHidden();
+  await help.focus();
+  await page.keyboard.press("Enter");
+  await expect(legacyLink).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(legacyLink).toBeHidden();
+  await expect(help).toBeFocused();
   await expect(page.locator("#dz-url-input")).toBeVisible();
 });
 
