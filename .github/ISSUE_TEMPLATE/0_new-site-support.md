@@ -16,5 +16,5 @@ Why is this site of particular interest ? The more popular the site, the more ch
  - Give the URLs of viewing pages
  - give the URLs of metadata files if you found them
 
-### Current error message
-Describe the error dezoomify currently gives you when you try to dezoomify images from this site.
+### Diagnostics
+Include Dezoomify's diagnostic report; redact only private values.
