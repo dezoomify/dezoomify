@@ -47,6 +47,7 @@ test("desktop failure preserves canonical refusal facts and diagnostic context",
   );
   await flush();
   assert.match(root.textContent, /refused to share/);
+  assert.equal(root.querySelector("#dz-card-desktop"), null);
   assert.equal(root.querySelector("#dz-btn-try-again"), null);
   assert.equal(
     [...root.querySelectorAll(".dz-error-section button")].some((button) =>

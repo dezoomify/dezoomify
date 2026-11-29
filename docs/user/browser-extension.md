@@ -46,7 +46,7 @@ On desktop, if tiled discovery finds no source, the extension can download a lar
 already loaded on the page directly from its URL. The site may offer a
 larger version. Page-created blob URLs are not supported by this fallback.
 If no large image is loaded, it can also use an unambiguous image download link.
-If the result is not what you wanted, open **Technical details & logs** to report
+If the result is not what you wanted, open **Diagnostics** to report
 it with the original discovery diagnostics.
 
 ## If something goes wrong
@@ -68,7 +68,7 @@ The extension examines only the source page you select, after your click. It
 can use that site's browser session, but does not transfer login credentials
 to the project server or desktop app.
 
-**Technical details & logs** includes full page and image addresses. They may
+**Diagnostics** includes full page and image addresses. They may
 contain sensitive information, especially on signed-in sites. Review them before
 sharing; reports are not automatically sanitized.
 
