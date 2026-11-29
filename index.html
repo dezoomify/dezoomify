@@ -27,12 +27,7 @@
         </svg>
         <span>Dezoomify</span>
       </a>
-      <nav class="dz-nav-links" aria-label="Main Navigation">
-        <button type="button" class="dz-nav-btn" id="dz-nav-btn-extension" title="User guide for the Dezoomify Browser Extension">Browser Extension</button>
-        <button type="button" class="dz-nav-btn" id="dz-nav-btn-desktop" title="User guide for the Dezoomify Desktop App">Desktop App</button>
-        <a href="./help/" class="dz-nav-link help-link" title="Help &amp; documentation">Help</a>
-        <a href="https://github.com/sponsors/lovasoa/" class="dz-nav-link donate" target="_blank" rel="noopener" title="Support hosting costs">Donate</a>
-      </nav>
+      <div id="dz-help-navigation"><a href="./help/">Help</a></div>
     </header>
 
     <main class="dz-main">
@@ -51,21 +46,7 @@
       </div>
     </main>
 
-    <footer class="dz-site-footer dz-footer">
-      <div class="dz-footer-links">
-        <a href="https://github.com/dezoomify/dezoomify" target="_blank" rel="noopener">Open Source (GPL)</a>
-        <a href="./help/troubleshooting.html">FAQ</a>
-        <a href="./privacy.html">Privacy</a>
-        <a href="./terms.html">Terms</a>
-        <a href="https://github.com/sponsors/lovasoa/" target="_blank" rel="noopener">Donate</a>
-      </div>
-    </footer>
-
-    <aside id="dz-legacy-notice" class="dz-legacy-notice" aria-labelledby="dz-legacy-notice-title">
-      <button type="button" class="dz-modal-close" id="dz-legacy-notice-close" aria-label="Close">×</button>
-      <strong id="dz-legacy-notice-title">Looking for the old Dezoomify?</strong>
-      <p><a id="dz-legacy-notice-link" href="/legacy/">Open the legacy site</a></p>
-    </aside>
+    <noscript><a href="/legacy/">Open the legacy site</a></noscript>
 
     <script type="module" src="./src/main.ts"></script>
   </body>

@@ -11,10 +11,9 @@ import {
   getLocale,
   HISTORY_KEY_WEBSITE,
   jobPageTitle,
+  mountHelpNavigation,
   pickLocale,
   setLocale,
-  showDesktopAppGuidance,
-  showExtensionGuidance,
   suggestedNameFor,
 } from "@dezoomify/shared-ui";
 import { localizeWebsite } from "./copy.ts";
@@ -25,10 +24,6 @@ import { PROXY_MAX_BYTES } from "./server/security.ts";
 setLocale(pickLocale(navigator.languages?.length ? navigator.languages : navigator.language));
 document.documentElement.lang = getLocale();
 localizeWebsite(document);
-document.getElementById("dz-legacy-notice-close")?.addEventListener("click", () => {
-  const notice = document.getElementById("dz-legacy-notice");
-  if (notice) notice.hidden = true;
-});
 
 const preview = createPreviewControls();
 const proxyTransport = createProxyTransport(fetch, {
@@ -67,6 +62,9 @@ const platformHints = {
   userAgent: navigator.userAgent,
   platform: navigator.platform,
 };
+
+const helpNavigation = document.getElementById("dz-help-navigation");
+if (helpNavigation) mountHelpNavigation(helpNavigation, platformHints);
 
 const app = root
   ? createBrowserApplication({
@@ -133,12 +131,6 @@ const app = root
 
 if (app) {
   preview.initControls(document);
-  document
-    .getElementById("dz-nav-btn-extension")
-    ?.addEventListener("click", () => showExtensionGuidance(document));
-  document
-    .getElementById("dz-nav-btn-desktop")
-    ?.addEventListener("click", () => showDesktopAppGuidance(document, platformHints));
   const openHash = () => {
     const url = parseHash(location.hash);
     if (url && url !== app.currentUrl() && looksLikeUsableUrl(url)) app.submit(url);

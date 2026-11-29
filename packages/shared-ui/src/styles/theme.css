@@ -1,118 +1,67 @@
-/* Dezoomify Theme - Authentic Parchment Aesthetic, Spacious Layout & Tactile Controls */
 :root {
-  --dz-font-sans:
-    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --dz-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-
-  /* Authentic Dezoomify Palette (Light Theme - Warm Parchment & Cultural Heritage) */
-  --dz-page-bg: #fcfeff;
-  --dz-surface-gradient: linear-gradient(180deg, #f7eded 0%, #f7eeee 100%);
-  --dz-surface-border: #a19797;
-  /* Natural warm elevation shadow (No sci-fi purple neon aura) */
-  --dz-surface-shadow: 0 4px 20px rgba(130, 115, 110, 0.12), 0 1px 3px rgba(0, 0, 0, 0.05);
-  --dz-footer-bg: rgba(247, 237, 237, 0.7);
-
-  --dz-text-primary: #1c1917;
-  --dz-text-secondary: #44403c;
-  --dz-text-muted: #78716c;
-
-  /* Harmonious Scholarly Link Colors */
-  --dz-link-color: #1d4ed8;
+  color-scheme: light dark;
+  --dz-font-sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --dz-font-mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  --dz-page-bg: #f8f9f7;
+  --dz-surface-gradient: #ffffff;
+  --dz-surface-border: #d4dbd8;
+  --dz-surface-shadow: 0 8px 24px rgba(22, 42, 39, 0.1);
+  --dz-footer-bg: var(--dz-page-bg);
+  --dz-text-primary: #202b29;
+  --dz-text-secondary: #465652;
+  --dz-text-muted: #596963;
+  --dz-link-color: #17675f;
   --dz-link-visited: var(--dz-link-color);
-  --dz-link-hover: #0284c7;
-  --dz-link-subtle: #57534e;
-
-  /* Tactile Parchment Button */
-  --dz-btn-gradient: linear-gradient(180deg, #fffafa 0%, #dfd8d8 100%);
-  --dz-btn-border: #8c8080;
-  --dz-btn-hover-gradient: linear-gradient(180deg, #ffffff 0%, #d4cccc 100%);
-  --dz-btn-hover-border: #736767;
-  --dz-btn-text: #1c1917;
-
-  /* Secondary Button (Tactile & Understated) */
-  --dz-btn-secondary-bg: rgba(0, 0, 0, 0.04);
-  --dz-btn-secondary-border: var(--dz-surface-border);
-  --dz-btn-secondary-hover-bg: rgba(0, 0, 0, 0.08);
-  --dz-btn-secondary-hover-border: var(--dz-text-secondary);
-
-  /* Clean architectural focus ring (No glowing neon halos) */
-  --dz-accent-blue: #3c7bff;
-  --dz-focus-ring: 0 0 0 2px rgba(60, 123, 255, 0.35);
-  --dz-radio-border: #998c8c;
-  --dz-radio-active: #1d4ed8;
-
-  /* Status & Progress Tones (Architectural Rectangular Geometry - No Pills) */
-  --dz-progress-bar: linear-gradient(90deg, #3c7bff, #1d4ed8);
-  --dz-progress-track: rgba(161, 151, 151, 0.22);
-
-  /* Dignified Venetian Terracotta / Rust for Errors (Warm, calm, editorial) */
-  --dz-error-text: #991b1b;
-  --dz-error-accent: #c2410c;
-  --dz-error-tint: rgba(194, 65, 12, 0.06);
-
-  /* Forest Sage for Completion */
-  --dz-success-text: #166534;
-  --dz-success-accent: #15803d;
-
-  /* Amber Gold for Display-Only Notices */
-  --dz-notice-text: #92400e;
-  --dz-notice-accent: #d97706;
-
-  /* Crisp, architectural border radius (No rounded pill shapes) */
-  --dz-radius: 4px;
+  --dz-link-hover: #104e49;
+  --dz-link-subtle: var(--dz-text-secondary);
+  --dz-btn-gradient: var(--dz-link-color);
+  --dz-btn-hover-gradient: var(--dz-link-hover);
+  --dz-btn-text: #ffffff;
+  --dz-btn-border: transparent;
+  --dz-btn-hover-border: transparent;
+  --dz-btn-secondary-bg: #edf0ee;
+  --dz-btn-secondary-border: transparent;
+  --dz-btn-secondary-hover-bg: #dfe6e2;
+  --dz-btn-secondary-hover-border: #bcc8c2;
+  --dz-accent-blue: var(--dz-link-color);
+  --dz-focus-ring: 0 0 0 2px var(--dz-page-bg), 0 0 0 4px var(--dz-link-color);
+  --dz-radio-border: var(--dz-text-muted);
+  --dz-radio-active: var(--dz-link-color);
+  --dz-progress-bar: var(--dz-link-color);
+  --dz-progress-track: var(--dz-surface-border);
+  --dz-error-text: #9f3830;
+  --dz-error-accent: #b3453b;
+  --dz-error-tint: #faeeea;
+  --dz-success-text: #22634b;
+  --dz-success-accent: #36855f;
+  --dz-notice-text: #855017;
+  --dz-notice-accent: #a36523;
+  --dz-radius: 6px;
   --dz-radius-large: 10px;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    /* Art Gallery at Night / Archival Atelier Palette (Warm Charcoal & Dark Walnut) */
-    --dz-page-bg: #181615;
-    --dz-surface-gradient: linear-gradient(180deg, #252220 0%, #1e1c1a 100%);
-    --dz-surface-border: #3f3935;
-    --dz-surface-shadow: 0 6px 28px rgba(0, 0, 0, 0.45), 0 1px 3px rgba(0, 0, 0, 0.3);
-    --dz-footer-bg: rgba(24, 22, 21, 0.9);
-
-    --dz-text-primary: #ece5dd;
-    --dz-text-secondary: #b8ada2;
-    --dz-text-muted: #82776e;
-
-    /* Dignified Scholarly & Archival Botany Colors (Muted Olive / Sage Green) */
-    --dz-link-color: #acaf50;
-    --dz-link-visited: var(--dz-link-color);
-    --dz-link-hover: #c3c76f;
-    --dz-link-subtle: #9c9288;
-
-    /* Tactile Dark Bronze / Aged Wood Button */
-    --dz-btn-gradient: linear-gradient(180deg, #332e2a 0%, #25211e 100%);
-    --dz-btn-border: #4d453f;
-    --dz-btn-hover-gradient: linear-gradient(180deg, #3d3732 0%, #2c2825 100%);
-    --dz-btn-hover-border: #635850;
-    --dz-btn-text: #ece5dd;
-
-    /* Secondary Button (Aged Bronze Tone) */
-    --dz-btn-secondary-bg: rgba(255, 255, 255, 0.05);
-    --dz-btn-secondary-border: var(--dz-surface-border);
-    --dz-btn-secondary-hover-bg: rgba(255, 255, 255, 0.09);
-    --dz-btn-secondary-hover-border: var(--dz-text-muted);
-
-    --dz-accent-blue: #7fa9ec;
-    --dz-focus-ring: 0 0 0 2px rgba(127, 169, 236, 0.4);
-    --dz-radio-border: #665c54;
-    --dz-radio-active: #7fa9ec;
-
-    --dz-progress-bar: linear-gradient(90deg, #acaf50, #8a8e3e);
-    --dz-progress-track: rgba(63, 57, 53, 0.5);
-
-    /* Venetian Terracotta / Florentine Red for Dark Mode Errors (Warm, painterly, dignified) */
-    --dz-error-text: #f09595;
-    --dz-error-accent: #e07a7a;
-    --dz-error-tint: rgba(224, 122, 122, 0.08);
-
-    --dz-success-text: #86efac;
-    --dz-success-accent: #4ade80;
-
-    --dz-notice-text: #ccd185;
-    --dz-notice-accent: #acaf50;
+    --dz-page-bg: #1d2322;
+    --dz-surface-gradient: #252d2b;
+    --dz-surface-border: #43504c;
+    --dz-surface-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+    --dz-text-primary: #edf2ee;
+    --dz-text-secondary: #c1cdc7;
+    --dz-text-muted: #a3b4ac;
+    --dz-link-color: #90d5c4;
+    --dz-link-hover: #ade9da;
+    --dz-btn-text: #122d27;
+    --dz-btn-secondary-bg: #333e39;
+    --dz-btn-secondary-hover-bg: #404f48;
+    --dz-btn-secondary-hover-border: #62746b;
+    --dz-error-text: #ffada0;
+    --dz-error-accent: #ee998b;
+    --dz-error-tint: #3b2a27;
+    --dz-success-text: #9dd8b6;
+    --dz-success-accent: #7bc39c;
+    --dz-notice-text: #e6bd8a;
+    --dz-notice-accent: #dca967;
   }
 }
 
@@ -145,10 +94,6 @@ body {
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  background-image:
-    radial-gradient(circle at 18% 0%, rgba(60, 123, 255, 0.055), transparent 34rem),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.42), transparent 22rem);
-  background-attachment: fixed;
 }
 
 /* Refined, dignified links */
@@ -178,6 +123,71 @@ abbr[title] {
 }
 
 /* Navigation Bar */
+.dz-nav:has(.dz-help-trigger) {
+  height: 44px;
+  background: var(--dz-page-bg);
+  box-shadow: none;
+}
+
+.dz-help-trigger,
+.dz-help-links :is(a, button) {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--dz-text-primary);
+  font: inherit;
+  font-size: 0.875rem;
+  text-align: start;
+  text-decoration: none;
+  border: 0;
+  border-radius: var(--dz-radius);
+  background: transparent;
+  cursor: pointer;
+}
+
+.dz-help-trigger {
+  padding: 0.45rem 0.65rem;
+}
+
+.dz-help-links {
+  position: fixed;
+  inset: 42px 0.75rem auto auto;
+  margin: 0;
+  padding: 0.35rem;
+  width: max-content;
+  max-width: calc(100vw - 1.5rem);
+  max-height: calc(100dvh - 3.25rem);
+  overflow: auto;
+  border: 1px solid var(--dz-surface-border);
+  border-radius: var(--dz-radius);
+  background: var(--dz-page-bg);
+  box-shadow: var(--dz-surface-shadow);
+}
+
+.dz-help-links :is(a, button) {
+  width: 100%;
+  min-height: 2rem;
+  padding: 0.35rem 0.75rem;
+  white-space: normal;
+}
+
+.dz-help-links hr {
+  margin: 0.25rem 0;
+  border: 0;
+  border-top: 1px solid var(--dz-surface-border);
+}
+
+.dz-help-trigger:hover,
+.dz-help-links :is(a, button):hover {
+  background: var(--dz-btn-secondary-hover-bg);
+}
+
+.dz-help-trigger:focus-visible,
+.dz-help-links :is(a, button):focus-visible {
+  outline: 2px solid var(--dz-link-color);
+  outline-offset: -2px;
+}
+
 .dz-nav {
   display: flex;
   align-items: center;
@@ -742,109 +752,59 @@ abbr[title] {
   margin-top: 0;
 }
 
-.dz-btn-tactile {
-  min-width: 126px;
-  min-height: 52px;
-  height: auto;
-  padding: 0.55rem 2rem;
-  font-family: inherit;
-  font-size: 1.05rem;
-  font-weight: 600;
-  line-height: 1.35;
-  color: var(--dz-btn-text);
-  background: var(--dz-btn-gradient);
-  border: 1px solid var(--dz-btn-border);
+.dz-btn-tactile,
+.dz-btn-secondary {
+  min-height: 36px;
+  padding: 0.45rem 0.9rem;
+  font: 550 0.875rem / 1.35 var(--dz-font-sans);
+  border: 1px solid transparent;
   border-radius: var(--dz-radius);
   cursor: pointer;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
-  transition:
-    background 0.15s ease,
-    border-color 0.15s ease,
-    transform 0.05s ease;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   text-align: center;
-  gap: 0.5rem;
-  box-sizing: border-box;
+  gap: 0.45rem;
+  text-decoration: none;
+}
+
+.dz-btn-tactile {
+  background: var(--dz-btn-gradient);
+  color: var(--dz-btn-text);
 }
 
 .dz-button-key {
-  color: var(--dz-text-muted);
-  font-size: 0.95em;
-  font-weight: 500;
+  font-size: 0.9em;
+  opacity: 0.8;
 }
 
-.dz-btn-tactile:hover {
+.dz-btn-tactile:enabled:hover {
   background: var(--dz-btn-hover-gradient);
-  border-color: var(--dz-btn-hover-border);
 }
 
-.dz-btn-tactile:active {
-  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.22);
-  transform: translateY(1px);
-}
-
-.dz-btn-tactile:focus-visible {
-  outline: none;
-  box-shadow: var(--dz-focus-ring);
-}
-
-.dz-btn-tactile:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-  transform: none;
-}
-
-/* Secondary Button - Flexible height, centered text, understated hierarchy */
 .dz-btn-secondary {
-  min-height: 38px;
-  height: auto;
-  padding: 0.45rem 1.15rem;
-  font-family: inherit;
-  font-size: 0.92rem;
-  font-weight: 500;
-  line-height: 1.35;
   color: var(--dz-text-primary);
   background: var(--dz-btn-secondary-bg);
-  border: 1px solid var(--dz-btn-secondary-border);
-  border-radius: var(--dz-radius);
-  cursor: pointer;
-  transition:
-    background 0.15s ease,
-    border-color 0.15s ease,
-    color 0.15s ease;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  gap: 0.4rem;
-  text-decoration: none;
-  box-sizing: border-box;
-  white-space: nowrap;
 }
 
 .dz-btn-secondary:hover {
-  background: var(--dz-btn-secondary-hover-bg);
-  border-color: var(--dz-btn-secondary-hover-border);
   color: var(--dz-text-primary);
+  background: var(--dz-btn-secondary-hover-bg);
   text-decoration: none;
 }
 
-.dz-btn-secondary:active {
-  background: rgba(0, 0, 0, 0.1);
-  box-shadow: none;
+:is(.dz-btn-secondary, .dz-btn-tactile):active {
+  translate: 0 1px;
 }
 
-@media (prefers-color-scheme: dark) {
-  .dz-btn-secondary:active {
-    background: rgba(255, 255, 255, 0.12);
-  }
+:is(.dz-btn-secondary, .dz-btn-tactile):focus-visible {
+  outline: 2px solid var(--dz-link-color);
+  outline-offset: 2px;
 }
 
-.dz-btn-secondary:focus-visible {
-  outline: none;
-  box-shadow: var(--dz-focus-ring);
+:is(.dz-btn-secondary, .dz-btn-tactile):disabled {
+  opacity: 0.55;
+  cursor: default;
 }
 
 /* Inline Link Button (e.g. Change link during downloading) */
@@ -1128,18 +1088,16 @@ abbr[title] {
 .dz-progress-buttons {
   display: flex;
   align-items: center;
-  gap: 0.2rem;
-  height: 1.5rem;
+  gap: 0.25rem;
 }
 
 .dz-progress-control {
-  width: 1.25rem;
-  min-width: 1.25rem;
-  height: 1.5rem;
-  min-height: 1.5rem;
+  width: 2rem;
+  height: 2rem;
   padding: 0;
   border: 0;
-  background: transparent;
+  border-radius: var(--dz-radius);
+  background: var(--dz-btn-secondary-bg);
   color: var(--dz-text-muted);
   cursor: pointer;
   display: inline-grid;
@@ -1148,6 +1106,7 @@ abbr[title] {
 
 .dz-progress-control:hover {
   color: var(--dz-link-color);
+  background: var(--dz-btn-secondary-hover-bg);
 }
 
 .dz-progress-control:focus-visible {
@@ -1156,8 +1115,8 @@ abbr[title] {
 }
 
 .dz-progress-control svg {
-  width: 0.72rem;
-  height: 0.72rem;
+  width: 0.95rem;
+  height: 0.95rem;
   fill: currentColor;
 }
 
@@ -2182,14 +2141,6 @@ abbr[title] {
   text-align: center;
   color: var(--dz-text-muted);
   font-size: 0.85rem;
-}
-
-@media (prefers-color-scheme: dark) {
-  body {
-    background-image:
-      radial-gradient(circle at 16% 0%, rgba(172, 175, 80, 0.055), transparent 34rem),
-      linear-gradient(180deg, rgba(255, 255, 255, 0.012), transparent 24rem);
-  }
 }
 
 .dz-footer-links {

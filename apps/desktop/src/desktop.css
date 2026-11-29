@@ -1,20 +1,4 @@
-/* Dezoomify Desktop styles and accessibility.
- *
- * Tokens (parchment light, walnut dark, sapphire/sage links, beveled
- * buttons, 2px focus rings) live in packages/shared-ui/src/styles/theme.css.
- * This sheet only wires desktop-only DOM (footer sibling, aux panel,
- * settings panel) to those tokens. No pills, no nested
- * boxes, no neon. All body copy stays left-aligned; the footer stays pinned.
- *
- * Contrast (verified pairs, AA for body text):
- * - Light: primary #1c1917 on parchment #f7eded (15.6:1), secondary #44403c
- *   on #f7eded (9.5:1), link sapphire #1d4ed8 on #f7eded (7.0:1).
- * - Dark: primary #ece5dd on walnut #252220 (13.1:1), secondary #b8ada2 on
- *   #252220 (7.2:1), link sage #acaf50 on #252220 (7.1:1).
- * Focus uses only var(--dz-focus-ring): a crisp 2px outline ring with no
- * blur spread, never a neon halo. Counts stay tabular-nums so progress
- * digits never shift layout.
- */
+/* Desktop layout and settings use the shared theme. */
 
 html,
 body {
@@ -24,52 +8,9 @@ body {
 body {
   min-height: 100vh;
   text-align: left;
-  background-image: radial-gradient(
-    circle at 50% -15rem,
-    rgba(127, 169, 236, 0.09),
-    transparent 38rem
-  );
 }
 
-.dz-desktop-bar {
-  height: 54px;
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 0 1.5rem;
-  background: color-mix(in srgb, var(--dz-page-bg) 88%, var(--dz-surface-border));
-  border-bottom: 1px solid var(--dz-surface-border);
-  -webkit-app-region: drag;
-}
-
-.dz-desktop-brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.65rem;
-  color: var(--dz-text-primary);
-  font-size: 0.96rem;
-  font-weight: 750;
-  letter-spacing: -0.01em;
-}
-
-.dz-desktop-local {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  color: var(--dz-text-muted);
-  font-size: 0.76rem;
-}
-
-.dz-desktop-local span {
-  width: 7px;
-  height: 7px;
-  border-radius: 2px;
-  background: var(--dz-success-accent);
-}
-
-/* Spacious card column keeps the footer sibling pinned via margin-top: auto. */
+/* The job and history views allocate the space below the toolbar. */
 #root.dz-main {
   flex: 1 0 auto;
   width: min(100% - 3rem, 1080px);
@@ -91,41 +32,6 @@ body {
 #root .dz-description {
   max-width: 760px;
   margin-bottom: 1.75rem;
-}
-
-/* Pinned bottom footer: a deliberately thin, always-visible link bar. */
-.dz-site-footer {
-  display: flex;
-  align-items: center;
-  min-height: 30px;
-  margin-top: auto;
-  padding: 0.3rem 1rem;
-  border-top: 1px solid var(--dz-surface-border);
-  background: var(--dz-footer-bg);
-}
-
-.dz-site-footer .dz-footer-links {
-  flex: 1;
-  display: flex;
-  justify-content: center;
-  flex-wrap: nowrap;
-  gap: 0;
-  margin: 0;
-  overflow-x: auto;
-  scrollbar-width: thin;
-}
-
-.dz-site-footer a {
-  flex: 0 0 auto;
-  padding: 0 0.65rem;
-  border-left: 1px solid var(--dz-surface-border);
-  font-size: 0.72rem;
-  line-height: 1.2;
-  white-space: nowrap;
-}
-
-.dz-site-footer a:first-child {
-  border-left: 0;
 }
 
 /* Desktop aux panel: plain flow inside the single status card.
@@ -293,7 +199,7 @@ body {
 
 #dz-desktop-settings .dz-quick-options {
   display: grid;
-  grid-template-columns: minmax(160px, 1.25fr) repeat(3, minmax(120px, 1fr)) 30px;
+  grid-template-columns: minmax(160px, 1.25fr) repeat(3, minmax(120px, 1fr)) 36px;
   gap: 0.45rem;
   align-items: center;
   width: 100%;
@@ -303,18 +209,16 @@ body {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  height: 30px;
+  min-height: 36px;
   min-width: 0;
   gap: 0;
   position: relative;
   background: color-mix(in srgb, var(--dz-page-bg) 82%, var(--dz-surface-border));
   border: 1px solid color-mix(in srgb, var(--dz-surface-border) 72%, transparent);
   border-radius: var(--dz-radius);
-  color: color-mix(in srgb, var(--dz-text-muted) 82%, transparent);
-  font-size: 0.59rem;
-  font-weight: 650;
-  letter-spacing: 0.045em;
-  text-transform: uppercase;
+  color: var(--dz-text-muted);
+  font-size: 0.75rem;
+  font-weight: 500;
 }
 
 #dz-desktop-settings .dz-quick-label {
@@ -334,7 +238,7 @@ body {
   gap: 0.4rem;
   padding: 0.45rem;
   color: var(--dz-text-primary);
-  font: 550 0.74rem / normal var(--dz-font-sans);
+  font: 550 0.8125rem / normal var(--dz-font-sans);
   text-transform: none;
   letter-spacing: 0;
   cursor: pointer;
@@ -452,8 +356,7 @@ body {
 #dz-desktop-settings .dz-quick-button,
 #dz-desktop-settings .dz-settings-more {
   width: 100%;
-  height: 28px;
-  min-height: 28px;
+  min-height: 34px;
   margin: 0;
   padding: 0 1.55rem 0 0.55rem;
   overflow: hidden;
@@ -462,7 +365,7 @@ body {
   border: 0;
   border-left: 1px solid color-mix(in srgb, var(--dz-surface-border) 78%, transparent);
   border-radius: 0;
-  font: 550 0.74rem / 1 var(--dz-font-sans);
+  font: 550 0.8125rem / 1 var(--dz-font-sans);
   letter-spacing: 0;
   text-align: left;
   text-overflow: ellipsis;
@@ -485,7 +388,10 @@ body {
 }
 
 #dz-desktop-settings .dz-settings-more {
-  width: 30px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
   padding: 0;
   background-color: color-mix(in srgb, var(--dz-page-bg) 82%, var(--dz-surface-border));
   border: 1px solid color-mix(in srgb, var(--dz-surface-border) 72%, transparent);
@@ -725,7 +631,7 @@ body {
 
 @media (max-width: 720px) {
   #dz-desktop-settings .dz-quick-options {
-    grid-template-columns: repeat(2, minmax(0, 1fr)) 30px;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) 36px;
   }
 
   #dz-desktop-settings .dz-settings-more {
@@ -746,12 +652,6 @@ body {
 }
 
 @media (max-width: 680px) {
-  .dz-desktop-bar {
-    padding: 0 1rem;
-  }
-  .dz-desktop-local {
-    display: none;
-  }
   #root.dz-main {
     width: min(100% - 2rem, 1080px);
     margin-top: 2rem;
@@ -769,7 +669,6 @@ body {
  * confirm. Shared actions (Dezoomify/Cancel/Save buttons, URL input) already
  * use the same token in theme.css; these rules cover the desktop aux,
  * settings and help DOM. One token only, no blur, no neon halo. */
-.dz-site-footer a:focus-visible,
 #dz-desktop-aux button:focus-visible,
 #dz-desktop-aux input:focus-visible,
 #dz-desktop-aux textarea:focus-visible,

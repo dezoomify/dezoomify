@@ -29,10 +29,11 @@ for (const colorScheme of ["light", "dark"]) {
   test(`page text and navigation links have AA contrast in ${colorScheme} mode`, async ({ page }) => {
     await page.emulateMedia({ colorScheme });
     await page.goto(`${ADDR}/`);
+    await expect(page.getByRole("button", { name: "Help", exact: true })).toBeVisible();
     const pairs = await page.locator("body").evaluate((body) => {
       const page = getComputedStyle(body);
       const nav = getComputedStyle(body.querySelector(".dz-nav"));
-      const link = getComputedStyle(body.querySelector(".help-link"));
+      const link = getComputedStyle(body.querySelector(".dz-help-trigger"));
       const navBackgrounds = nav.backgroundImage.match(/rgba?\([^)]+\)/g) ?? [nav.backgroundColor];
       return [
         ["text", page.color, page.backgroundColor],
@@ -492,7 +493,8 @@ test("desktop guidance downloads directly without leaving the website", async ({
     body: "Mock installer bytes",
   }));
   await page.goto(`${ADDR}/`, { waitUntil: "networkidle" });
-  await page.locator("#dz-nav-btn-desktop").click();
+  await page.getByRole("button", { name: "Help", exact: true }).click();
+  await page.getByRole("button", { name: "Desktop app", exact: true }).click();
   const dialog = page.getByRole("dialog");
   const downloads = dialog.locator(".dz-modal-download-box");
   await expect(downloads.getByRole("link")).toHaveCount(3);
