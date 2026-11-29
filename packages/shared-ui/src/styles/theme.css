@@ -407,24 +407,15 @@ abbr[title] {
   margin-top: 1.75rem;
 }
 
-/* Title & Description */
-.dz-header {
-  margin-bottom: 2.25rem;
-}
-
 .dz-product-mark {
   display: inline-flex;
   align-items: center;
   gap: 0.65rem;
-  margin: 0;
+  margin: 0 0 1rem;
   color: var(--dz-text-secondary);
   font-size: 0.92rem;
   font-weight: 700;
   letter-spacing: 0.02em;
-}
-
-.dz-card[data-view-phase]:not([data-view-phase="idle"]) .dz-header {
-  display: none;
 }
 
 .dz-title {
@@ -442,23 +433,6 @@ abbr[title] {
 .dz-title span {
   min-width: 0;
   overflow-wrap: anywhere;
-}
-
-.dz-description {
-  text-align: left;
-  font-size: 1rem;
-  line-height: 1.55;
-  color: var(--dz-text-secondary);
-  max-width: 45rem;
-  margin: 0 0 1.6rem;
-}
-
-.dz-description p {
-  margin: 0;
-}
-
-.dz-description strong {
-  font-weight: 700;
 }
 
 /* First-run extension guidance is generated from docs/user and rendered
@@ -574,32 +548,58 @@ abbr[title] {
 
 /* Form Container */
 .dz-form {
-  display: flex;
-  flex-direction: column;
-  gap: 0.65rem;
-  padding: 0.55rem;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.3rem;
+  background: var(--dz-page-bg);
   border: 1px solid var(--dz-surface-border);
-  border-radius: var(--dz-radius-large);
-  background: var(--dz-surface-gradient);
-  box-shadow: var(--dz-surface-shadow);
+  border-radius: 9px;
 }
 
-@media (min-width: 561px) {
-  .dz-form {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-  }
+.dz-form:focus-within {
+  outline: 2px solid var(--dz-link-color);
+  outline-offset: 1px;
+}
 
-  .dz-form .dz-input-wrapper {
-    grid-column: 1;
-    grid-row: 1;
-  }
+.dz-source-label {
+  display: grid;
+  place-items: center;
+  padding-inline: 0.55rem 0.2rem;
+  color: var(--dz-text-muted);
+  cursor: text;
+}
 
-  .dz-form .dz-button-row {
-    grid-column: 2;
-    grid-row: 1;
-  }
+.dz-source-label span {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+.dz-form button[type="submit"] {
+  min-width: 0;
+  min-height: 2.625rem;
+  padding-inline: 1rem;
+  gap: 0.6rem;
+  color: var(--dz-btn-text);
+  background: var(--dz-btn-gradient);
+  border: 1px solid var(--dz-btn-border);
+  border-radius: 5px;
+  box-shadow: none;
+  font: 600 0.9rem / 1.25 var(--dz-font-sans);
+}
+
+.dz-form button[type="submit"]:hover {
+  background: var(--dz-btn-hover-gradient);
+  border-color: var(--dz-btn-hover-border);
+}
+
+.dz-form button:focus-visible {
+  outline: 2px solid var(--dz-link-color);
+  outline-offset: 2px;
 }
 
 /* Full-Width URL Input */
@@ -610,13 +610,13 @@ abbr[title] {
 
 .dz-input {
   width: 100%;
-  height: 3.25rem;
+  height: 2.75rem;
   padding: 0.75rem 2.8rem 0.75rem 1.15rem;
   font-family: inherit;
   font-size: 1.05rem;
   color: var(--dz-text-primary);
-  background: transparent;
-  border: 1.5px solid transparent;
+  background: var(--dz-page-bg);
+  border: 1px solid var(--dz-btn-border);
   border-radius: var(--dz-radius);
   box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.06);
   transition:
@@ -624,34 +624,39 @@ abbr[title] {
     box-shadow 0.15s ease;
 }
 
-@media (prefers-color-scheme: dark) {
-  .dz-input {
-    background: transparent;
-    border-color: transparent;
-  }
-}
-
 .dz-input:focus {
   outline: none;
-  border-color: transparent;
-  box-shadow: none;
+  border-color: var(--dz-accent-blue);
+  box-shadow: var(--dz-focus-ring);
 }
 
 .dz-input::placeholder {
   color: var(--dz-text-muted);
 }
 
+.dz-form .dz-input {
+  min-width: 0;
+  height: 2.625rem;
+  padding: 0 2.15rem 0 0.25rem;
+  font-size: 1rem;
+  background: transparent;
+  border: 0;
+  outline: none;
+  box-shadow: none;
+  transition: none;
+}
+
 .dz-input-clear {
   position: absolute;
-  right: 0.85rem;
+  right: 0.2rem;
   top: 50%;
   transform: translateY(-50%);
   width: 1.6rem;
   height: 1.6rem;
   border-radius: var(--dz-radius);
   border: none;
-  background: var(--dz-surface-border);
-  color: #ffffff;
+  background: transparent;
+  color: var(--dz-text-muted);
   display: none;
   align-items: center;
   justify-content: center;
@@ -661,7 +666,8 @@ abbr[title] {
 }
 
 .dz-input-clear:hover {
-  background: var(--dz-text-secondary);
+  color: var(--dz-text-primary);
+  background: var(--dz-btn-secondary-hover-bg);
 }
 
 /* Progressive Disclosure Format Selector */
@@ -1632,14 +1638,30 @@ abbr[title] {
 }
 
 /* Recent-jobs history (local-only ledger, idle view) */
+.dz-card[data-view-phase="idle"],
 .dz-history-section {
-  margin-top: 2.5rem;
-  padding-top: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: min-content;
+}
+
+.dz-history-section {
+  margin-top: 1.25rem;
+  padding-top: 0.75rem;
   border-top: 1px solid var(--dz-surface-border);
 }
 
+.dz-history-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+  margin-bottom: 0.5rem;
+}
+
 .dz-history-title {
-  margin: 0 0 0.25rem;
+  margin: 0;
   font-size: 0.95rem;
   font-weight: 700;
   color: var(--dz-text-primary);
@@ -1652,12 +1674,13 @@ abbr[title] {
 }
 
 .dz-history-note {
-  margin: 0 0 0.75rem;
+  margin: 0;
 }
 
 .dz-history-scroll {
-  overflow-x: auto;
-  margin-bottom: 0.75rem;
+  flex: 1 1 0;
+  min-height: 6rem;
+  overflow: auto;
 }
 
 .dz-history-table {
@@ -1673,12 +1696,20 @@ abbr[title] {
 .dz-history-table th,
 .dz-history-table td {
   padding: 0.35rem 0.5rem;
-  border-bottom: 1px solid var(--dz-surface-border);
+  border-bottom: 1px solid color-mix(in srgb, var(--dz-surface-border) 45%, transparent);
   white-space: nowrap;
 }
 
+.dz-history-table tbody tr:is(:hover, :focus-within) {
+  background: var(--dz-btn-secondary-hover-bg);
+}
+
 .dz-history-table th {
-  font-weight: 500;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: color-mix(in srgb, var(--dz-page-bg) 88%, var(--dz-surface-border));
+  font-weight: 600;
   color: var(--dz-text-muted);
 }
 
@@ -1763,6 +1794,7 @@ abbr[title] {
 .dz-history-clear {
   font-size: 0.8rem;
   color: var(--dz-text-muted);
+  margin-inline-start: auto;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -2222,10 +2254,6 @@ abbr[title] {
   .dz-btn-tactile {
     width: 100%;
     min-width: 0;
-  }
-
-  .dz-description {
-    text-align: left;
   }
 
   .dz-nav {
