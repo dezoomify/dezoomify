@@ -1365,7 +1365,7 @@ abbr[title] {
 }
 
 .dz-preview-zoom-label {
-  min-width: 3.2rem;
+  min-width: 3.25rem;
   text-align: center;
   font-variant-numeric: tabular-nums;
   font-size: 0.88rem;
