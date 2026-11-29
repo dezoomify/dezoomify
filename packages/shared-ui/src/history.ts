@@ -56,15 +56,12 @@ export interface HistoryStore {
 }
 
 /** Origin (`scheme://host[:port]`, lowercased host) for a source address. Empty when unparseable or non-http(s). */
-export function historyOriginOf(url: string): string {
+export function historyOriginOf(url: unknown): string {
+  if (typeof url !== "string") return "";
   try {
-    const parsed = new URL(String(url ?? "").trim());
+    const parsed = new URL(url);
     if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return "";
-    const host = parsed.hostname.toLowerCase();
-    if (host === "") return "";
-    const defaultPort = parsed.protocol === "https:" ? "443" : "80";
-    const port = parsed.port && parsed.port !== defaultPort ? `:${parsed.port}` : "";
-    return `${parsed.protocol}//${host}${port}`;
+    return parsed.origin;
   } catch {
     return "";
   }
@@ -104,11 +101,9 @@ function outputError(error: unknown): JobError {
 export function toHistoryEntry(url: string, details: HistoryDetails): HistoryEntry | null {
   const origin = historyOriginOf(url);
   if (origin === "") return null;
-  const trimmed = String(url ?? "").trim();
-  if (trimmed === "" || trimmed.length > 2048) return null;
   const entry: HistoryEntry = {
     origin,
-    url: trimmed,
+    url: url.trim(),
     at: Math.floor(details.at),
   };
   if (typeof details.width === "number" && Number.isFinite(details.width) && details.width > 0) {
@@ -146,7 +141,7 @@ export function pushHistory(
 function isValidEntry(raw: unknown): raw is HistoryEntry {
   if (!raw || typeof raw !== "object") return false;
   const entry = raw as Record<string, unknown>;
-  if (!validHistoryAddress(entry.origin) || !validHistoryAddress(entry.url)) return false;
+  if (!historyOriginOf(entry.origin) || !historyOriginOf(entry.url)) return false;
   if (
     typeof entry.at !== "number" ||
     !Number.isFinite(entry.at) ||
@@ -164,16 +159,6 @@ function isValidEntry(raw: unknown): raw is HistoryEntry {
   }
   if (entry.format !== undefined && typeof entry.format !== "string") return false;
   return true;
-}
-
-function validHistoryAddress(value: unknown): boolean {
-  if (typeof value !== "string" || value.trim() === "") return false;
-  try {
-    const parsed = new URL(value);
-    return parsed.protocol === "http:" || parsed.protocol === "https:";
-  } catch {
-    return false;
-  }
 }
 
 function normalizeHistoryEntry(typed: HistoryEntry): HistoryEntry {

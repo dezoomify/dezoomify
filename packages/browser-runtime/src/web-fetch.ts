@@ -5,63 +5,32 @@
 
 import type { ErrorTransport, Error as JobError, ResourceRequest } from "@dezoomify/wasm-bindings";
 import type { DiagnosticRecorder } from "../../shared-ui/src/diagnostics.ts";
+import { isValidInputUrl } from "../../shared-ui/src/source-url.ts";
 import { readRequestedBytes, requestedByteRange } from "./byte-range.ts";
 import { blockedReason, isJobError } from "./failure.ts";
 import { readErrorPreview, retryAfterMs } from "./response-body.ts";
-import {
-  combineTimeout,
-  DIRECT_METADATA_TIMEOUT_MS,
-  proxyRateLimitDelayMs,
-  REQUEST_TIMEOUT_MS,
-  sleep,
-} from "./tile-policy.ts";
+import { proxyRateLimitDelayMs, sleep } from "./tile-policy.ts";
 
-function hasCredentialHeader(headers: ResourceRequest["headers"]): boolean {
-  if (!headers) return false;
-  for (const { name } of headers) {
-    const l = name.toLowerCase();
-    if (l === "cookie" || l === "authorization" || l === "proxy-authorization") return true;
-  }
-  return false;
+/** The relay decides which destinations it can reach. Keep credentials out of its request. */
+function canUseProxy(request: ResourceRequest): boolean {
+  return (
+    isValidInputUrl(request.uri) &&
+    !request.headers?.some(({ name }) =>
+      ["cookie", "authorization", "proxy-authorization"].includes(name.toLowerCase()),
+    )
+  );
 }
 
-function isPrivateOrLocalHostname(hostname: string): boolean {
-  const h = hostname.toLowerCase();
-  if (h === "localhost" || h === "localhost." || h.endsWith(".localhost")) return true;
-  if (h.endsWith(".local") || h.endsWith(".internal") || h.endsWith(".lan")) return true;
-  if (h === "127.0.0.1" || h.startsWith("127.") || h === "10.0.0.1") return true;
-  if (h.startsWith("10.") || h.startsWith("192.168.") || h.startsWith("169.254.")) return true;
-  if (h === "::1" || h === "[::1]") return true;
-  // 172.16/12
-  const m = h.match(/^172\.(\d+)\./);
-  if (m && Number(m[1]) >= 16 && Number(m[1]) <= 31) return true;
-  return false;
-}
-
-export function isProxyEligible(req: ResourceRequest): { eligible: boolean; reason: string } {
-  if (hasCredentialHeader(req.headers)) return { eligible: false, reason: "credential-header" };
-  let u: URL;
-  try {
-    u = new URL(req.uri);
-  } catch {
-    return { eligible: false, reason: "invalid-url" };
-  }
-  if (u.username !== "" || u.password !== "") return { eligible: false, reason: "url-userinfo" };
-  if (isPrivateOrLocalHostname(u.hostname))
-    return { eligible: false, reason: "private-local-target" };
-  if (u.protocol !== "http:" && u.protocol !== "https:")
-    return { eligible: false, reason: "scheme" };
-  return { eligible: true, reason: "public-source-resource" };
-}
-
+const REQUEST_TIMEOUT_MS = 30_000;
 const DIRECT_METADATA_MAX_BYTES = 8 * 1024 * 1024;
 const DIRECT_TILE_MAX_BYTES = 64 * 1024 * 1024;
 
-export interface DirectOutcome {
+interface DirectOutcome {
   outcome:
     | "readable"
     | "http-error"
     | "network-error"
+    | "timeout"
     | "cancelled"
     | "too-large"
     | "invalid-response";
@@ -69,58 +38,21 @@ export interface DirectOutcome {
   finalUrl?: string;
   status?: number;
   bytes?: ArrayBuffer;
-  contentType?: string;
   retryAfterMs?: number;
   /** Bounded server signal from an HTTP error body (best effort). */
   preview?: string;
 }
 
-export type FetchImplLike = typeof fetch;
-
-export interface ProxyTransportLike {
-  fetchViaProxy(
-    request: ResourceRequest,
-    opts?: { signal?: AbortSignal },
-  ): Promise<{
-    ok: boolean;
-    status: number;
-    bytes?: ArrayBuffer;
-    code?: string;
-    reason?: string;
-    finalUrl?: string;
-    retryAfterMs?: number;
-    requestId?: string;
-    preview?: string;
-  }>;
-}
-
-export interface ProxyEligibility {
-  eligible: boolean;
-  reason: string;
-}
-
-type ProxyOutcome = Awaited<ReturnType<ProxyTransportLike["fetchViaProxy"]>>;
-
-function normalizeProxyResponse(res: ProxyOutcome, targetUrl: string): ProxyOutcome {
-  if (!res.ok) {
-    return {
-      ok: false,
-      status: res.status,
-      code: res.code ?? "PROXY_ERROR",
-      ...(typeof res.reason === "string" && res.reason !== "" ? { reason: res.reason } : {}),
-      ...(typeof res.retryAfterMs === "number" ? { retryAfterMs: res.retryAfterMs } : {}),
-      requestId: res.requestId,
-      preview: res.preview,
-    };
-  }
-  // The relay follows upstream redirects internally; surface the
-  // post-redirect URL when the transport provides it, otherwise fall back
-  // to the requested URL downstream. Never leave the base empty: an empty
-  // final URI makes relative tile URLs resolve against the app page and
-  // 404.
-  const upstream =
-    typeof res.finalUrl === "string" && res.finalUrl !== "" ? res.finalUrl : targetUrl;
-  return { ok: true, status: res.status, bytes: res.bytes, finalUrl: upstream };
+export interface ProxyOutcome {
+  ok: boolean;
+  status: number;
+  bytes?: ArrayBuffer;
+  code?: string;
+  reason?: string;
+  finalUrl?: string;
+  retryAfterMs?: number;
+  requestId?: string;
+  preview?: string;
 }
 
 /** Request activity and repaint callbacks from the browser application. */
@@ -132,13 +64,12 @@ export interface WebFetchHooks {
 
 export interface WebFetchDeps {
   diagnostics?: DiagnosticRecorder;
-  fetchImpl?: FetchImplLike;
-  proxyTransport?: ProxyTransportLike;
-  isProxyEligible(req: ResourceRequest): ProxyEligibility;
+  fetchImpl?: typeof fetch;
+  proxyTransport: {
+    fetchViaProxy(request: ResourceRequest, signal: AbortSignal): Promise<ProxyOutcome>;
+  };
   hooks: WebFetchHooks;
   sleepFn?: (ms: number) => Promise<void>;
-  nowFn?: () => number;
-  timeouts?: { requestMs?: number; metadataMs?: number };
 }
 
 export interface WebFetcher {
@@ -148,38 +79,6 @@ export interface WebFetcher {
     allowProxy?: boolean,
   ): Promise<{ bytes: Uint8Array; finalUri?: string }>;
   getActiveTransport(): ErrorTransport | null;
-}
-
-/**
- * Plain words for a relay policy `reason`.
- * Keeps the prominent message specific without leaking jargon: the exact
- * `reason` still appears in diagnostic details.
- */
-export function proxyPolicyReasonText(reason?: string): string | null {
-  switch (reason) {
-    case "invalid-url":
-    case "scheme":
-    case "userinfo":
-    case "non-standard-port":
-    case "protocol-version":
-    case "malformed-body":
-    case "method":
-    case "unsupported-header":
-      return "Check the address and try again.";
-    case "loopback-host":
-    case "private-host":
-    case "blocked-ipv4":
-    case "blocked-ipv6":
-    case "dns-rebinding":
-    case "dns-rebinding-v6":
-      return "The website cannot open private or local addresses.";
-    case "redirect-limit":
-    case "redirect-target":
-    case "origin":
-      return "The site redirected in a way the website cannot follow.";
-    default:
-      return null;
-  }
 }
 
 /** Preserve the relay's observed facts in the typed error contract. */
@@ -234,53 +133,40 @@ function cancelledFailure(): JobError {
 async function sleepUnlessAborted(
   ms: number,
   sleepFn: (ms: number) => Promise<void>,
-  signal?: AbortSignal,
-): Promise<boolean> {
-  if (signal?.aborted) return true;
-  if (!signal || typeof signal.addEventListener !== "function") {
-    await sleepFn(ms);
-    return signal?.aborted ?? false;
-  }
-  let onAbort: (() => void) | null = null;
-  const aborted = new Promise<boolean>((resolve) => {
-    onAbort = () => resolve(true);
+  signal: AbortSignal,
+): Promise<void> {
+  if (signal.aborted) throw cancelledFailure();
+  let detach = () => {};
+  const aborted = new Promise<void>((resolve) => {
+    const onAbort = () => resolve();
     signal.addEventListener("abort", onAbort, { once: true });
+    detach = () => signal.removeEventListener("abort", onAbort);
   });
-  const elapsed = (async () => {
-    await sleepFn(ms);
-    return signal.aborted ?? false;
-  })();
-  const result = await Promise.race([elapsed, aborted]);
-  if (onAbort) {
-    try {
-      signal.removeEventListener("abort", onAbort);
-    } catch {
-      // Detach is best-effort.
-    }
+  try {
+    await Promise.race([sleepFn(ms), aborted]);
+    if (signal.aborted) throw cancelledFailure();
+  } finally {
+    detach();
   }
-  return result;
 }
 
 export function createWebFetcher(deps: WebFetchDeps): WebFetcher {
   const fetchImpl = deps.fetchImpl ?? globalThis.fetch;
-  const requestMs = deps.timeouts?.requestMs ?? REQUEST_TIMEOUT_MS;
-  const metadataMs = deps.timeouts?.metadataMs ?? DIRECT_METADATA_TIMEOUT_MS;
   const sleepFn = deps.sleepFn ?? sleep;
-  const now = deps.nowFn ?? Date.now;
   const hooks = deps.hooks;
   let activeTransport: ErrorTransport | null = null;
 
   async function fetchDirect(
     request: ResourceRequest,
-    signal?: AbortSignal,
-    ms: number = requestMs,
-    maxBytes = DIRECT_TILE_MAX_BYTES,
+    signal: AbortSignal,
+    maxBytes: number,
   ): Promise<DirectOutcome> {
     const url = request.uri;
-    const started = now();
+    const started = performance.now();
     deps.diagnostics?.count("requests");
     const reqId = hooks.onRequestStart();
-    const combined = combineTimeout(signal, ms);
+    const deadline = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+    const requestSignal = AbortSignal.any([signal, deadline]);
     let responseStatus: number | undefined;
     let ended = false;
     const end = (ok: boolean) => {
@@ -289,7 +175,7 @@ export function createWebFetcher(deps: WebFetchDeps): WebFetcher {
       hooks.onRequestEnd(reqId, ok);
     };
     const report = (fields: Record<string, unknown>, finalUrl?: string) => {
-      if (signal?.aborted) return;
+      if (signal.aborted) return;
       deps.diagnostics?.record(
         request.purpose === "metadata" || fields.outcome !== "readable" ? "debug" : "trace",
         "request",
@@ -298,7 +184,7 @@ export function createWebFetcher(deps: WebFetchDeps): WebFetcher {
           transport: "direct",
           url,
           final_url: finalUrl,
-          duration_ms: now() - started,
+          duration_ms: performance.now() - started,
           ...fields,
         },
       );
@@ -309,7 +195,7 @@ export function createWebFetcher(deps: WebFetchDeps): WebFetcher {
         headers: Object.fromEntries(
           (request.headers ?? []).map(({ name, value }) => [name, value]),
         ),
-        signal: combined.signal,
+        signal: requestSignal,
         credentials: "omit",
         redirect: "follow",
       });
@@ -319,7 +205,6 @@ export function createWebFetcher(deps: WebFetchDeps): WebFetcher {
       end(false);
       return failedDirect(e);
     } finally {
-      combined.cleanup();
       hooks.onUpdate();
     }
     async function readDirectResponse(
@@ -341,7 +226,7 @@ export function createWebFetcher(deps: WebFetchDeps): WebFetcher {
         );
         return { outcome: "network-error" };
       }
-      const bytes = (await readRequestedBytes(res, range, maxBytes, combined.signal)).buffer;
+      const bytes = (await readRequestedBytes(res, range, maxBytes, requestSignal)).buffer;
       end(true);
       const contentType = res.headers.get("content-type") || undefined;
       deps.diagnostics?.count("bytes_fetched", bytes.byteLength);
@@ -359,16 +244,15 @@ export function createWebFetcher(deps: WebFetchDeps): WebFetcher {
         finalUrl: res.url || url,
         status: res.status,
         bytes,
-        ...(contentType ? { contentType } : {}),
       };
     }
 
     async function directHttpFailure(res: Response): Promise<DirectOutcome> {
-      const preview = await readErrorPreview(res, combined.signal);
+      const preview = await readErrorPreview(res, requestSignal);
       // The status is authoritative even if its optional diagnostic body
       // stalls. Only cancellation by the caller overrides an HTTP refusal.
-      signal?.throwIfAborted();
-      const retryAfter = retryAfterMs(res.headers.get("retry-after"), now());
+      signal.throwIfAborted();
+      const retryAfter = retryAfterMs(res.headers.get("retry-after"));
       end(false);
       deps.diagnostics?.count("request_failures");
       report(
@@ -391,7 +275,7 @@ export function createWebFetcher(deps: WebFetchDeps): WebFetcher {
     }
 
     function failedDirect(e: unknown): DirectOutcome {
-      if (signal?.aborted) return { outcome: "cancelled" };
+      if (signal.aborted) return { outcome: "cancelled" };
       deps.diagnostics?.count("request_failures");
       if (isJobError(e) && e.kind === "bad-url") {
         report({ outcome: "invalid-response", http: responseStatus, error: e });
@@ -401,10 +285,14 @@ export function createWebFetcher(deps: WebFetchDeps): WebFetcher {
         report({ outcome: "too-large", limit_bytes: maxBytes, http: responseStatus });
         return { outcome: "too-large" };
       }
-      const name = (e as { name?: string })?.name;
-      if (name === "TimeoutError" || combined.timedOut?.()) {
-        report({ outcome: "timeout", timeout_ms: ms, http: responseStatus, error: e });
-        return { outcome: "network-error" };
+      if (deadline.aborted) {
+        report({
+          outcome: "timeout",
+          timeout_ms: REQUEST_TIMEOUT_MS,
+          http: responseStatus,
+          error: e,
+        });
+        return { outcome: "timeout" };
       }
       report({ outcome: "network-or-cors", http: responseStatus, error: e });
       return { outcome: "network-error" };
@@ -413,62 +301,51 @@ export function createWebFetcher(deps: WebFetchDeps): WebFetcher {
 
   async function fetchViaProxy(
     request: ResourceRequest,
-    signal?: AbortSignal,
-  ): Promise<{
-    ok: boolean;
-    status: number;
-    bytes?: ArrayBuffer;
-    code?: string;
-    reason?: string;
-    finalUrl?: string;
-    retryAfterMs?: number;
-    requestId?: string;
-    preview?: string;
-  }> {
-    const targetUrl = request.uri;
-    const started = now();
+    signal: AbortSignal,
+  ): Promise<ProxyOutcome> {
+    if (signal.aborted) throw cancelledFailure();
+    const started = performance.now();
     deps.diagnostics?.count("requests");
-    if (!deps.proxyTransport) return { ok: false, status: 502, code: "PROXY_ERROR" };
-    if (signal?.aborted) return { ok: false, status: 0, code: "TRANSPORT_CANCELLED" };
     const reqId = hooks.onRequestStart();
-    const combined = combineTimeout(signal, requestMs);
+    const deadline = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
     try {
-      const res = await deps.proxyTransport.fetchViaProxy(request, { signal: combined.signal });
+      const res = await deps.proxyTransport.fetchViaProxy(
+        request,
+        AbortSignal.any([signal, deadline]),
+      );
       deps.diagnostics?.record("debug", "request", {
         purpose: request.purpose,
         transport: "metadata-proxy",
-        url: targetUrl,
+        url: request.uri,
         final_url: res.finalUrl,
         http: res.status,
         code: res.code,
         reason: res.reason,
         proxy_request: res.requestId,
-        timed_out: combined.timedOut?.(),
+        timed_out: deadline.aborted,
         preview: res.preview,
         retry_after_ms: res.retryAfterMs,
-        duration_ms: now() - started,
+        duration_ms: performance.now() - started,
         bytes: res.bytes?.byteLength,
       });
       if (res.ok) deps.diagnostics?.count("bytes_fetched", res.bytes?.byteLength ?? 0);
       else deps.diagnostics?.count("request_failures");
-      if (res.code === "TRANSPORT_CANCELLED" && combined.signal.aborted && !signal?.aborted) {
-        hooks.onRequestEnd(reqId, false);
+      hooks.onRequestEnd(reqId, res.ok);
+      if (res.code === "TRANSPORT_CANCELLED" && deadline.aborted && !signal.aborted) {
         return { ok: false, status: 0, code: "PROXY_NETWORK_ERROR" };
       }
-      hooks.onRequestEnd(reqId, res.ok);
-      return normalizeProxyResponse(res, targetUrl);
+      return res;
     } catch (e) {
       hooks.onRequestEnd(reqId, false);
-      if (signal?.aborted) return { ok: false, status: 0, code: "TRANSPORT_CANCELLED" };
+      if (signal.aborted) throw cancelledFailure();
       deps.diagnostics?.count("request_failures");
       deps.diagnostics?.record("debug", "proxy-failed", {
-        url: targetUrl,
+        url: request.uri,
         error: e,
-        timeout_ms: requestMs,
+        timeout_ms: REQUEST_TIMEOUT_MS,
       });
       return { ok: false, status: 502, code: "PROXY_NETWORK_ERROR" };
     } finally {
-      combined.cleanup();
       hooks.onUpdate();
     }
   }
@@ -483,12 +360,12 @@ export function createWebFetcher(deps: WebFetchDeps): WebFetcher {
     const metadata = request.purpose === "metadata";
     const maxBytes = metadata ? DIRECT_METADATA_MAX_BYTES : DIRECT_TILE_MAX_BYTES;
     activeTransport = "direct";
-    const direct = await fetchDirect(request, signal, metadata ? metadataMs : requestMs, maxBytes);
+    const direct = await fetchDirect(request, signal, maxBytes);
     if (
       allowProxy &&
       direct.outcome === "network-error" &&
       !signal.aborted &&
-      deps.isProxyEligible(request).eligible
+      canUseProxy(request)
     ) {
       return await fetchProxiedResource(request, signal);
     }
@@ -497,7 +374,7 @@ export function createWebFetcher(deps: WebFetchDeps): WebFetcher {
 
   async function fetchProxiedResource(
     request: ResourceRequest,
-    signal?: AbortSignal,
+    signal: AbortSignal,
   ): Promise<{ bytes: ArrayBuffer; finalUri?: string }> {
     activeTransport = "metadata-proxy";
     deps.diagnostics?.record("info", "transport-fallback", {
@@ -507,27 +384,20 @@ export function createWebFetcher(deps: WebFetchDeps): WebFetcher {
       url: request.uri,
     });
     const proxied = await retryProxy(request, signal);
-    if (signal?.aborted || proxied.code === "TRANSPORT_CANCELLED") throw cancelledFailure();
+    if (signal.aborted || proxied.code === "TRANSPORT_CANCELLED") throw cancelledFailure();
     if (proxied.ok && proxied.bytes)
       return { bytes: proxied.bytes, finalUri: proxied.finalUrl || request.uri };
-    if (proxied.code === "PROXY_RATE_LIMITED") {
-      throw {
-        kind: "rate-limited",
-        transport: "metadata-proxy",
-        ...(proxied.retryAfterMs === undefined ? {} : { retry_after_ms: proxied.retryAfterMs }),
-      } satisfies JobError;
-    }
     throw classifyProxyFailure(proxied);
   }
 
-  async function retryProxy(request: ResourceRequest, signal?: AbortSignal): Promise<ProxyOutcome> {
+  async function retryProxy(request: ResourceRequest, signal: AbortSignal): Promise<ProxyOutcome> {
     let proxied = await fetchViaProxy(request, signal);
     // Discovery has no tile retry scheduler. Acquisition retries remain in Rust.
     if (request.purpose === "metadata" && !proxied.ok && proxied.code === "PROXY_RATE_LIMITED") {
       const delay = proxyRateLimitDelayMs(proxied.retryAfterMs);
       if (delay !== null) {
         deps.diagnostics?.record("debug", "proxy-retry", { delay_ms: delay });
-        if (await sleepUnlessAborted(delay, sleepFn, signal)) throw cancelledFailure();
+        await sleepUnlessAborted(delay, sleepFn, signal);
         proxied = await fetchViaProxy(request, signal);
       }
     }
@@ -537,13 +407,13 @@ export function createWebFetcher(deps: WebFetchDeps): WebFetcher {
   function directResourceResult(
     direct: DirectOutcome,
     request: ResourceRequest,
-    signal: AbortSignal | undefined,
+    signal: AbortSignal,
     maxBytes: number,
   ): { bytes: ArrayBuffer; finalUri?: string } {
+    if (direct.outcome === "cancelled" || signal.aborted) throw cancelledFailure();
     if (direct.error) throw direct.error;
     if (direct.outcome === "readable" && direct.bytes)
       return { bytes: direct.bytes, finalUri: direct.finalUrl || request.uri };
-    if (direct.outcome === "cancelled" || signal?.aborted) throw cancelledFailure();
     return failDirectResource(direct, request, maxBytes);
   }
 
@@ -568,7 +438,7 @@ export function createWebFetcher(deps: WebFetchDeps): WebFetcher {
       throw directHttpError(direct, request);
     }
     throw {
-      kind: "network-failure",
+      kind: direct.outcome === "timeout" ? "timeout" : "network-failure",
       transport: "direct",
       detail: `${request.purpose} fetch: ${direct.outcome}`,
     } satisfies JobError;
@@ -586,10 +456,6 @@ export function createWebFetcher(deps: WebFetchDeps): WebFetcher {
     } satisfies JobError;
   }
 
-  function getActiveTransport(): ErrorTransport | null {
-    return activeTransport;
-  }
-
   async function fetchResource(
     request: ResourceRequest,
     signal: AbortSignal,
@@ -599,5 +465,5 @@ export function createWebFetcher(deps: WebFetchDeps): WebFetcher {
     return { bytes: new Uint8Array(result.bytes), finalUri: result.finalUri };
   }
 
-  return { fetchResource, getActiveTransport };
+  return { fetchResource, getActiveTransport: () => activeTransport };
 }

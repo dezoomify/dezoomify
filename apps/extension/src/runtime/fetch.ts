@@ -107,7 +107,7 @@ export function createExtensionFetcher(deps: FetchDeps) {
         credentials: "omit",
         redirect: "follow",
         signal: controller.signal,
-        headers: forwardCoreHeaders(request.headers, request.purpose ?? "metadata"),
+        headers: forwardCoreHeaders(request.headers),
       });
       return await readExtensionResponse(
         response,

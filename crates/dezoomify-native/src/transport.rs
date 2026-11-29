@@ -331,7 +331,7 @@ fn reject_duplicate_ranges<'a>(names: impl Iterator<Item = &'a str>) -> Result<(
 /// the redirect-target rule.
 fn reject_userinfo_uri(uri: &str) -> Result<(), Error> {
     let parsed = url::Url::parse(uri).map_err(TransportError::from)?;
-    if !parsed.username().is_empty() {
+    if !parsed.username().is_empty() || parsed.password().is_some() {
         return Err(Error::BadUrl("userinfo rejected".to_string().into()));
     }
     Ok(())
@@ -575,7 +575,7 @@ fn resolve_redirect(base: &str, location: &str) -> Result<String, Error> {
         .join(location)
         .map_err(|e| Error::BadRedirect(format!("bad location: {e}").into()))?;
     if matches!(next.scheme(), "http" | "https") && !next.cannot_be_a_base() {
-        if next.username().is_empty() {
+        if next.username().is_empty() && next.password().is_none() {
             Ok(next.to_string())
         } else {
             Err(Error::BadRedirect("userinfo rejected".to_string().into()))

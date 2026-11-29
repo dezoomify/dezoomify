@@ -1,165 +1,62 @@
 import type { Error as JobError } from "@dezoomify/wasm-bindings";
 import { useState } from "react";
 import { CopyableText } from "./copyable-text.tsx";
-import { type DiagnosticReport, diagnosticFields, formatDiagnosticReport } from "./diagnostics.ts";
-import { plainMessageFor } from "./failure.ts";
+import { type DiagnosticReport, formatDiagnosticReport } from "./diagnostics.ts";
+import { causeOf, plainMessageFor } from "./failure.ts";
 import { t } from "./i18n.ts";
+import { isValidInputUrl } from "./source-url.ts";
+import { hostFromUrl } from "./view-helpers.ts";
 import type { ViewCallbacks } from "./view-types.ts";
 
 const ISSUE_URL_PREFIX = "https://github.com/dezoomify/dezoomify/issues/new?";
 // Leave room for GitHub to re-encode the draft URL in its sign-in redirect.
-// Reported server limit: https://github.com/github/docs/issues/5136.
 const ISSUE_URL_MAX_LENGTH = 4096;
 
-function attemptDescription(report: DiagnosticReport, product: string): string {
-  const version = report.context.version ? ` (${report.context.version})` : "";
-  return report.outcome?.event === "completed"
-    ? `Dezoomify ${product}${version} saved an image available on this page. Please describe any problem with the result below.`
-    : `I tried to download this zoomable image using the Dezoomify ${product}${version}, but the attempt failed.`;
-}
-
 export function diagnosticIssueUrl(report: DiagnosticReport, error?: JobError): string {
-  const input = String(report.context.input ?? "unknown");
-  const finalUrl =
-    report.context.effective_input ??
-    report.context.final_url ??
-    [...report.records]
-      .reverse()
-      .find((record) => record.fields.url === input && record.fields.final_url)?.fields.final_url;
-  let host = "unknown host";
-  try {
-    host = new URL(String(finalUrl ?? input)).host;
-  } catch {
-    /* Invalid input still deserves a report. */
-  }
+  const input = String(report.context.input ?? "");
+  const source = isValidInputUrl(input) ? input : "";
+  const host = source ? hostFromUrl(source) : "Dezoomify";
   const product =
     report.context.product === "extension" || report.context.product === "desktop"
       ? report.context.product
       : "website";
-  const facts = error ? diagnosticFields(error) : (report.outcome?.fields ?? {});
-  const message = error
-    ? plainMessageFor(error, host, product)
-    : String(
-        facts.message ??
-          facts["error.message"] ??
-          report.outcome?.event ??
-          "No error message available.",
-      );
-  const summary = Object.entries(facts)
-    .filter(([key]) =>
-      /(?:^|\.)(kind|status|transport|blocked_reason|reason|request|retry_after_ms|bytes_required|bytes_available|width|height)$/.test(
-        key,
-      ),
-    )
-    .map(([key, value]) => `${key}: ${value}`);
-  const completed = report.outcome?.event === "completed";
-  const intro = [
-    input,
-    ...(finalUrl && finalUrl !== input ? [`Resolved URL: ${finalUrl}`] : []),
-    "",
-    ...message.split("\n").map((line) => `> ${line}`),
-    "",
-    attemptDescription(report, product),
-    ...summary.map((line) => `- ${line}`),
-    "",
-    "<!-- Please add what you expected, what happened, and any steps needed to reproduce the problem. -->",
-    "",
-  ].join("\n");
-  const failures = report.failures
-    .map(({ count, first }) => `${count} × ${first.event}: ${JSON.stringify(first.fields)}`)
+  const version = report.context.version ? ` (${report.context.version})` : "";
+  const facts = report.outcome?.fields;
+  const kind = error ? causeOf(error).kind : (facts?.["error.kind"] ?? facts?.kind);
+  const summary = [
+    `Dezoomify ${product}${version}`,
+    report.outcome?.event === "completed" ? "Dezoomify saved an image." : "",
+    error ? plainMessageFor(error, host, product) : "",
+    kind ? `Error code: ${kind}` : "",
+  ]
+    .filter(Boolean)
     .join("\n");
-  const details = `${completed ? "Diagnostics" : "Error"}\n${JSON.stringify(error ?? facts, null, 2)}\n\n${failures}\n\n${formatDiagnosticReport(report)}`;
-  // A longer fence keeps server previews containing backticks inside the block.
-  const fence = "`".repeat(
-    Math.max(3, ...Array.from(details.matchAll(/`+/g), (match) => match[0].length + 1)),
-  );
-  const labels = issueLabels(facts, product);
+  const prompt = "Describe what happened and what you expected.";
   const params = new URLSearchParams({
     title: `${host} : ${product} report`,
-    labels: [...labels].join(","),
-    body: "",
+    labels: `unconfirmed,${product}`,
   });
-  fitIssueBody(params, intro, details, fence, input);
-  return `${ISSUE_URL_PREFIX}${params}`;
-}
+  const draft = (body: string) => {
+    params.set("body", body);
+    return `${ISSUE_URL_PREFIX}${params}`;
+  };
+  const intro = [source, summary, prompt].filter(Boolean).join("\n\n");
+  const full = draft(`${intro}\n\n${formatDiagnosticReport(report).replace(/^/gm, "    ")}`);
+  if (full.length <= ISSUE_URL_MAX_LENGTH) return full;
 
-function issueLabels(facts: Record<string, unknown>, product: string): Set<string> {
-  const labels = new Set(["unconfirmed", product]);
-  for (const [key, kind] of Object.entries(facts)) {
-    if (!/(?:^|\.)kind$/.test(key)) continue;
-    switch (kind) {
-      case "http-error":
-      case "rate-limited":
-      case "timeout":
-      case "network-failure":
-      case "policy-denied":
-      case "bad-redirect":
-      case "redirect-limit":
-      case "size-limit":
-      case "proxy-budget-exceeded":
-      case "proxy-error":
-        labels.add("transport");
-        break;
-      case "no-image-found":
-      case "malformed-metadata":
-      case "unknown-format":
-      case "empty-resource":
-      case "deferred-limit":
-      case "discovery-failed":
-        labels.add("image discovery");
-        break;
-      case "limit-exceeded":
-      case "encode-failed":
-      case "write-failed":
-      case "output-exists":
-      case "destination-denied":
-      case "unsupported-extension":
-      case "output-unavailable":
-      case "output-no-parent":
-      case "launch-failed":
-      case "output-denied":
-      case "output-not-found":
-      case "invoke-failed":
-        labels.add("output");
-        break;
-    }
-  }
-  return labels;
-}
+  const attach = "Copy or save the complete diagnostics in Dezoomify and attach them here.";
+  const shortReport = formatDiagnosticReport({
+    ...report,
+    records: [],
+    omitted_records: report.omitted_records + report.records.length,
+  }).replace(/^/gm, "    ");
+  const shortened = draft(`${intro}\n\n${attach}\n\n${shortReport}`);
+  if (shortened.length <= ISSUE_URL_MAX_LENGTH) return shortened;
 
-function fitIssueBody(
-  params: URLSearchParams,
-  intro: string,
-  details: string,
-  fence: string,
-  input: string,
-): void {
-  // URLSearchParams emits ASCII, so encoded length is also the byte length.
-  const fits = () => ISSUE_URL_PREFIX.length + params.toString().length <= ISSUE_URL_MAX_LENGTH;
-  const bodyFor = (length: number) =>
-    `${intro}${fence}text\n${details.slice(0, length)}${length < details.length ? "\n[Truncated; copy or save the complete diagnostics from Dezoomify.]" : ""}\n${fence}\n`;
-  let low = 0;
-  let high = details.length;
-  while (low < high) {
-    const middle = Math.ceil((low + high) / 2);
-    params.set("body", bodyFor(middle));
-    if (fits()) low = middle;
-    else high = middle - 1;
-  }
-  params.set("body", bodyFor(low));
-  // Pathological input/error text must also respect the encoded draft budget.
-  if (!fits()) {
-    params.set("body", "");
-    const fallback = `${input}\n\nReport exceeds the GitHub link limit. Please copy or save the complete diagnostics from Dezoomify.`;
-    for (const character of fallback) {
-      const body = params.get("body") ?? "";
-      params.set("body", body + character);
-      if (!fits()) {
-        params.set("body", body);
-        break;
-      }
-    }
-  }
+  const withoutReport = draft(`${intro}\n\n${attach}`);
+  if (withoutReport.length <= ISSUE_URL_MAX_LENGTH) return withoutReport;
+  params.set("title", "Dezoomify report");
+  return draft(`Paste the source address. ${prompt}\n\n${attach}`);
 }
 
 const toolPaths = {
@@ -219,7 +116,6 @@ export function DiagnosticDetails({
       }}
     >
       <summary className="dz-summary">{t("view.job.techDetails")}</summary>
-      {shown.context.product === "extension" ? <p>{t("view.diagnostics.signedInNote")}</p> : null}
       <div className="dz-actions-row">
         {callbacks.onSaveDiagnostics ? (
           <button

@@ -7,7 +7,6 @@ import {
   presentIdle,
   presentOutput,
   presentProgress,
-  presentStatus,
 } from "../packages/shared-ui/src/presentation.ts";
 import { renderView } from "../packages/shared-ui/src/view.tsx";
 import { act, click } from "./react-dom.mjs";
@@ -294,7 +293,7 @@ test("extension discovery failure offers a diagnostic issue draft and the hosted
       draft.origin + draft.pathname,
       "https://github.com/dezoomify/dezoomify/issues/new",
     );
-    assert.match(draft.searchParams.get("body"), /scan-complete/);
+    assert.match(el.querySelector("details pre").textContent, /scan-complete/);
     assert.ok(draft.searchParams.get("body").includes(input));
     assert.ok(draft.searchParams.get("body").includes(t("view.discovery.noneExtension")));
     assert.equal(
@@ -329,13 +328,14 @@ test("fallback saves stay successful while original discovery diagnostics remain
       assert.ok(el.textContent.includes(t("view.done.fallback")));
       assert.equal(el.querySelector("details").hasAttribute("open"), false);
       const draft = new URL(
-        el.querySelector('a[href*="github.com/dezoomify/dezoomify/issues/new"]').href,
+        el
+          .querySelector('a[href*="github.com/dezoomify/dezoomify/issues/new"]')
+          .getAttribute("href"),
       );
       const body = draft.searchParams.get("body");
-      assert.match(body, /original parser evidence/);
+      assert.match(el.querySelector("details pre").textContent, /original parser evidence/);
       assert.match(body, /saved an image/);
-      assert.doesNotMatch(body, /attempt failed/);
-      assert.match(draft.searchParams.get("labels"), /image discovery/);
+      assert.match(body, /Error code: discovery-failed/);
     }
   } finally {
     setLocale("en");
@@ -372,18 +372,6 @@ test("error layering: plain message prominent, parser diagnostics only in techni
   const diag2 = card.querySelector("#dz-job-diagnostics").textContent;
   assert.match(diag2, /kind=no-image-found/);
   assert.ok(!diag2.includes("example.test"), "stale detail must be replaced");
-});
-
-test("only extension technical details show the conditional sign-in note", () => {
-  const el = container();
-  for (const product of ["extension", "website", "desktop"]) {
-    const d = createDiagnosticRecorder({ id: product, now: () => 0, context: { product } });
-    render(el, presentStatus("discovering"), callbacks, { diagnosticReport: d.report() });
-    assert.equal(
-      el.querySelector(".dz-details").textContent.includes("If this site requires you to sign in"),
-      product === "extension",
-    );
-  }
 });
 
 test("extension entry identifies the product and offers stop and diagnostics during acquisition", () => {

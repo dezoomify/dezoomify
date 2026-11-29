@@ -22,7 +22,6 @@ import {
   presentOutput,
   presentProgress,
   presentStatus,
-  readInitialUrl,
   renderView,
   setLocale,
   t,
@@ -174,42 +173,10 @@ export function createDesktopApplication(
     return !disposed && currentAttempt === attempt && !attempt.retired;
   }
 
-  const desktopMemoryFallback = new Map<string, string>();
   const desktopHistoryStore = {
-    getItem(key: string): string | null {
-      try {
-        const storage = (globalThis as Record<string, unknown>).localStorage as
-          | { getItem?: (key: string) => string | null }
-          | undefined;
-        if (storage && typeof storage.getItem === "function") {
-          return storage.getItem(key);
-        }
-      } catch {}
-      return desktopMemoryFallback.get(key) ?? null;
-    },
-    setItem(key: string, value: string): void {
-      try {
-        const storage = (globalThis as Record<string, unknown>).localStorage as
-          | { setItem?: (key: string, value: string) => void }
-          | undefined;
-        if (storage && typeof storage.setItem === "function") {
-          storage.setItem(key, value);
-          return;
-        }
-      } catch {}
-      desktopMemoryFallback.set(key, value);
-    },
-    removeItem(key: string): void {
-      try {
-        const storage = (globalThis as Record<string, unknown>).localStorage as
-          | { removeItem?: (key: string) => void }
-          | undefined;
-        if (storage && typeof storage.removeItem === "function") {
-          storage.removeItem(key);
-        }
-      } catch {}
-      desktopMemoryFallback.delete(key);
-    },
+    getItem: (key: string) => localStorage.getItem(key),
+    setItem: (key: string, value: string) => localStorage.setItem(key, value),
+    removeItem: (key: string) => localStorage.removeItem(key),
   };
   const desktopHistory = createHistory(desktopHistoryStore, HISTORY_KEY_DESKTOP, Date.now, {
     inspect: inspectSavedOutput,
@@ -373,7 +340,7 @@ export function createDesktopApplication(
   }
 
   function handleSubmitUrl(url: string): void {
-    const trimmed = typeof url === "string" ? url.trim() : "";
+    const trimmed = url.trim();
     if (!isValidInputUrl(trimmed)) {
       failLocally({ kind: "invalid-url" });
       return;
@@ -689,10 +656,6 @@ export function createDesktopApplication(
 
   function handleReset(): void {
     void retireActiveJob();
-
-    const prefilled = readInitialUrl(globalThis.location);
-    if (prefilled) currentAttempt.viewCtx.initialUrl = prefilled;
-    else currentAttempt.viewCtx.initialUrl = undefined;
     update();
   }
 
@@ -701,24 +664,6 @@ export function createDesktopApplication(
       () => undefined,
       () => undefined,
     );
-  }
-
-  function initInitialUrl(): void {
-    const prefilled = readInitialUrl(globalThis.location);
-    if (prefilled) currentAttempt.viewCtx.initialUrl = prefilled;
-  }
-
-  function syncInitialUrlFromLocation(): void {
-    if (currentAttempt.progress !== null || currentAttempt.localFailure !== null) return;
-    const prefilled = readInitialUrl(globalThis.location);
-    const current = currentAttempt.viewCtx.initialUrl;
-    if (prefilled && prefilled !== current) {
-      currentAttempt.viewCtx.initialUrl = prefilled;
-      update();
-    } else if (!prefilled && current) {
-      currentAttempt.viewCtx.initialUrl = undefined;
-      update();
-    }
   }
 
   function cancellationNote() {
@@ -889,7 +834,6 @@ export function createDesktopApplication(
         sourceUrl: attempt.progress?.source_url ?? attempt.sourceText,
         ...(presentation.phase === "completed" ? { outputKey: attempt.activeHandle?.id } : {}),
         jobActivity: attempt.viewCtx.jobActivity,
-        initialUrl: attempt.viewCtx.initialUrl,
         history: desktopHistory.entries(),
         historyNow: Date.now(),
       },
@@ -898,14 +842,11 @@ export function createDesktopApplication(
     if (refreshHistory) void desktopHistory.refresh();
   }
 
-  initInitialUrl();
-
   const hostWindow = root.ownerDocument.defaultView;
   const onFocus = () => {
     if (historyVisible) void desktopHistory.refresh();
   };
   root.ownerDocument.addEventListener("click", handleExternalNavigation, true);
-  hostWindow?.addEventListener("hashchange", syncInitialUrlFromLocation);
   hostWindow?.addEventListener("focus", onFocus);
   let stopOpeningSources: (() => void) | undefined;
   void onOpenSource((source) => {
@@ -939,7 +880,6 @@ export function createDesktopApplication(
       stopOpeningSources?.();
       const disposal = retireActiveJob();
       root.ownerDocument.removeEventListener("click", handleExternalNavigation, true);
-      hostWindow?.removeEventListener("hashchange", syncInitialUrlFromLocation);
       hostWindow?.removeEventListener("focus", onFocus);
       unmountView(root);
       await disposal;

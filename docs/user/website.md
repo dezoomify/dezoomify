@@ -45,8 +45,8 @@ Italian. Help pages, error codes, URLs, and format names remain untranslated.
 - **Offer a Save button for every image.** When Dezoomify shows a preview,
   right-click it and try **Save Image As**. You can also try the desktop
   app or the browser extension.
-- **Keep original color profiles or photo metadata.** Use desktop when metadata
-  preservation matters.
+- **Keep original color profiles or photo metadata.** Use PNG in the desktop
+  app to carry embedded color profiles and EXIF from the source tiles.
 
 For access refusals, interrupted downloads, and other failures, follow
 [troubleshooting](./troubleshooting.md). Switching apps cannot grant access to

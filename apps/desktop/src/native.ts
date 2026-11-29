@@ -1,4 +1,3 @@
-import { isValidInputUrl } from "@dezoomify/shared-ui";
 import type {
   DesktopBatch,
   DesktopImageChoice,
@@ -132,9 +131,6 @@ export async function invokeNative(
   callbacks: NativeCallbacks,
   api: DesktopIpc = ipc,
 ): Promise<NativeInvocation> {
-  if (request.source.kind === "url" && !isValidInputUrl(request.source.url)) {
-    throw { kind: "invalid-input", detail: "the image address is not usable" };
-  }
   const id = `job:desktop-${Date.now()}-${++nextInvocation}`;
   let retired = false;
   let acknowledgeRegistration: (() => void) | undefined;
