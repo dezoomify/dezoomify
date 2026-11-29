@@ -222,6 +222,7 @@ export function formatDiagnosticReport(report: DiagnosticReport): string {
     Object.keys(runtime).length ? `Runtime: ${formatFacts(runtime)}` : "",
     `Omitted records: ${report.omitted_records}; truncated fields: ${report.truncated_fields}`,
     `Dezoomify diagnostics v${report.schema_version} · ${report.id}`,
+    "The information above MAY contain sensitive information. You can redact it if you think it contains personal information.",
   ]
     .filter(Boolean)
     .join("\n\n");

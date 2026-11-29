@@ -7,9 +7,9 @@ features in their product when that is simpler; products never import each other
 - Define cross-language values in `crates/dezoomify/src/model.rs`; import generated
   bindings and run `cargo xtask bindings generate` after boundary changes.
   Branch on error `kind` and structured facts.
-- Keep exact URLs, settings, and error causes in bounded local diagnostics.
-  Never record cookies or authentication headers. Reports are shared only by
-  explicit user action; do not promise automatic sanitization.
+- Keep exact URLs, settings, and causes in bounded local diagnostics.
+  Keep diagnostics in issues; do not overredact. When an image is public,
+  there is often nothing to redact, even when url parameters have scary names like "signature".
 - Do not commit website output. Track generated files only in
   `packages/wasm-bindings` and `generated/*.json`.
 - Use Node for authored HTTP servers, including Rust fixtures. Live tests are opt-in.
