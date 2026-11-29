@@ -130,8 +130,19 @@ const pageStyle = `
       .dz-help-topics li { margin: 0 0 0.55rem 0; }
       .dz-help-topics a { text-decoration: none; }
       .dz-help-topics a[aria-current="page"] {
+        position: relative;
         color: var(--dz-text-primary);
         font-weight: 600;
+      }
+      .dz-help-topics a[aria-current="page"]::before {
+        content: "";
+        position: absolute;
+        inset-inline-start: -0.65rem;
+        top: 0.1em;
+        width: 2px;
+        height: 1em;
+        border-radius: 2px;
+        background: var(--dz-link-color);
       }
       .dz-help-article h1 { font-size: 1.9rem; margin: 0 0 1.2rem 0; }
       .dz-help-article h2 { font-size: 1.3rem; margin: 2.2rem 0 0.7rem 0; }

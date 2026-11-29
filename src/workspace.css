@@ -164,3 +164,29 @@ body:has(#app > [data-view-phase="idle"]) {
     overflow: visible;
   }
 }
+
+#preview-region {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 1fr;
+}
+
+#preview-region[hidden] {
+  grid-template-rows: 0fr;
+  visibility: hidden;
+}
+
+/* Zoom-to-fit measures the full viewport even while only part of it is revealed. */
+.dz-preview-clip {
+  min-height: 0;
+  overflow: clip;
+  display: flow-root;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  #preview-region {
+    transition:
+      grid-template-rows var(--dz-motion-enter) var(--dz-motion-ease),
+      visibility var(--dz-motion-enter);
+  }
+}

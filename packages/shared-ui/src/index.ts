@@ -12,6 +12,7 @@ export * from "./notice.tsx";
 export * from "./presentation.ts";
 export * from "./retry-actions.tsx";
 export * from "./retry-approval.ts";
+export { setDialogOrigin } from "./screen-motion.ts";
 export * from "./source-url.ts";
 export * from "./url-input.tsx";
 export * from "./view.tsx";

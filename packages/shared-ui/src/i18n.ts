@@ -303,7 +303,6 @@ const en = {
   "view.job.megapixels": "{count} Mpx",
   "view.job.gigapixels": "{count} Gpx",
   "view.job.preparation": "{percent}% of pixels prepared. Finishing the saved image.",
-  "view.job.countsActive": "{current} of {total} tiles, {active} in progress",
   "view.welcome.title": "How Dezoomify works",
   "view.welcome.tiles":
     "Some high-resolution images are only available through a viewer. Paste the address of the viewer page. Dezoomify retrieves the image tiles and joins them into a single file.",

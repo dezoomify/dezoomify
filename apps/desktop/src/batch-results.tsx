@@ -25,7 +25,7 @@ export function BatchResults({
   const settled = batch.items.length - remaining;
   return (
     <section className="dz-batch-results" aria-labelledby={titleId} data-running={running}>
-      <header className="dz-batch-head">
+      <header className="dz-batch-head" data-dz-anchor="heading">
         <h2 id={titleId}>
           {t(
             running

@@ -24,7 +24,7 @@ export function AccessRequestView({
           <rect x="5" y="10" width="14" height="10" rx="1" />
         </svg>
       </div>
-      <h1>{t("view.access.title")}</h1>
+      <h1 data-dz-anchor="heading">{t("view.access.title")}</h1>
       <p>{t("view.access.usesOrigin", { origin })}</p>
       <p>{t("view.access.needAccess")}</p>
       <button

@@ -1,4 +1,4 @@
-import { getDictionary, getLocale, type I18nKey, t } from "@dezoomify/shared-ui";
+import { getDictionary, getLocale, type I18nKey, setDialogOrigin, t } from "@dezoomify/shared-ui";
 import { outputOptions } from "@dezoomify/wasm-bindings/codecs";
 import type { ReactElement, ReactNode } from "react";
 import { useEffect, useId, useRef, useState } from "react";
@@ -104,7 +104,7 @@ function QuickChoice({
   label: string;
   value: string;
   choices: Array<{ value: string; label: string; hint: string; disabled?: boolean }>;
-  onChange(value: string): void;
+  onChange(value: string, opener: HTMLElement): void;
   children?: ReactNode;
 }) {
   const ref = useRef<HTMLDetailsElement>(null);
@@ -148,8 +148,11 @@ function QuickChoice({
               type="button"
               disabled={choice.disabled}
               aria-pressed={value === choice.value}
-              onClick={() => {
-                onChange(choice.value);
+              onClick={(event) => {
+                onChange(
+                  choice.value,
+                  ref.current?.querySelector("summary") ?? event.currentTarget,
+                );
                 if (ref.current) {
                   ref.current.open = false;
                   ref.current.querySelector("summary")?.focus();
@@ -172,7 +175,7 @@ function QuickOption({
   children,
 }: {
   label: string;
-  onInfo(): void;
+  onInfo(opener: HTMLElement): void;
   children: ReactNode;
 }) {
   return (
@@ -183,7 +186,7 @@ function QuickOption({
           type="button"
           className="dz-quick-info"
           aria-label={`${label}: ${t("desktop.quick.info")}`}
-          onClick={onInfo}
+          onClick={(event) => onInfo(event.currentTarget)}
         >
           <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
             <circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" />
@@ -219,7 +222,7 @@ function PreferenceRow({
 /** Desktop job preferences: the quick strip plus the advanced settings dialog. */
 export function DesktopSettingsView({ settings, error, onChange, onReset }: Props): ReactElement {
   const formats = formatChoices();
-  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [dialogOpen, setDialogOpen] = useState(false);
   const [help, setHelp] = useState<"folder" | "format" | "size" | "network" | null>(null);
   const [headersDraft, setHeadersDraft] = useState(() => headersToEditableText(settings.headers));
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -231,8 +234,14 @@ export function DesktopSettingsView({ settings, error, onChange, onReset }: Prop
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
-    syncDialog(dialog, Boolean(advancedOpen || help));
-  }, [advancedOpen, help]);
+    syncDialog(dialog, dialogOpen);
+  }, [dialogOpen]);
+
+  function openDialog(opener: HTMLElement, topic: typeof help = null) {
+    if (dialogRef.current) setDialogOrigin(dialogRef.current, opener);
+    setHelp(topic);
+    setDialogOpen(true);
+  }
 
   // These caps select source levels, not resized output dimensions. The smallest
   // available level may exceed them; native encoding validates the actual canvas.
@@ -253,11 +262,11 @@ export function DesktopSettingsView({ settings, error, onChange, onReset }: Prop
     if (value) commit({ [key]: value });
   };
 
-  const chooseSize = (preset: SizePreset) => {
+  const chooseSize = (preset: SizePreset, opener: HTMLElement) => {
     const size = sizes.find((size) => String(size.width) === preset);
     if (preset === "full") commit({ max_width: null, max_height: null });
     else if (size) commit({ max_width: size.width, max_height: size.height });
-    else setAdvancedOpen(true);
+    else openDialog(opener);
   };
 
   return (
@@ -267,7 +276,10 @@ export function DesktopSettingsView({ settings, error, onChange, onReset }: Prop
       aria-label="Job options"
     >
       <div className="dz-quick-options">
-        <QuickOption label={t("desktop.quick.folder")} onInfo={() => setHelp("folder")}>
+        <QuickOption
+          label={t("desktop.quick.folder")}
+          onInfo={(opener) => openDialog(opener, "folder")}
+        >
           <button
             type="button"
             className="dz-quick-button"
@@ -278,7 +290,10 @@ export function DesktopSettingsView({ settings, error, onChange, onReset }: Prop
           </button>
         </QuickOption>
 
-        <QuickOption label={t("desktop.quick.format")} onInfo={() => setHelp("format")}>
+        <QuickOption
+          label={t("desktop.quick.format")}
+          onInfo={(opener) => openDialog(opener, "format")}
+        >
           <QuickChoice
             label={t("desktop.quick.format")}
             value={settings.output_format}
@@ -289,7 +304,10 @@ export function DesktopSettingsView({ settings, error, onChange, onReset }: Prop
           />
         </QuickOption>
 
-        <QuickOption label={t("desktop.quick.size")} onInfo={() => setHelp("size")}>
+        <QuickOption
+          label={t("desktop.quick.size")}
+          onInfo={(opener) => openDialog(opener, "size")}
+        >
           <QuickChoice
             label={t("desktop.quick.size")}
             value={sizePresetFor(settings)}
@@ -317,7 +335,10 @@ export function DesktopSettingsView({ settings, error, onChange, onReset }: Prop
           </QuickChoice>
         </QuickOption>
 
-        <QuickOption label={t("desktop.quick.network")} onInfo={() => setHelp("network")}>
+        <QuickOption
+          label={t("desktop.quick.network")}
+          onInfo={(opener) => openDialog(opener, "network")}
+        >
           <QuickChoice
             label={t("desktop.quick.network")}
             value={settings.network_profile}
@@ -334,7 +355,7 @@ export function DesktopSettingsView({ settings, error, onChange, onReset }: Prop
           type="button"
           className="dz-settings-more"
           aria-label={t("desktop.quick.more")}
-          onClick={() => setAdvancedOpen(true)}
+          onClick={(event) => openDialog(event.currentTarget)}
         >
           <svg
             aria-hidden="true"
@@ -355,16 +376,11 @@ export function DesktopSettingsView({ settings, error, onChange, onReset }: Prop
 
       <dialog
         ref={dialogRef}
-        className="dz-settings-dialog"
+        className="dz-settings-dialog dz-dialog-surface"
+        inert={!dialogOpen}
         aria-labelledby="dz-settings-dialog-title"
-        onClose={() => {
-          setAdvancedOpen(false);
-          setHelp(null);
-        }}
-        onCancel={() => {
-          setAdvancedOpen(false);
-          setHelp(null);
-        }}
+        onClose={() => setDialogOpen(false)}
+        onCancel={() => setDialogOpen(false)}
       >
         <div className="dz-settings-sheet">
           <header className="dz-settings-sheet-head">
@@ -374,10 +390,7 @@ export function DesktopSettingsView({ settings, error, onChange, onReset }: Prop
             <button
               type="button"
               className="dz-settings-close"
-              onClick={() => {
-                setAdvancedOpen(false);
-                setHelp(null);
-              }}
+              onClick={() => setDialogOpen(false)}
             >
               {t("desktop.advanced.done")}
             </button>

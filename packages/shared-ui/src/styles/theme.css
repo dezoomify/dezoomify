@@ -1,5 +1,6 @@
 @import "./diagnostics.css";
 @import "./history.css";
+@import "./motion.css";
 
 /* Dezoomify Theme - Authentic Parchment Aesthetic, Spacious Layout & Tactile Controls */
 :root {
@@ -158,8 +159,8 @@ a {
   text-underline-offset: 3px;
   text-decoration-thickness: 1px;
   transition:
-    color 0.15s ease,
-    text-decoration-color 0.15s ease;
+    color var(--dz-motion-fast) ease,
+    text-decoration-color var(--dz-motion-fast) ease;
 }
 
 a:visited {
@@ -228,6 +229,17 @@ abbr[title] {
   min-height: 2rem;
   padding: 0.35rem 0.75rem;
   white-space: normal;
+}
+
+@supports (top: anchor(bottom)) {
+  .dz-help-trigger {
+    anchor-name: --dz-help-button;
+  }
+  .dz-help-links {
+    position-anchor: --dz-help-button;
+    inset: anchor(bottom) anchor(right) auto auto;
+    position-try-fallbacks: flip-inline;
+  }
 }
 
 .dz-help-links hr {
@@ -306,8 +318,8 @@ abbr[title] {
   background: transparent;
   cursor: pointer;
   transition:
-    color 0.15s ease,
-    border-color 0.15s ease;
+    color var(--dz-motion-fast) ease,
+    border-color var(--dz-motion-fast) ease;
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
@@ -651,8 +663,8 @@ abbr[title] {
   border-radius: var(--dz-radius);
   box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.06);
   transition:
-    border-color 0.15s ease,
-    box-shadow 0.15s ease;
+    border-color var(--dz-motion-fast) ease,
+    box-shadow var(--dz-motion-fast) ease;
 }
 
 .dz-input:focus {
@@ -712,7 +724,7 @@ abbr[title] {
   justify-content: center;
   cursor: pointer;
   font-size: 0.9rem;
-  transition: background-color 0.15s ease;
+  transition: background-color var(--dz-motion-fast) ease;
 }
 
 .dz-input-clear:hover {
@@ -726,7 +738,7 @@ abbr[title] {
   border-radius: var(--dz-radius);
   background: rgba(0, 0, 0, 0.02);
   overflow: hidden;
-  transition: border-color 0.15s ease;
+  transition: border-color var(--dz-motion-fast) ease;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -767,7 +779,7 @@ abbr[title] {
 }
 
 .dz-format-summary-icon {
-  transition: transform 0.2s ease;
+  transition: transform var(--dz-motion-enter) ease;
   flex-shrink: 0;
 }
 
@@ -803,7 +815,7 @@ abbr[title] {
   color: var(--dz-text-primary);
   cursor: pointer;
   user-select: none;
-  transition: background-color 0.15s ease;
+  transition: background-color var(--dz-motion-fast) ease;
 }
 
 .dz-format-option:hover {
@@ -829,7 +841,7 @@ abbr[title] {
   display: grid;
   place-content: center;
   cursor: pointer;
-  transition: border-color 0.15s ease;
+  transition: border-color var(--dz-motion-fast) ease;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -938,8 +950,8 @@ abbr[title] {
   cursor: pointer;
   vertical-align: baseline;
   transition:
-    color 0.15s ease,
-    text-decoration-thickness 0.15s ease;
+    color var(--dz-motion-fast) ease,
+    text-decoration-thickness var(--dz-motion-fast) ease;
 }
 
 .dz-btn-link:hover,
@@ -1055,7 +1067,7 @@ abbr[title] {
   min-width: 0;
 }
 
-/* Live job view: replaces the idle explanation (which fades away). */
+/* Live job view */
 .dz-job-section {
   display: flex;
   flex-direction: column;
@@ -1065,33 +1077,6 @@ abbr[title] {
   width: 100%;
   min-width: 0;
   box-sizing: border-box;
-}
-
-.dz-fade-in {
-  animation: dzJobIn 0.35s ease-out;
-}
-
-@keyframes dzJobIn {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .dz-fade-in {
-    animation: none;
-  }
-  .dz-pulse {
-    animation: none;
-  }
-  .dz-indeterminate .dz-progress-done {
-    animation: none;
-  }
 }
 
 .dz-job-source-row {
@@ -1159,35 +1144,11 @@ abbr[title] {
   margin-right: 0.55rem;
   flex-shrink: 0;
   vertical-align: baseline;
-  animation: dzPulse 1.6s ease-in-out infinite;
 }
 
 .dz-job-paused .dz-pulse {
   animation: none;
   opacity: 0.45;
-}
-
-@keyframes dzPulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.25;
-  }
-}
-
-.dz-indeterminate .dz-progress-done {
-  animation: dzSlide 1.4s ease-in-out infinite alternate;
-}
-
-@keyframes dzSlide {
-  from {
-    margin-left: 0;
-  }
-  to {
-    margin-left: calc(100% - 35%);
-  }
 }
 
 .dz-progress-rail {
@@ -1230,6 +1191,36 @@ abbr[title] {
   width: 0.95rem;
   height: 0.95rem;
   fill: currentColor;
+}
+
+.dz-play-pause {
+  forced-color-adjust: preserve-parent-color;
+  width: 0.95rem;
+  height: 0.95rem;
+  display: grid;
+}
+
+.dz-play-pause::before,
+.dz-play-pause::after {
+  content: "";
+  grid-area: 1 / 1;
+  background: currentColor;
+}
+
+.dz-play-pause::before {
+  clip-path: polygon(20% 14%, 42% 14%, 42% 86%, 20% 86%);
+}
+
+.dz-play-pause::after {
+  clip-path: polygon(58% 14%, 80% 14%, 80% 86%, 58% 86%);
+}
+
+.dz-job-paused .dz-play-pause::before {
+  clip-path: polygon(24% 8%, 54% 28%, 54% 72%, 24% 92%);
+}
+
+.dz-job-paused .dz-play-pause::after {
+  clip-path: polygon(53% 27%, 87% 50%, 87% 50%, 53% 73%);
 }
 
 .dz-stop-control svg rect {
@@ -1284,7 +1275,7 @@ abbr[title] {
   height: 100%;
   background: var(--dz-text-muted);
   border-radius: var(--dz-radius);
-  transition: width 0.5s linear;
+  transition: width var(--dz-motion-enter) linear;
 }
 
 .dz-reassure {
@@ -1400,7 +1391,7 @@ abbr[title] {
   text-decoration: none;
   font-family: inherit;
   box-shadow: none;
-  transition: background-color 0.15s ease;
+  transition: background-color var(--dz-motion-fast) ease;
 }
 
 .dz-guidance-item:hover,
@@ -1432,7 +1423,7 @@ abbr[title] {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  transition: color 0.15s ease;
+  transition: color var(--dz-motion-fast) ease;
 }
 
 .dz-guidance-item:visited .dz-guidance-item-title,
@@ -1739,16 +1730,6 @@ abbr[title] {
   align-items: center;
   justify-content: center;
   padding: 1.5rem;
-  animation: dzFadeIn 0.15s ease-out;
-}
-
-@keyframes dzFadeIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
 }
 
 .dz-modal-card {
@@ -1764,15 +1745,46 @@ abbr[title] {
   padding: 2.25rem 2.5rem;
   color: var(--dz-text-primary);
   position: relative;
-  animation: dzSlideUp 0.18s ease-out;
 }
 
-@keyframes dzSlideUp {
-  from {
-    transform: translateY(10px) scale(0.99);
+@media (prefers-reduced-motion: no-preference) {
+  .dz-modal-backdrop {
+    transition:
+      background-color var(--dz-motion-enter) var(--dz-motion-ease),
+      backdrop-filter var(--dz-motion-enter) var(--dz-motion-ease);
   }
-  to {
-    transform: translateY(0) scale(1);
+  .dz-dialog-surface {
+    --dz-origin-offset: calc(var(--dz-origin-x, 50vw) - 50vw) calc(var(--dz-origin-y, 50vh) - 50vh);
+    --dz-origin-clip: inset(
+      max(0px, calc((100% - var(--dz-origin-height, 2rem)) / 2))
+        max(0px, calc((100% - var(--dz-origin-width, 5rem)) / 2)) round var(--dz-radius)
+    );
+    clip-path: inset(-3rem round var(--dz-radius));
+    translate: 0 0;
+    --dz-dialog-motion:
+      clip-path var(--dz-motion-enter) var(--dz-motion-ease),
+      translate var(--dz-motion-enter) var(--dz-motion-ease);
+    transition: var(--dz-dialog-motion);
+  }
+  [inert] > .dz-modal-backdrop {
+    background-color: transparent;
+    backdrop-filter: blur(0);
+    transition-duration: var(--dz-motion-fast);
+  }
+  [inert] > .dz-modal-backdrop > .dz-modal-card {
+    clip-path: var(--dz-origin-clip);
+    translate: var(--dz-origin-offset);
+    transition-duration: var(--dz-motion-fast);
+  }
+  @starting-style {
+    .dz-modal-backdrop {
+      background-color: transparent;
+      backdrop-filter: blur(0);
+    }
+    .dz-dialog-surface {
+      clip-path: var(--dz-origin-clip);
+      translate: var(--dz-origin-offset);
+    }
   }
 }
 
@@ -1792,8 +1804,8 @@ abbr[title] {
   place-content: center;
   cursor: pointer;
   transition:
-    background-color 0.15s ease,
-    border-color 0.15s ease;
+    background-color var(--dz-motion-fast) ease,
+    border-color var(--dz-motion-fast) ease;
 }
 
 .dz-modal-close:hover {
@@ -1931,8 +1943,8 @@ abbr[title] {
   color: var(--dz-text-primary);
   text-decoration: none;
   transition:
-    border-color 0.15s ease,
-    background 0.15s ease;
+    border-color var(--dz-motion-fast) ease,
+    background var(--dz-motion-fast) ease;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -1970,8 +1982,8 @@ abbr[title] {
   text-decoration: none;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
   transition:
-    background 0.15s ease,
-    border-color 0.15s ease;
+    background var(--dz-motion-fast) ease,
+    border-color var(--dz-motion-fast) ease;
   min-width: 260px;
 }
 
@@ -2123,7 +2135,7 @@ abbr[title] {
 .dz-footer a {
   color: var(--dz-link-subtle);
   text-decoration: none;
-  transition: color 0.15s ease;
+  transition: color var(--dz-motion-fast) ease;
 }
 
 .dz-site-footer a:visited,

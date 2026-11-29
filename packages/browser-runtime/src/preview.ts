@@ -41,7 +41,8 @@ export interface PreviewElementLike {
 export interface PreviewDocumentLike {
   getElementById(id: string):
     | (PreviewElementLike & {
-        hidden?: unknown;
+        hidden?: boolean | string;
+        inert?: boolean;
         textContent?: string | null;
         isConnected?: boolean;
       })
@@ -193,7 +194,7 @@ export function createPreviewControls(): PreviewControls {
       wrapper.addEventListener(
         "wheel",
         (event) => {
-          if (wrapper.style.display === "none") return;
+          if (doc.getElementById("preview-region")?.hidden) return;
           (event as { preventDefault?: () => void }).preventDefault?.();
           (event as { stopPropagation?: () => void }).stopPropagation?.();
           const delta = (event as { deltaY?: number }).deltaY ?? 0;
@@ -256,10 +257,10 @@ export function setCanvasVisible(
 ): void {
   if (!doc) return;
   try {
-    const wrapper = doc.getElementById("canvas-wrapper");
-    if (wrapper) wrapper.style.display = visible ? "" : "none";
-    const controls = doc.getElementById("preview-controls");
-    if (controls && "hidden" in controls) (controls as { hidden?: boolean }).hidden = !visible;
+    const region = doc.getElementById("preview-region");
+    if (!region) return;
+    region.hidden = !visible;
+    region.inert = !visible;
   } catch {
     // Canvas visibility must never break the job.
   }

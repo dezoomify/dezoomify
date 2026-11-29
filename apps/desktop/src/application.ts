@@ -720,33 +720,20 @@ export function createDesktopApplication(
     }
   }
 
-  function ensureDesktopAuxPanel(): void {
-    if (typeof document === "undefined" || !root) return;
-    const presentation = currentPresentation();
-    const doc = root.ownerDocument;
-    doc.getElementById("dz-desktop-aux")?.remove();
-    const showCancelledNote = presentation.phase === "cancelled" && !currentAttempt.batch;
-    if (!showCancelledNote) return;
-    const card = root.querySelector(".dz-card");
-    if (!card) return;
-
-    const aux = doc.createElement("div");
-    aux.id = "dz-desktop-aux";
-    aux.className = "dz-view-body dz-desktop-aux";
-    aux.setAttribute("role", "region");
-    aux.setAttribute("aria-label", t("desktop.panel.jobActions"));
-
-    if (showCancelledNote) {
-      const note = doc.createElement("p");
-      note.className = "dz-notice-message";
-      note.id = "dz-cancel-cleanup-note";
-      note.setAttribute("role", "status");
-      note.setAttribute("aria-live", "polite");
-      note.textContent = t("desktop.cancel.note");
-      aux.appendChild(note);
-    }
-
-    card.appendChild(aux);
+  function cancellationNote() {
+    return createElement(
+      "section",
+      {
+        id: "dz-desktop-aux",
+        className: "dz-view-body dz-desktop-aux",
+        "aria-label": t("desktop.panel.jobActions"),
+      },
+      createElement(
+        "p",
+        { id: "dz-cancel-cleanup-note", className: "dz-notice-message", role: "status" },
+        t("desktop.cancel.note"),
+      ),
+    );
   }
 
   function handleExternalNavigation(e: Event): void {
@@ -847,12 +834,10 @@ export function createDesktopApplication(
           onReset: handleReset,
         })
       : undefined;
+    const showBatchAlone = batch && attempt.settled && !attempt.localFailure;
+    const after = batch ?? (presentation.phase === "cancelled" ? cancellationNote() : undefined);
     return {
-      ...(batch
-        ? attempt.settled && !attempt.localFailure
-          ? { replace: batch }
-          : { after: batch }
-        : {}),
+      ...(showBatchAlone ? { replace: batch } : { after }),
       ...(attempt.imageChoice
         ? {
             replace: createElement(ImagePicker, {
@@ -909,7 +894,6 @@ export function createDesktopApplication(
       },
       desktopContent(attempt, presentation),
     );
-    ensureDesktopAuxPanel();
     if (refreshHistory) void desktopHistory.refresh();
   }
 

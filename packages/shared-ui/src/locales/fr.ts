@@ -222,7 +222,6 @@ export const fr = {
   "view.job.gigapixels": "{count} Gpx",
   "view.job.preparation":
     "{percent} % des pixels préparés. Finalisation de l’enregistrement de l’image.",
-  "view.job.countsActive": "{current} tuiles sur {total}, {active} en cours",
   "view.welcome.title": "Comment fonctionne Dezoomify ?",
   "view.welcome.tiles":
     "Certaines images en haute résolution ne sont accessibles que dans une visionneuse. Collez l’adresse de la page. Dezoomify récupère les tuiles de l’image et les assemble en un seul fichier.",

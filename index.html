@@ -44,16 +44,20 @@
 
     <main class="dz-main">
       <div id="app" role="region" aria-live="polite"></div>
-      <div id="canvas-wrapper" class="dz-canvas-container" style="display: none;">
-        <div id="preview-controls" class="dz-preview-controls" hidden>
-          <button type="button" class="dz-btn-secondary" id="preview-zoom-out" aria-label="Zoom out">-</button>
-          <span id="preview-zoom-label" class="dz-preview-zoom-label" aria-live="polite">100%</span>
-          <button type="button" class="dz-btn-secondary" id="preview-zoom-in" aria-label="Zoom in">+</button>
-          <button type="button" class="dz-btn-secondary" id="preview-zoom-100" aria-label="Reset zoom to 100 percent">100%</button>
-          <button type="button" class="dz-btn-secondary" id="preview-zoom-fit" aria-label="Fit image inside preview">Fit</button>
-        </div>
-        <div id="canvas-stack" class="dz-canvas-stack">
-          <canvas id="rendering-canvas" width="0" height="0"></canvas>
+      <div id="preview-region" hidden inert>
+        <div class="dz-preview-clip">
+          <div id="canvas-wrapper" class="dz-canvas-container">
+            <div id="preview-controls" class="dz-preview-controls">
+              <button type="button" class="dz-btn-secondary" id="preview-zoom-out" aria-label="Zoom out">-</button>
+              <span id="preview-zoom-label" class="dz-preview-zoom-label" aria-live="polite">100%</span>
+              <button type="button" class="dz-btn-secondary" id="preview-zoom-in" aria-label="Zoom in">+</button>
+              <button type="button" class="dz-btn-secondary" id="preview-zoom-100" aria-label="Reset zoom to 100 percent">100%</button>
+              <button type="button" class="dz-btn-secondary" id="preview-zoom-fit" aria-label="Fit image inside preview">Fit</button>
+            </div>
+            <div id="canvas-stack" class="dz-canvas-stack">
+              <canvas id="rendering-canvas" width="0" height="0"></canvas>
+            </div>
+          </div>
         </div>
       </div>
     </main>

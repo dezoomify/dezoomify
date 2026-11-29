@@ -51,7 +51,7 @@ export function UrlInput({
 
   return (
     <form className="dz-form" onSubmit={submit}>
-      <label className="dz-source-label" htmlFor="dz-url-input">
+      <label className="dz-source-label" htmlFor="dz-url-input" data-dz-anchor="source">
         <svg
           aria-hidden="true"
           width="20"
@@ -66,7 +66,7 @@ export function UrlInput({
         </svg>
         <span>{t("view.job.sourceLabel")}</span>
       </label>
-      <div className="dz-input-wrapper">
+      <div className="dz-input-wrapper" data-dz-anchor="address">
         <input
           ref={inputRef}
           type="url"

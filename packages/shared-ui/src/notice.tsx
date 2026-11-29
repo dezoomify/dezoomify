@@ -51,7 +51,7 @@ export function Notice({
           <path d="M12 8v5m0 4h.01" />
         </svg>
         <div className="dz-notice-content">
-          <h2 className="dz-notice-title" id={`${id}-title`}>
+          <h2 className="dz-notice-title" id={`${id}-title`} data-dz-anchor="heading">
             {title}
           </h2>
           <p className="dz-notice-message" id={messageId}>
