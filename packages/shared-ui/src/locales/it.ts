@@ -223,7 +223,6 @@ export const it = {
   "view.job.megapixels": "{count} Mpx",
   "view.job.gigapixels": "{count} Gpx",
   "view.job.preparation": "{percent}% dei pixel preparati. Completamento del salvataggio.",
-  "view.job.countsActive": "{current} tasselli su {total}, {active} in corso",
   "view.welcome.title": "Come funziona Dezoomify",
   "view.welcome.tiles":
     "Alcune immagini ad alta risoluzione sono accessibili solo tramite un visualizzatore. Incolla l’indirizzo della pagina. Dezoomify recupera i tasselli dell’immagine e li riunisce in un unico file.",

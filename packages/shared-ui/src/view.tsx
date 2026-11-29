@@ -11,6 +11,7 @@ import { canRetry, causeOf, isDiscoveryFailure, plainMessageFor } from "./failur
 import { HistorySection } from "./history-view.tsx";
 import type { Presentation, ResolutionChoice } from "./presentation.ts";
 import { ProductGuide } from "./product-guide.tsx";
+import { captureScreen, setDialogOrigin } from "./screen-motion.ts";
 import { formatPixelCount, hostFromUrl } from "./view-helpers.ts";
 import type { PlatformHints, ViewCallbacks, ViewContext, ViewRenderOptions } from "./view-types.ts";
 
@@ -36,7 +37,7 @@ function ExtensionGuideButton({
   onOpen,
   product,
 }: {
-  onOpen(): void;
+  onOpen: React.MouseEventHandler<HTMLButtonElement>;
   product?: ViewContext["product"];
 }) {
   if (product === "extension") return null;
@@ -64,7 +65,13 @@ function ExtensionGuideButton({
   );
 }
 
-function DesktopGuideButton({ onOpen, description }: { onOpen(): void; description: string }) {
+function DesktopGuideButton({
+  onOpen,
+  description,
+}: {
+  onOpen: React.MouseEventHandler<HTMLButtonElement>;
+  description: string;
+}) {
   return (
     <button type="button" className="dz-guidance-item" id="dz-card-desktop" onClick={onOpen}>
       <div className="dz-guidance-item-header">
@@ -125,7 +132,15 @@ function ResolutionNotice({
           <NoticeAction
             primary
             id="dz-btn-download-desktop"
-            onClick={() => showDesktopHandoff(hostDocument, sourceUrl, callbacks.onCopyText, hints)}
+            onClick={(event) =>
+              showDesktopHandoff(
+                hostDocument,
+                event.currentTarget,
+                sourceUrl,
+                callbacks.onCopyText,
+                hints,
+              )
+            }
           >
             {t("view.resolution.download")}
           </NoticeAction>
@@ -269,7 +284,6 @@ function jobCounts({
   pixels,
   current,
   total,
-  active,
 }: ReturnType<typeof jobProgress>): string {
   if (!determinate) return "";
   if (pixels)
@@ -277,9 +291,7 @@ function jobCounts({
       current: formatPixelCount(current),
       total: formatPixelCount(total),
     });
-  return active > 0
-    ? t("view.job.countsActive", { current, total, active })
-    : t("view.job.countsFull", { current, total });
+  return t("view.job.countsFull", { current, total });
 }
 
 function jobStep(
@@ -347,6 +359,7 @@ function SourceUrl({ url }: { url: string }) {
     <span
       className="dz-source-url"
       id="dz-job-source-url"
+      data-dz-anchor="address"
       style={
         { "--dz-source-midpoint": `${(midpoint / (visible.length || 1)) * 100}%` } as CSSProperties
       }
@@ -391,11 +404,12 @@ function JobView({
   }
 
   const acquisitionControls = presentation.headlineKey !== "view.step.saving";
-  const showPause = acquisitionControls && !d.paused && typeof callbacks.onPause === "function";
-  const showResume = acquisitionControls && d.paused && typeof callbacks.onResume === "function";
+  const progressText = progressValueText(d, presentation);
+  const togglePause = d.paused ? callbacks.onResume : callbacks.onPause;
+  const pauseLabel = t(d.paused ? "view.job.resume" : "view.job.pause");
   return (
     <div
-      className={`dz-view-body dz-job-section dz-fade-in${d.paused ? " dz-job-paused" : ""}`}
+      className={`dz-view-body dz-job-section${d.paused ? " dz-job-paused" : ""}`}
       role="status"
       aria-live="polite"
     >
@@ -405,14 +419,16 @@ function JobView({
         style={{ display: d.sourceUrl ? "" : "none" }}
         title={d.sourceUrl}
       >
-        <span className="dz-job-source-label">{t("view.job.sourceLabel")}</span>
+        <span className="dz-job-source-label" data-dz-anchor="source">
+          {t("view.job.sourceLabel")}
+        </span>
         <SourceUrl url={d.sourceUrl} />
         <span className="dz-job-time" id="dz-job-time">
           {d.timeText}
         </span>
       </div>
       <div className="dz-progress-header">
-        <span className="dz-progress-status">
+        <span className="dz-progress-status" data-dz-anchor="heading">
           <span className="dz-pulse" aria-hidden="true" />
           <span className="dz-progress-step-text" id="dz-job-step-text">
             {d.step}
@@ -429,33 +445,18 @@ function JobView({
       </div>
       <div className="dz-progress-rail">
         <div className="dz-progress-buttons">
-          <button
-            type="button"
-            className="dz-progress-control"
-            id="dz-btn-pause"
-            style={{ display: showPause ? "" : "none" }}
-            aria-label={t("view.job.pause")}
-            title={t("view.job.pause")}
-            onClick={() => callbacks.onPause?.()}
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <rect x="6" y="5" width="4" height="14" />
-              <rect x="14" y="5" width="4" height="14" />
-            </svg>
-          </button>
-          <button
-            type="button"
-            className="dz-progress-control"
-            id="dz-btn-resume"
-            style={{ display: showResume ? "" : "none" }}
-            aria-label={t("view.job.resume")}
-            title={t("view.job.resume")}
-            onClick={() => callbacks.onResume?.()}
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="m8 5 11 7-11 7z" />
-            </svg>
-          </button>
+          {acquisitionControls && togglePause && (
+            <button
+              type="button"
+              className="dz-progress-control"
+              id={d.paused ? "dz-btn-resume" : "dz-btn-pause"}
+              aria-label={pauseLabel}
+              title={pauseLabel}
+              onClick={togglePause}
+            >
+              <span className="dz-play-pause" aria-hidden="true" />
+            </button>
+          )}
           <button
             type="button"
             className="dz-progress-control dz-stop-control"
@@ -477,7 +478,8 @@ function JobView({
           aria-valuemin={0}
           aria-valuemax={d.total || 100}
           aria-label={d.step}
-          aria-valuetext={progressValueText(d, presentation)}
+          aria-valuetext={progressText}
+          title={progressText}
         >
           <div
             className="dz-progress-done"
@@ -512,8 +514,8 @@ function DisplayOnlyView({
 }) {
   const guidance = renderSaveGuidance(false);
   return (
-    <div className="dz-view-body dz-notice-section dz-fade-in">
-      <div className="dz-notice-header">
+    <div className="dz-view-body dz-notice-section">
+      <div className="dz-notice-header" data-dz-anchor="heading">
         <svg
           className="dz-notice-icon"
           viewBox="0 0 24 24"
@@ -535,11 +537,13 @@ function DisplayOnlyView({
         <h3 className="dz-guidance-title">{t("view.display.waysTitle")}</h3>
         <div className="dz-guidance-grid">
           <ExtensionGuideButton
-            onOpen={() => showExtensionGuidance(hostDocument)}
+            onOpen={(event) => showExtensionGuidance(hostDocument, event.currentTarget)}
             product={ctx?.product}
           />
           <DesktopGuideButton
-            onOpen={() => showDesktopAppGuidance(hostDocument, ctx?.platformHints)}
+            onOpen={(event) =>
+              showDesktopAppGuidance(hostDocument, ctx?.platformHints, event.currentTarget)
+            }
             description={t("view.display.deskDescClean")}
           />
         </div>
@@ -601,8 +605,8 @@ function CompletedView({
   const showSaveButton = output?.disposition === "browser-save-ready" && !!callbacks.onSave;
   const guidance = saved ? t("desktop.done.saved") : renderSaveGuidance(true);
   return (
-    <div className="dz-view-body dz-completed-section dz-fade-in">
-      <div className="dz-completed-header">
+    <div className="dz-view-body dz-completed-section">
+      <div className="dz-completed-header" data-dz-anchor="heading">
         <svg
           className="dz-completed-icon"
           viewBox="0 0 24 24"
@@ -736,14 +740,14 @@ function FailedView({
   return (
     <Notice
       id="dz-failure"
-      className="dz-error-section dz-fade-in"
+      className="dz-error-section"
       tone="error"
       title={t("view.fail.title")}
       message={plainMessageFor(error, hostFromUrl(source), ctx?.product)}
       messageId="dz-error-message"
       details={
         source ? (
-          <bdi className="dz-failure-source" title={source}>
+          <bdi className="dz-failure-source" title={source} data-dz-anchor="address">
             {source}
           </bdi>
         ) : null
@@ -816,11 +820,15 @@ function FailureProductGuides({
       <summary>{t("view.display.waysTitle")}</summary>
       <div className="dz-guidance-grid">
         {offerExtension ? (
-          <ExtensionGuideButton onOpen={() => showExtensionGuidance(hostDocument)} />
+          <ExtensionGuideButton
+            onOpen={(event) => showExtensionGuidance(hostDocument, event.currentTarget)}
+          />
         ) : null}
         {offerDesktop ? (
           <DesktopGuideButton
-            onOpen={() => showDesktopAppGuidance(hostDocument, ctx?.platformHints)}
+            onOpen={(event) =>
+              showDesktopAppGuidance(hostDocument, ctx?.platformHints, event.currentTarget)
+            }
             description={t("view.fail.deskDescLimits")}
           />
         ) : null}
@@ -836,8 +844,12 @@ function failureSource(ctx?: ViewContext): string {
 
 function CancelledView({ callbacks }: { callbacks: ViewCallbacks }) {
   return (
-    <div className="dz-view-body dz-notice-section dz-fade-in">
-      <h2 className="dz-notice-title" style={{ color: "var(--dz-text-primary)" }}>
+    <div className="dz-view-body dz-notice-section">
+      <h2
+        data-dz-anchor="heading"
+        className="dz-notice-title"
+        style={{ color: "var(--dz-text-primary)" }}
+      >
         {t("view.cancel.title")}
       </h2>
       <p className="dz-notice-message">{t("view.cancel.message")}</p>
@@ -926,21 +938,12 @@ function SharedView({
   );
 }
 
-const roots = new WeakMap<HTMLElement, Root>();
+const roots = new WeakMap<HTMLElement, { root: Root; screen: ReactElement["type"] }>();
 
 /** Release the mounted view and its effects. The container can be rendered again. */
 export function unmountView(container: HTMLElement): void {
-  roots.get(container)?.unmount();
+  roots.get(container)?.root.unmount();
   roots.delete(container);
-}
-
-function renderInto(container: HTMLElement, node: ReactElement): void {
-  let root = roots.get(container);
-  if (!root) {
-    root = createRoot(container);
-    roots.set(container, root);
-  }
-  flushSync(() => root?.render(node));
 }
 
 export function renderView(
@@ -950,16 +953,27 @@ export function renderView(
   ctx?: ViewContext,
   options?: ViewRenderOptions,
 ): void {
-  renderInto(
-    container,
-    <SharedView
-      presentation={presentation}
-      callbacks={callbacks}
-      ctx={ctx}
-      options={options}
-      hostDocument={container.ownerDocument}
-    />,
+  const screen =
+    options?.replace?.type ??
+    (presentation.retryApproval
+      ? "retry"
+      : (presentation.output?.disposition ?? presentation.headlineKey));
+  const previous = roots.get(container);
+  const move = previous && previous.screen !== screen ? captureScreen(container) : undefined;
+  const root = previous?.root ?? createRoot(container);
+  roots.set(container, { root, screen });
+  flushSync(() =>
+    root.render(
+      <SharedView
+        presentation={presentation}
+        callbacks={callbacks}
+        ctx={ctx}
+        options={options}
+        hostDocument={container.ownerDocument}
+      />,
+    ),
   );
+  move?.();
 }
 
 // Overlays (guidance modal, choosers, consent).
@@ -993,6 +1007,7 @@ function ModalCard({
       );
     (focusable()[0] ?? dialog.current)?.focus();
     const onKey = (e: KeyboardEvent) => {
+      if (dialog.current?.parentElement?.inert) return;
       if (e.key === "Escape") onClose();
       if (e.key === "Tab")
         trapModalFocus(e, focusable(), dialog.current, hostDocument.activeElement);
@@ -1010,7 +1025,7 @@ function ModalCard({
       aria-modal="true"
       aria-labelledby="dz-modal-title"
     >
-      <div className="dz-modal-card">
+      <div className="dz-modal-card dz-dialog-surface">
         {showClose ? (
           <button
             type="button"
@@ -1058,34 +1073,46 @@ function trapModalFocus(
   }
 }
 
-let activeOverlay: { close(): void } | null = null;
+let removeOverlay: (() => void) | undefined;
 
 function mountOverlay(
   hostDocument: Document,
+  invoker: HTMLElement | undefined,
   render: (close: () => void) => ReactElement,
-): { close(): void } {
-  activeOverlay?.close();
-  const previousFocus = hostDocument.activeElement as HTMLElement | null;
+): void {
+  removeOverlay?.();
+  const previousFocus = invoker ?? (hostDocument.activeElement as HTMLElement | null);
   const host = hostDocument.createElement("div");
+  const trigger = () =>
+    previousFocus?.isConnected
+      ? previousFocus
+      : hostDocument.getElementById(previousFocus?.id ?? "");
+  setDialogOrigin(host, trigger());
   hostDocument.body.appendChild(host);
   const root = createRoot(host);
-  let closed = false;
-  const close = () => {
-    if (closed) return;
-    closed = true;
-    if (activeOverlay === overlay) activeOverlay = null;
-    // Detach and unmount synchronously: `close` only runs from an overlay's
-    // own event handlers or before the next overlay mounts, never during a
-    // render, so the next overlay replaces this one immediately.
+  const deactivate = () => {
+    if (host.inert) return;
+    host.inert = true;
+    trigger()?.focus();
+  };
+  const remove = () => {
+    if (removeOverlay !== remove) return;
+    deactivate();
+    removeOverlay = undefined;
     host.remove();
     root.unmount();
-    if (previousFocus?.isConnected) previousFocus.focus();
-    else if (previousFocus?.id) hostDocument.getElementById(previousFocus.id)?.focus();
   };
-  const overlay = { close };
-  activeOverlay = overlay;
+  const close = () => {
+    if (host.inert) return;
+    setDialogOrigin(host, trigger());
+    deactivate();
+    const transitions = host.querySelector(".dz-modal-card")?.getAnimations?.() ?? [];
+    if (transitions.length)
+      void Promise.allSettled(transitions.map((transition) => transition.finished)).then(remove);
+    else remove();
+  };
+  removeOverlay = remove;
   flushSync(() => root.render(render(close)));
-  return overlay;
 }
 
 export function openModal(
@@ -1094,7 +1121,7 @@ export function openModal(
   subtitle: string,
   content: ReactNode,
 ): void {
-  mountOverlay(hostDocument, (close) => (
+  mountOverlay(hostDocument, undefined, (close) => (
     <ModalCard
       title={title}
       subtitle={subtitle}
@@ -1228,11 +1255,12 @@ function DesktopHandoffBody({
 
 function showDesktopHandoff(
   hostDocument: Document,
+  invoker: HTMLElement,
   sourceUrl?: string,
   onCopy?: (text: string) => Promise<void>,
   hints?: PlatformHints,
 ): void {
-  mountOverlay(hostDocument, (close) => (
+  mountOverlay(hostDocument, invoker, (close) => (
     <ModalCard
       title={t("view.desktop.handoffTitle")}
       hostDocument={hostDocument}
@@ -1242,8 +1270,12 @@ function showDesktopHandoff(
   ));
 }
 
-export function showDesktopAppGuidance(hostDocument: Document, hints?: PlatformHints): void {
-  mountOverlay(hostDocument, (close) => (
+export function showDesktopAppGuidance(
+  hostDocument: Document,
+  hints?: PlatformHints,
+  invoker?: HTMLElement,
+): void {
+  mountOverlay(hostDocument, invoker, (close) => (
     <ModalCard
       title={t("view.desktop.title")}
       subtitle={t("view.desktop.subtitle")}
@@ -1324,8 +1356,8 @@ const CHROME_STORE_URL =
   "https://chromewebstore.google.com/detail/dezoomify/iapjjopjejpelnfdonefbffahmcndfbm";
 const FIREFOX_STORE_URL = "https://addons.mozilla.org/en-US/firefox/addon/dezoomify/";
 
-export function showExtensionGuidance(hostDocument: Document): void {
-  mountOverlay(hostDocument, (close) => (
+export function showExtensionGuidance(hostDocument: Document, invoker?: HTMLElement): void {
+  mountOverlay(hostDocument, invoker, (close) => (
     <ModalCard
       title={t("view.ext.title")}
       subtitle={t("view.ext.subtitle")}

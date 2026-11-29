@@ -26,7 +26,7 @@ export function ImagePicker({
   }, [catalog]);
   return (
     <section className="dz-image-picker" aria-labelledby="dz-image-picker-title">
-      <header className="dz-image-picker-head">
+      <header className="dz-image-picker-head" data-dz-anchor="heading">
         <div>
           <h2 id="dz-image-picker-title" tabIndex={-1} ref={heading}>
             {t("view.images.title")}

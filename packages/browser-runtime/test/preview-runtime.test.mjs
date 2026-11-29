@@ -31,7 +31,7 @@ function doc() {
     "preview-zoom-fit": element(),
     "preview-zoom-100": element(),
     "preview-zoom-label": element(),
-    "preview-controls": element(),
+    "preview-region": element(),
   };
   return { ids, getElementById: (id) => ids[id] ?? null };
 }
@@ -148,13 +148,13 @@ test("controls wire buttons, wheel, and bounded drag without pixel reads", () =>
   assert.equal(preview.getTransform().scale, 1);
 });
 
-test("setCanvasVisible toggles wrapper and toolbar only", () => {
+test("the preview becomes inert as soon as it is hidden", () => {
   const d = doc();
   setCanvasVisible(d, true);
-  assert.equal(d.ids["canvas-wrapper"].style.display, "");
-  assert.equal(d.ids["preview-controls"].hidden, false);
+  assert.equal(d.ids["preview-region"].hidden, false);
+  assert.equal(d.ids["preview-region"].inert, false);
   setCanvasVisible(d, false);
-  assert.equal(d.ids["canvas-wrapper"].style.display, "none");
-  assert.equal(d.ids["preview-controls"].hidden, true);
+  assert.equal(d.ids["preview-region"].hidden, true);
+  assert.equal(d.ids["preview-region"].inert, true);
   setCanvasVisible(null, true);
 });

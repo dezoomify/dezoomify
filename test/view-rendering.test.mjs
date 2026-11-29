@@ -53,6 +53,19 @@ test("progress updates preserve open diagnostics", () => {
   assert.equal(el.querySelector(".dz-details").open, true);
 });
 
+test("active downloads update the bar detail while the completed count stays steady", () => {
+  const el = container();
+  const progress = presentProgress({ phase: "acquisition", completed: 44, total: 352 });
+  for (const active of [0, 8, 0]) {
+    render(el, progress, callbacks, { currentProgress: { active } });
+    assert.equal(el.querySelector("#dz-job-counts").textContent, "44 of 352 tiles");
+    const track = el.querySelector('[role="progressbar"]');
+    const detail = `44 done, ${active} in progress, ${308 - active} remaining`;
+    assert.equal(track.title, detail);
+    assert.equal(track.getAttribute("aria-valuetext"), detail);
+  }
+});
+
 test("assembly reports readable pixel progress and accessible totals", () => {
   const el = container();
   for (const { current, total, label, percent } of [

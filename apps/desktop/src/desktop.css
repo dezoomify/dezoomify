@@ -129,7 +129,6 @@ body {
 #root .dz-progress-bar,
 #root .dz-remaining-bar {
   border-radius: var(--dz-radius);
-  transition: width 0.25s ease;
 }
 
 #root .dz-job-detail,
@@ -1042,6 +1041,90 @@ body:has(.dz-image-picker, .dz-batch-results) {
   padding: 0.6rem 0;
   overflow-y: auto;
   border-top: 1px solid var(--dz-surface-border);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dz-quick-choice::details-content {
+    transition: content-visibility var(--dz-motion-fast) allow-discrete;
+  }
+
+  .dz-quick-choice .dz-quick-menu {
+    clip-path: inset(0 -24px 100%);
+    transition: clip-path var(--dz-motion-fast) var(--dz-motion-ease);
+  }
+
+  .dz-quick-choice[open] .dz-quick-menu {
+    clip-path: inset(-24px);
+  }
+
+  .dz-quick-choice:not([open]) .dz-quick-menu {
+    pointer-events: none;
+  }
+
+  .dz-settings-dialog {
+    transition:
+      var(--dz-dialog-motion),
+      display var(--dz-motion-enter) allow-discrete,
+      overlay var(--dz-motion-enter) allow-discrete;
+  }
+
+  .dz-settings-dialog:not([open]) {
+    clip-path: var(--dz-origin-clip);
+    translate: var(--dz-origin-offset);
+  }
+
+  .dz-settings-dialog::backdrop {
+    opacity: 0;
+    transition:
+      opacity var(--dz-motion-enter) var(--dz-motion-ease),
+      display var(--dz-motion-enter) allow-discrete,
+      overlay var(--dz-motion-enter) allow-discrete;
+  }
+
+  .dz-settings-dialog[open]::backdrop {
+    opacity: 1;
+  }
+
+  @starting-style {
+    .dz-settings-dialog[open]::backdrop {
+      opacity: 0;
+    }
+  }
+
+  .dz-batch-item {
+    position: relative;
+    transition: background-color var(--dz-motion-fast) var(--dz-motion-ease);
+  }
+
+  .dz-batch-item::before {
+    content: "";
+    pointer-events: none;
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 2px;
+    background-color: var(--dz-link-color);
+    transform: scaleY(0);
+    transform-origin: bottom;
+    transition: transform var(--dz-motion-enter) var(--dz-motion-ease);
+  }
+
+  .dz-batch-item[data-state="running"] {
+    box-shadow: none;
+  }
+
+  .dz-batch-item[data-state="running"]::before {
+    transform: scaleY(1);
+    transform-origin: top;
+  }
+
+  .dz-batch-icon,
+  .dz-batch-status {
+    transition: color var(--dz-motion-fast) var(--dz-motion-ease);
+  }
+
+  .dz-batch-progress::-webkit-progress-value {
+    transition: width var(--dz-motion-fast) var(--dz-motion-ease);
+  }
 }
 
 @media (max-width: 700px) {

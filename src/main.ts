@@ -72,17 +72,26 @@ const platformHints = {
 const helpNavigation = document.getElementById("dz-help-navigation");
 if (helpNavigation) mountHelpNavigation(helpNavigation, "website");
 
-function enhanceGuideLink(id: string, open: () => void) {
+window.addEventListener("pageswap", (event) => {
+  const destination = event.activation?.entry.url;
+  // Legacy pages do not participate in cross-document transitions.
+  if (destination && new URL(destination).pathname.startsWith("/legacy/"))
+    event.viewTransition?.skipTransition();
+});
+
+function enhanceGuideLink(id: string, open: (link: HTMLElement) => void) {
   const link = document.getElementById(id);
   link?.setAttribute("aria-haspopup", "dialog");
   link?.addEventListener("click", (event) => {
     if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
     event.preventDefault();
-    open();
+    open(link);
   });
 }
-enhanceGuideLink("dz-nav-btn-extension", () => showExtensionGuidance(document));
-enhanceGuideLink("dz-nav-btn-desktop", () => showDesktopAppGuidance(document, platformHints));
+enhanceGuideLink("dz-nav-btn-extension", (link) => showExtensionGuidance(document, link));
+enhanceGuideLink("dz-nav-btn-desktop", (link) =>
+  showDesktopAppGuidance(document, platformHints, link),
+);
 
 const app = root
   ? createBrowserApplication({

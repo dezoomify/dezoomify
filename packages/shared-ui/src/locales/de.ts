@@ -224,7 +224,6 @@ export const de = {
   "view.job.megapixels": "{count} Mpx",
   "view.job.gigapixels": "{count} Gpx",
   "view.job.preparation": "{percent}% der Pixel vorbereitet. Das Bild wird fertig gespeichert.",
-  "view.job.countsActive": "{current} von {total} Kacheln, {active} in Arbeit",
   "view.welcome.title": "So funktioniert Dezoomify",
   "view.welcome.tiles":
     "Manche hochauflösenden Bilder sind nur in einem Bildbetrachter zugänglich. Fügen Sie die Adresse der Seite ein. Dezoomify lädt die Bildkacheln und setzt sie zu einer einzigen Bilddatei zusammen.",

@@ -213,6 +213,7 @@ export function DiagnosticDetails({
   return (
     <details
       className="dz-details"
+      data-dz-anchor="diagnostics"
       onToggle={(event) => {
         if (event.currentTarget.open) void load();
       }}
