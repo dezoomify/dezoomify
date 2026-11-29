@@ -1,49 +1,40 @@
 use std::collections::BTreeMap;
 use std::time::Duration;
 
-/// Trusted user headers (CLI `-H`). They are native-memory only; credential
-/// headers (`cookie`, `authorization`) are sent exclusively to the input
-/// origin and its same-host redirects.
+/// Trusted user headers. Credentials are scoped to the origin of the supplied source.
 #[derive(Clone, Debug, Default)]
 pub struct UserHeaders {
     pub map: BTreeMap<String, String>,
-    /// Host of the input URL, for credential scoping.
-    pub origin_host: Option<String>,
+    origin: Option<url::Origin>,
 }
 
 impl UserHeaders {
     #[must_use]
-    pub fn new(map: BTreeMap<String, String>, origin_host: Option<String>) -> Self {
-        Self { map, origin_host }
+    pub fn new(map: BTreeMap<String, String>, source: &str) -> Self {
+        let origin = url::Url::parse(source).ok().map(|url| url.origin());
+        Self { map, origin }
     }
 
     fn is_credential(name: &str) -> bool {
-        name.eq_ignore_ascii_case("cookie") || name.eq_ignore_ascii_case("authorization")
+        ["cookie", "authorization", "proxy-authorization"]
+            .iter()
+            .any(|header| name.eq_ignore_ascii_case(header))
+    }
+
+    pub fn for_uri(&self, uri: &str) -> impl Iterator<Item = (&String, &String)> {
+        let same_origin = url::Url::parse(uri)
+            .ok()
+            .is_some_and(|url| self.origin.as_ref() == Some(&url.origin()));
+        self.map
+            .iter()
+            .filter(move |(name, _)| same_origin || !Self::is_credential(name))
     }
 
     pub(crate) fn apply(&self, request: &mut crate::client::EffectiveRequest) {
-        for (name, value) in &self.map {
-            if Self::is_credential(name) {
-                // Credentials only ever reach the matching origin.
-                let same_host = url::Url::parse(&request.uri)
-                    .ok()
-                    .and_then(|parsed| parsed.host_str().map(str::to_string))
-                    .is_some_and(|host| {
-                        self.origin_host
-                            .as_deref()
-                            .is_some_and(|origin| origin.eq_ignore_ascii_case(&host))
-                    });
-                if same_host {
-                    request
-                        .headers
-                        .insert(name.to_ascii_lowercase(), value.clone());
-                }
-            } else {
-                request
-                    .headers
-                    .insert(name.to_ascii_lowercase(), value.clone());
-            }
-        }
+        request.headers.extend(
+            self.for_uri(&request.uri)
+                .map(|(name, value)| (name.to_ascii_lowercase(), value.clone())),
+        );
     }
 }
 

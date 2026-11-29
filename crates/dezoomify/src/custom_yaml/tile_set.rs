@@ -165,7 +165,7 @@ impl FromStr for UrlTemplate {
             let mut min_width: usize = 0;
             if let Some(c) = ZERO_RE.captures(expression) {
                 expression = &expression[..expression.len() - c[0].len()];
-                min_width = c[1].parse().expect("regex matches only numbers");
+                min_width = c[1].parse().map_err(|_| UrlTemplateError::InvalidPadding)?;
             }
             parts.push(Part::Hole(expression.parse()?, min_width));
             cursor = m.end();
@@ -187,6 +187,8 @@ impl<'de> Deserialize<'de> for UrlTemplate {
 
 #[derive(Debug, thiserror::Error)]
 pub enum UrlTemplateError {
+    #[error("URL template padding is too large")]
+    InvalidPadding,
     #[error("'{expr}' is not a valid expression: {source}")]
     BadExpression {
         expr: String,

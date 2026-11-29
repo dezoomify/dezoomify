@@ -324,7 +324,7 @@ impl<'a> NativeHost<'a> {
             "parallelism": options.max_concurrent, "retries": options.max_retries,
             "retry_delay_ms": options.retry_base_delay.as_millis(), "pacing": options.pacing,
             "compression": options.compression, "header_names": options.headers.keys().collect::<Vec<_>>(),
-            "credentials_present": !options.headers.is_empty(), "cache_enabled": true,
+            "cache_enabled": options.cache_dir.is_some(),
             "max_tiles": options.max_tiles, "max_bytes": options.max_bytes
         }}));
         let format = match &options.output {
@@ -344,12 +344,7 @@ impl<'a> NativeHost<'a> {
         };
         let transport = NativeTransport::with_runtime(&fetch_limits, runtime)?
             .with_diagnostics(diagnostics.clone());
-        let user = UserHeaders::new(
-            options.headers.clone(),
-            url::Url::parse(&options.input_url)
-                .ok()
-                .and_then(|url| url.host_str().map(str::to_string)),
-        );
+        let user = UserHeaders::new(options.headers.clone(), &options.input_url);
         let workers = BlockingTasks::new(controls.clone());
         Ok(Self {
             options,
@@ -545,13 +540,14 @@ impl<'a> NativeHost<'a> {
 
     async fn tile(&self, tile: &ResourceTile) -> Result<DecodedTile, Error> {
         let _flight = Flight::new(self);
+        let Some(dir) = &self.options.cache_dir else {
+            let response = self.read(&tile.request).await?;
+            return self
+                .decode(response.body, tile.placement.processing, None)
+                .await;
+        };
         let namespace = crate::cache::job_namespace(&self.options.input_url);
-        let dir = self
-            .options
-            .cache_dir
-            .clone()
-            .unwrap_or_else(crate::imaging::default_tile_cache_dir);
-        if let Some(bytes) = crate::cache::load(&dir, &namespace, &tile.request) {
+        if let Some(bytes) = crate::cache::load(dir, &namespace, &tile.request) {
             self.diagnostics.count("cache_reads", 1.0);
             match self.decode(bytes, Default::default(), None).await {
                 Ok(decoded) => return Ok(decoded),
@@ -568,7 +564,7 @@ impl<'a> NativeHost<'a> {
         self.decode(
             response.body,
             tile.placement.processing,
-            Some((dir, namespace, tile.request.clone())),
+            Some((dir.clone(), namespace, tile.request.clone())),
         )
         .await
     }
@@ -592,12 +588,11 @@ impl<'a> NativeHost<'a> {
     ) -> Result<crate::encoded_tile::EncodedTile, Error> {
         let _flight = Flight::new(self);
         let namespace = crate::cache::job_namespace(&self.options.input_url);
-        let dir = self
-            .options
-            .cache_dir
-            .clone()
-            .unwrap_or_else(crate::imaging::default_tile_cache_dir);
-        if let Some(bytes) = crate::cache::load(&dir, &namespace, &tile.request) {
+        let dir = self.options.cache_dir.clone();
+        let cached = dir.as_deref().and_then(|dir| {
+            crate::cache::load(dir, &namespace, &tile.request).map(|bytes| (dir, bytes))
+        });
+        if let Some((dir, bytes)) = cached {
             match self.inspect_encoded(bytes).await {
                 Ok((bytes, size, format)) => {
                     self.diagnostics.count("cache_reads", 1.0);
@@ -631,7 +626,9 @@ impl<'a> NativeHost<'a> {
                     .map_err(|e| Error::ProcessingFailed(e.to_string().into()))?;
                 crate::formats::jpeg::normalize_orientation(&mut bytes);
                 let (size, format) = crate::encoded_tile::inspect(&bytes)?;
-                let _ = crate::cache::store(&dir, &namespace, &request, &bytes);
+                if let Some(dir) = &dir {
+                    let _ = crate::cache::store(dir, &namespace, &request, &bytes);
+                }
                 Ok((bytes, size, format))
             })
             .await?;
@@ -655,16 +652,14 @@ impl<'a> NativeHost<'a> {
     }
 
     fn evict_failed_tile<T>(&self, tile: &ResourceTile, result: &Result<T, Error>) {
+        let Some(dir) = &self.options.cache_dir else {
+            return;
+        };
         if self.format.uses_encoded_tiles()
             && result
                 .as_ref()
                 .is_err_and(|e| matches!(e.cause(), Error::DecodeFailed(_)))
         {
-            let dir = self
-                .options
-                .cache_dir
-                .clone()
-                .unwrap_or_else(crate::imaging::default_tile_cache_dir);
             let _ = std::fs::remove_file(
                 dir.join(crate::cache::job_namespace(&self.options.input_url))
                     .join(crate::cache::cache_key(&tile.request)),

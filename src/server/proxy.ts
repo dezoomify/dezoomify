@@ -13,11 +13,9 @@ import {
   cacheControlForProxy,
   createProxyRequestId,
   forwardedClientHeaders,
-  isAllowedSourceContentType,
   PROXY_MAX_BYTES,
   PROXY_MAX_REDIRECTS,
   proxyOriginKey,
-  stripUpstreamHeaders,
   validateProxyTarget,
 } from "./security.ts";
 
@@ -27,8 +25,6 @@ export interface IncomingProxyRequest {
   protocolVersion: number;
   headers?: Record<string, string>;
   origin?: string;
-  ifNoneMatch?: string;
-  ifModifiedSince?: string;
 }
 
 interface UpstreamResponse extends ReadableResponse {
@@ -46,8 +42,6 @@ export interface ProxyRelayDeps {
   maxRedirects?: number;
   signal?: AbortSignal;
   resolveHost?: (host: string) => string[] | null;
-  /** Test seam: delay before the single 429 retry (production default below). */
-  rateLimitRetryDelayMs?: number;
   /** Test seam: millisecond clock for the per-origin token bucket. */
   nowMs?: () => number;
   /** Test seam: bypass the per-origin bucket (unit tests for validators). */
@@ -56,13 +50,6 @@ export interface ProxyRelayDeps {
   timeoutMs?: number;
 }
 
-/**
- * Busy sites answer the first request with a token-bucket 429 and admit the
- * retry moments later; a single bounded retry converts that transient
- * throttle into a success. A persistent throttle still fails fast with
- * PROXY_RATE_LIMITED after exactly one retry.
- */
-export const RATE_LIMIT_RETRY_DELAY_MS = 750;
 const UPSTREAM_TIMEOUT_MS = 30_000;
 
 export const PROXY_UPSTREAM_URL_HEADER = "x-proxy-upstream-url";
@@ -111,38 +98,13 @@ export interface ProxyRelayResult {
   body?: ArrayBuffer;
   code?: string;
   /** Machine-readable policy reason (e.g. `scheme`, `private-host`,
-   * `content-type`, `redirect-limit`, ...). Present on policy denials and
+   * or `redirect-limit`). Present on policy denials and
    * on the malformed-request responses the adapters synthesize, so callers
    * can tell our policy apart from an upstream HTTP status. */
   reason?: string;
   requestId: string;
   /** Post-redirect upstream URL the body was read from (success only). */
   upstreamUrl?: string;
-}
-
-function headerCase(headers: Record<string, string>, name: string): string | null {
-  for (const [k, v] of Object.entries(headers)) {
-    if (k.toLowerCase() === name) return v;
-  }
-  return null;
-}
-
-function delayBeforeRetry(ms: number, signal?: AbortSignal): Promise<void> {
-  return new Promise((resolve) => {
-    const finish = () => {
-      clearTimeout(timer);
-      signal?.removeEventListener("abort", finish);
-      resolve();
-    };
-    const timer = setTimeout(finish, ms);
-    if (signal) {
-      if (signal.aborted) {
-        finish();
-        return;
-      }
-      signal.addEventListener("abort", finish, { once: true });
-    }
-  });
 }
 
 function cancelBody(response: UpstreamResponse): void {
@@ -173,7 +135,6 @@ export async function handleProxyRequest(
   const requestId = createProxyRequestId();
   const maxBytes = deps.maxBytes ?? PROXY_MAX_BYTES;
   const maxRedirects = deps.maxRedirects ?? PROXY_MAX_REDIRECTS;
-  const retryDelayMs = deps.rateLimitRetryDelayMs ?? RATE_LIMIT_RETRY_DELAY_MS;
   const cors = buildProxyCorsHeaders(deps.websiteOrigin, req.origin);
   const baseHeaders: Record<string, string> = {
     ...cors,
@@ -198,32 +159,23 @@ export async function handleProxyRequest(
   async function relayResource(): Promise<ProxyRelayResult> {
     let current = req.targetUrl;
     let hops = 0;
+    const headers = { accept: "*/*", ...forwardedClientHeaders(req.headers ?? {}) };
     for (;;) {
-      const fetched = await fetchHop(current);
-      if (!fetched.ok) return fetched.failure;
-      const res = fetched.response;
-      // Upstream revalidation: a 304 stays a 304 with validators, no body.
-      if (res.status === 304) {
-        cancelBody(res);
-        return notModified(res);
+      if (signal.aborted) return interrupted();
+      let res: UpstreamResponse;
+      try {
+        res = await deps.fetchUpstream(current, { method: "GET", headers, signal });
+      } catch (error) {
+        return fetchFailure(error);
       }
       // Redirect handling with per-hop revalidation.
-      if (res.status < 300 || res.status > 399) return relayResponse(res, current);
+      if (![301, 302, 303, 307, 308].includes(res.status)) return relayResponse(res, current);
       cancelBody(res);
       hops += 1;
       const redirected = checkedRedirect(res, current, hops);
       if (typeof redirected !== "string") return redirected;
       current = redirected;
     }
-  }
-
-  async function fetchHop(current: string): ReturnType<typeof fetchWithRetry> {
-    if (signal.aborted) return { ok: false, failure: interrupted() };
-    // The client's actual headers, filtered to the narrow safe set
-    // (cookies, auth, and caller referer/origin never flow upstream).
-    // Referer is always the target (legacy /proxy parity).
-    const upstreamHeaders = headersForUpstream();
-    return fetchWithRetry(current, upstreamHeaders);
   }
 
   function admitRequest(): ProxyRelayResult | undefined {
@@ -297,44 +249,6 @@ export async function handleProxyRequest(
     return undefined;
   }
 
-  function headersForUpstream(): Record<string, string> {
-    const upstreamHeaders = stripUpstreamHeaders(forwardedClientHeaders(req.headers ?? {}));
-    if (upstreamHeaders.accept === undefined) upstreamHeaders.accept = "*/*";
-    upstreamHeaders.referer = req.targetUrl;
-    const ifNoneMatch = req.ifNoneMatch ?? headerCase(req.headers ?? {}, "if-none-match");
-    if (ifNoneMatch) upstreamHeaders["if-none-match"] = ifNoneMatch;
-    const ifModifiedSince =
-      req.ifModifiedSince ?? headerCase(req.headers ?? {}, "if-modified-since");
-    if (ifModifiedSince) upstreamHeaders["if-modified-since"] = ifModifiedSince;
-    return upstreamHeaders;
-  }
-
-  async function fetchWithRetry(
-    current: string,
-    upstreamHeaders: Record<string, string>,
-  ): Promise<{ ok: true; response: UpstreamResponse } | { ok: false; failure: ProxyRelayResult }> {
-    let res: UpstreamResponse;
-    let rateLimitAttempts = 0;
-    for (;;) {
-      try {
-        // Upstream is always GET.
-        res = await deps.fetchUpstream(current, {
-          method: "GET",
-          headers: upstreamHeaders,
-          signal,
-        });
-      } catch (error) {
-        return { ok: false, failure: fetchFailure(error) };
-      }
-      if (res.status !== 429 || rateLimitAttempts >= 1) break;
-      cancelBody(res);
-      rateLimitAttempts += 1;
-      await delayBeforeRetry(retryDelayMs, signal);
-      if (signal.aborted) return { ok: false, failure: interrupted() };
-    }
-    return { ok: true, response: res };
-  }
-
   function fetchFailure(error: unknown): ProxyRelayResult {
     if (signal.aborted) return interrupted();
     return {
@@ -344,25 +258,6 @@ export async function handleProxyRequest(
       requestId,
       preview: errorPreview(error),
     };
-  }
-
-  function notModified(res: UpstreamResponse): ProxyRelayResult {
-    const notModifiedHeaders: Record<string, string> = { ...baseHeaders };
-    const notModifiedExposed: string[] = [];
-    const notModifiedEtag = res.headers.get("etag");
-    if (notModifiedEtag) {
-      notModifiedHeaders.etag = notModifiedEtag;
-      notModifiedExposed.push("etag");
-    }
-    const notModifiedLastModified = res.headers.get("last-modified");
-    if (notModifiedLastModified) {
-      notModifiedHeaders["last-modified"] = notModifiedLastModified;
-      notModifiedExposed.push("last-modified");
-    }
-    if (notModifiedExposed.length > 0) {
-      notModifiedHeaders["access-control-expose-headers"] = notModifiedExposed.join(", ");
-    }
-    return { status: 304, headers: notModifiedHeaders, requestId };
   }
 
   function checkedRedirect(
@@ -409,42 +304,34 @@ export async function handleProxyRequest(
   }
 
   async function relayResponse(res: UpstreamResponse, current: string): Promise<ProxyRelayResult> {
-    if (res.status < 200 || res.status > 299) {
-      const code = res.status === 429 ? "PROXY_RATE_LIMITED" : "TRANSPORT_HTTP_ERROR";
-      const previewSignal = AbortSignal.any([signal, AbortSignal.timeout(500)]);
-      const preview = await readErrorPreview(res, previewSignal);
-      return {
-        status: res.status,
-        headers: baseHeaders,
-        code,
-        requestId,
-        ...(preview ? { preview } : {}),
-      };
-    }
-    const contentType = res.headers.get("content-type");
-    if (!isAllowedSourceContentType(contentType)) {
-      cancelBody(res);
-      return {
-        status: 415,
-        headers: baseHeaders,
-        code: "PROXY_POLICY_DENIED",
-        reason: "content-type",
-        requestId,
-      };
-    }
+    if (res.status < 200 || res.status > 299) return upstreamHttpFailure(res);
     let body: ArrayBuffer;
     try {
       body = (await readRequestedBytes(res, range, maxBytes, signal)).buffer;
     } catch (error) {
       return readFailure(error, res);
     }
-    const outHeaders = responseHeaders(res, current, contentType);
+    const outHeaders = responseHeaders(res, current);
     return {
       status: res.status === 206 ? 206 : 200,
       headers: outHeaders,
       body,
       requestId,
       upstreamUrl: current,
+    };
+  }
+
+  async function upstreamHttpFailure(res: UpstreamResponse): Promise<ProxyRelayResult> {
+    const rateLimited = res.status === 429;
+    const retryAfter = rateLimited ? res.headers.get("retry-after") : null;
+    const previewSignal = AbortSignal.any([signal, AbortSignal.timeout(500)]);
+    const preview = await readErrorPreview(res, previewSignal);
+    return {
+      status: res.status === 304 ? 502 : res.status,
+      headers: retryAfter ? { ...baseHeaders, "retry-after": retryAfter } : baseHeaders,
+      code: rateLimited ? "PROXY_RATE_LIMITED" : "TRANSPORT_HTTP_ERROR",
+      requestId,
+      ...(preview ? { preview } : {}),
     };
   }
   function readFailure(error: unknown, res: UpstreamResponse): ProxyRelayResult {
@@ -475,34 +362,20 @@ export async function handleProxyRequest(
     };
   }
 
-  function responseHeaders(
-    res: UpstreamResponse,
-    current: string,
-    contentType: string | null,
-  ): Record<string, string> {
+  function responseHeaders(res: UpstreamResponse, current: string): Record<string, string> {
     const outHeaders: Record<string, string> = {
       ...baseHeaders,
-      "content-type": contentType ?? "application/octet-stream",
+      "content-type": "application/octet-stream",
+      "x-content-type-options": "nosniff",
       // Post-redirect base for relative tile URLs. Browsers can only read
       // this when it is CORS-exposed (see buildProxyCorsHeaders).
       [PROXY_UPSTREAM_URL_HEADER]: current,
-      "access-control-expose-headers": PROXY_UPSTREAM_URL_HEADER,
     };
     const exposed = [PROXY_UPSTREAM_URL_HEADER];
     const contentRange = res.headers.get("content-range");
     if (contentRange) {
       outHeaders["content-range"] = contentRange;
       exposed.push("content-range");
-    }
-    const etag = res.headers.get("etag");
-    if (etag) {
-      outHeaders.etag = etag;
-      exposed.push("etag");
-    }
-    const lastModified = res.headers.get("last-modified");
-    if (lastModified) {
-      outHeaders["last-modified"] = lastModified;
-      exposed.push("last-modified");
     }
     outHeaders["access-control-expose-headers"] = exposed.join(", ");
     return outHeaders;

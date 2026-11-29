@@ -2,13 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createWebFetcher, isProxyEligible } from "../packages/browser-runtime/src/web-fetch.ts";
 import { createDiagnosticRecorder } from "../packages/shared-ui/src/diagnostics.ts";
-import {
-  createProxyRateLimiter,
-  createProxyTransport,
-  PROXY_MAX_INFLIGHT,
-  PROXY_MAX_REQUESTS_PER_SECOND,
-  PROXY_RATE_WINDOW_MS,
-} from "../src/proxyTransport.ts";
+import { createProxyTransport } from "../src/proxyTransport.ts";
 
 function okBytes(...values) {
   return new Uint8Array(values).buffer;
@@ -132,44 +126,6 @@ test("metadata proxy rate-limit retries once, then succeeds", async () => {
   assert.ok(res.bytes.byteLength > 0, "retried bytes reach discovery");
 });
 
-test("proxy eligibility matrix", () => {
-  const okReq = request("https://public.test/image.json");
-  assert.equal(isProxyEligible(okReq).eligible, true);
-  for (const purpose of ["metadata", "tile", "probe"]) {
-    assert.equal(isProxyEligible({ ...okReq, purpose }).eligible, true);
-  }
-  // Credential-bearing targets ineligible.
-  assert.equal(isProxyEligible(request("https://user:pw@public.test/x")).eligible, false);
-  assert.equal(isProxyEligible(request("https://public.test/x?token=abc")).eligible, false);
-  assert.equal(
-    isProxyEligible(
-      request("https://public.test/x", "metadata", [{ name: "Cookie", value: "a=b" }]),
-    ).eligible,
-    false,
-  );
-  assert.equal(
-    isProxyEligible(
-      request("https://public.test/x", "metadata", [{ name: "Authorization", value: "Bearer x" }]),
-    ).eligible,
-    false,
-  );
-  assert.equal(
-    isProxyEligible(
-      request("https://public.test/x", "metadata", [{ name: "x-custom", value: "value" }]),
-    ).eligible,
-    true,
-  );
-  // Private/local ineligible.
-  for (const u of [
-    "http://localhost/x",
-    "http://127.0.0.1/x",
-    "https://10.0.0.5/x",
-    "https://192.168.1.1/x",
-  ]) {
-    assert.equal(isProxyEligible(request(u)).eligible, false, u);
-  }
-});
-
 test("no proxy for http-error, ineligible targets, or cancelled requests", async () => {
   // HTTP refusals never fall back: the failure is authoritative, not a CORS gap.
   {
@@ -211,18 +167,17 @@ test("no proxy for http-error, ineligible targets, or cancelled requests", async
   }
 });
 
-test("public tile and probe reads use proxy fallback after a network failure", async () => {
+test("ordinary tile and probe reads leave the proxy untouched", async () => {
   for (const purpose of ["tile", "probe"]) {
     const direct = directCorsFail();
     const proxy = proxyImpl();
     const { deps } = webDeps({ direct, proxy });
     const fetcher = createWebFetcher(deps);
-    const result = await fetcher.fetchResource(
-      request("https://public.test/0_0.jpg", purpose),
-      attemptSignal,
+    await assert.rejects(
+      fetcher.fetchResource(request("https://public.test/0_0.jpg", purpose), attemptSignal),
+      { kind: "network-failure" },
     );
-    assert.deepEqual([...result.bytes], [9]);
-    assert.equal(proxy.calls, 1);
+    assert.equal(proxy.calls, 0);
   }
 });
 
@@ -298,45 +253,6 @@ test("proxyTransport surfaces Retry-After on 429 so callers can back off once", 
   assert.equal(unhinted.retryAfterMs, undefined);
 });
 
-test("queued proxy downloads respect concurrency and rate budgets and all complete", async () => {
-  let now = 0,
-    inflight = 0;
-  const starts = [];
-  const network = Promise.withResolvers();
-  const limiter = createProxyRateLimiter({
-    now: () => now,
-    sleep: async (ms) => {
-      now += ms;
-    },
-  });
-  const transport = createProxyTransport(
-    async () => {
-      starts.push(now);
-      inflight++;
-      await network.promise;
-      inflight--;
-      return new Response(Uint8Array.of(1));
-    },
-    { protocolVersion: 1, maxBytes: 1024, rateLimiter: limiter },
-  );
-  const pending = Promise.all(
-    Array.from({ length: 2 * PROXY_MAX_REQUESTS_PER_SECOND }, (_, index) =>
-      transport.fetchViaProxy(request(`https://public.test/tile-${index}.jpg`, "tile")),
-    ),
-  );
-  // Drain admissions while the first network responses are held, without a timer.
-  await new Promise(setImmediate);
-  assert.equal(inflight, PROXY_MAX_INFLIGHT);
-  network.resolve();
-  const results = await pending;
-  assert.ok(results.every((result) => result.ok));
-  for (const result of results) assert.deepEqual([...new Uint8Array(result.bytes)], [1]);
-  for (const start of starts) {
-    const window = starts.filter((time) => time >= start && time < start + PROXY_RATE_WINDOW_MS);
-    assert.ok(window.length <= PROXY_MAX_REQUESTS_PER_SECOND);
-  }
-});
-
 test("proxyTransport surfaces the upstream URL so proxied metadata keeps its tile base", async () => {
   const fetchImpl = async () =>
     new Response(new Uint8Array([1]), {
@@ -377,7 +293,7 @@ test("proxy client forwards safe headers and preserves partial responses for eve
         },
       });
     },
-    { protocolVersion: 1, maxBytes: 2 * 1024 * 1024, rateLimiter: createProxyRateLimiter() },
+    { protocolVersion: 1, maxBytes: 2 * 1024 * 1024 },
   );
   for (const purpose of ["metadata", "tile", "probe"]) {
     const result = await transport.fetchViaProxy(
@@ -395,34 +311,22 @@ test("proxy client forwards safe headers and preserves partial responses for eve
   }
 });
 
-test("proxy client retains invalid response causes and releases its quota", async () => {
-  let released = 0;
+test("proxy client retains invalid range response causes", async () => {
   const transport = createProxyTransport(async () => new Response("whole file"), {
     protocolVersion: 1,
     maxBytes: 4,
-    rateLimiter: {
-      acquire: async () => () => {
-        released++;
-      },
-      reset() {},
-    },
   });
   const result = await transport.fetchViaProxy(
     request("https://public.test/image.zif", "tile", [{ name: "Range", value: "bytes=10-13" }]),
   );
   assert.equal(result.code, "TRANSPORT_NETWORK_ERROR");
   assert.match(result.preview, /expected HTTP 206/);
-  assert.equal(released, 1);
 });
 
 test("proxy client rejects invalid request headers and over-budget requests before admission", async () => {
   const transport = createProxyTransport(() => assert.fail("invalid requests cannot be sent"), {
     protocolVersion: 1,
     maxBytes: 4,
-    rateLimiter: {
-      acquire: () => assert.fail("invalid requests cannot consume relay quota"),
-      reset() {},
-    },
   });
   for (const headers of [
     [

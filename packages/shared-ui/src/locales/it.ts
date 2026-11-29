@@ -200,8 +200,7 @@ export const it = {
   "view.done.summary": "{width} × {height} pixel ({mime})",
   "view.done.fallback":
     "È stata salvata un’immagine disponibile su questa pagina. Se non è quella che cercavi, puoi segnalarlo tramite i dettagli tecnici qui sotto.",
-  "view.display.guidance":
-    "Il browser può mostrare questa immagine, ma il sito di origine non gli permette di creare un file scaricabile. Prova l’applicazione desktop o l’estensione del browser per salvarla.",
+  "view.display.guidance": "Fai clic destro sull’immagine e prova Salva immagine con nome.",
   // Failure section.
   "view.fail.title": "Download non riuscito",
   "view.fail.deskDescLimits":
@@ -272,8 +271,6 @@ export const it = {
     "Questo indirizzo non può essere aperto tramite il sito. {hint} L’estensione del browser o l’app desktop potrebbero comunque funzionare.",
   "view.fail.hintAddress": "Controlla l’indirizzo e riprova.",
   "view.fail.hintPrivate": "Il sito non può aprire indirizzi privati o locali.",
-  "view.fail.hintContentType":
-    "Il sito di origine ha restituito un tipo di file che Dezoomify non può leggere qui.",
   "view.fail.hintRedirect": "Il sito ha reindirizzato in un modo che il sito non può seguire.",
   "view.fail.proxyBudget":
     "Questo file è troppo grande per essere scaricato dal nostro server. Prova l’applicazione desktop per scaricarlo direttamente.",
@@ -415,7 +412,7 @@ export const it = {
   "desktop.advanced.choose": "Scegli…",
   "desktop.advanced.change": "Modifica…",
   "desktop.advanced.headers": "Intestazioni della richiesta",
-  "desktop.advanced.headersDesc": "Per i visori protetti. Inviate solo all’origine dell’immagine.",
+  "desktop.advanced.headersDesc": "Le intestazioni valgono solo per il prossimo download.",
   // Extension job-tab user copy, rendered through the same `t(key, vars)`
   // shape; log and diagnostics lines stay literal English and never use these
   // keys. `test/ui-i18n.test.mjs` fails when the page renders a key outside

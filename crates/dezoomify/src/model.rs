@@ -828,7 +828,6 @@ pub enum BlockedReason {
     BlockedIpv4,
     BlockedIpv6,
     Cancelled,
-    ContentType,
     DnsRebinding,
     DnsRebindingV6,
     Forbidden,
@@ -846,7 +845,6 @@ pub enum BlockedReason {
     RedirectLimit,
     RedirectTarget,
     Scheme,
-    SignedQuery,
     SourceDocumentLost,
     Throttled,
     Userinfo,
@@ -860,7 +858,6 @@ impl BlockedReason {
             Self::BlockedIpv4 => "blocked-ipv4",
             Self::BlockedIpv6 => "blocked-ipv6",
             Self::Cancelled => "cancelled",
-            Self::ContentType => "content-type",
             Self::DnsRebinding => "dns-rebinding",
             Self::DnsRebindingV6 => "dns-rebinding-v6",
             Self::Forbidden => "forbidden",
@@ -878,7 +875,6 @@ impl BlockedReason {
             Self::RedirectLimit => "redirect-limit",
             Self::RedirectTarget => "redirect-target",
             Self::Scheme => "scheme",
-            Self::SignedQuery => "signed-query",
             Self::SourceDocumentLost => "source-document-lost",
             Self::Throttled => "throttled",
             Self::Userinfo => "userinfo",
@@ -1855,92 +1851,6 @@ pub fn chain_text(error: &(dyn std::error::Error + 'static)) -> String {
         text.push_str("...");
     }
     text
-}
-
-// ---------------------------------------------------------------------------
-// Credential vocabulary
-// ---------------------------------------------------------------------------
-
-/// Canonical secret/credential query-key vocabulary, the single owner of the
-/// policy. These keys must never travel in a source URL (they are rejected
-/// before use) and never enter diagnostics. Matching is case-insensitive
-/// exact, never substring, so `/cookie-recipe/` stays valid while
-/// `?token=secret` is rejected. Sorted and unique. Membership is deliberately
-/// unpinned: adding or removing a key is a reviewed policy edit.
-///
-/// The wasm boundary exposes the policy as `isSecretKey`/`hasSecretParams`;
-/// TypeScript callers with a runtime ask there. The one TypeScript list in
-/// [`packages/shared-ui/src/source-url.ts`](../../../../packages/shared-ui/src/source-url.ts)
-/// is the wire-format counterpart of `isSecretKey`, kept only for pure
-/// callers that load no runtime. The deliberately narrower metadata-proxy
-/// policy is `SIGNED_QUERY_KEYS` in that module (a strict subset of this
-/// vocabulary).
-pub const SENSITIVE_QUERY_KEYS: &[&str] = &[
-    "access-token",
-    "access_token",
-    "api-key",
-    "api_key",
-    "apikey",
-    "auth",
-    "authorization",
-    "bearer",
-    "code",
-    "cookie",
-    "cookies",
-    "credential",
-    "key",
-    "passwd",
-    "password",
-    "proxy-authorization",
-    "secret",
-    "session",
-    "sessionid",
-    "sessiontoken",
-    "set-cookie",
-    "sid",
-    "sig",
-    "signature",
-    "state",
-    "ticket",
-    "token",
-    "x-api-key",
-];
-
-/// Case-insensitive exact membership in [`SENSITIVE_QUERY_KEYS`].
-pub fn is_secret_key(key: &str) -> bool {
-    SENSITIVE_QUERY_KEYS.contains(&key.to_ascii_lowercase().as_str())
-}
-
-/// Whether a URL carries a secret-bearing query or fragment key. A pair's key
-/// is the text before its first `=`, so bare keys (`?token`) and
-/// percent-encoded spellings are caught like `?token=secret`. Unparseable
-/// URLs count as secret-bearing.
-pub fn has_secret_params(url: &str) -> bool {
-    let Ok(parsed) = url::Url::parse(url) else {
-        return true;
-    };
-    if parsed.query_pairs().any(|(key, _)| is_secret_key(&key)) {
-        return true;
-    }
-    let Some(fragment) = parsed.fragment() else {
-        return false;
-    };
-    fragment.split('&').any(|pair| {
-        if pair.is_empty() {
-            return false;
-        }
-        let raw_key = pair.split_once('=').map_or(pair, |(key, _)| key);
-        let raw_key = raw_key.trim_start_matches(['?', '#']);
-        if raw_key.is_empty() {
-            return false;
-        }
-        if is_secret_key(raw_key) {
-            return true;
-        }
-        url::form_urlencoded::parse(pair.as_bytes())
-            .next()
-            .is_some_and(|(key, _)| is_secret_key(&key))
-    })
 }
 
 #[cfg(test)]

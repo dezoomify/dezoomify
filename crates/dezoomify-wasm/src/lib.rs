@@ -121,18 +121,6 @@ mod bindings {
         Ok(error.retryable())
     }
 
-    /// Prefer this vocabulary when WASM is loaded; the TypeScript copy serves
-    /// pure callers that cannot load a runtime.
-    #[wasm_bindgen(js_name = isSecretKey)]
-    pub fn is_secret_key(key: &str) -> bool {
-        dezoomify::model::is_secret_key(key)
-    }
-
-    #[wasm_bindgen(js_name = hasSecretParams)]
-    pub fn has_secret_params(url: &str) -> bool {
-        dezoomify::model::has_secret_params(url)
-    }
-
     #[wasm_bindgen(skip_typescript)]
     pub async fn dezoomify(
         inputs: JsValue,

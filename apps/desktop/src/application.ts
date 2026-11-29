@@ -431,12 +431,13 @@ export function createDesktopApplication(
     // Rust (`parse_settings`) is the single settings validator; its typed
     // rejection below is authoritative. A rejected save shows its reason and
     // persists nothing.
-    settingsError = null;
-    update();
     const request = {
       source,
       settings: { ...desktopSettings, headers: [...desktopSettings.headers] },
     };
+    if (desktopSettings.headers.length) desktopSettings = { ...desktopSettings, headers: [] };
+    settingsError = null;
+    update();
     void invokeNative(request, {
       progress(progress) {
         if (!owns(attempt) || attempt.settled) return;

@@ -11,8 +11,10 @@ const server = createServer((request, response) => {
   if (request.url === "/redirect") return response.writeHead(302, { location: "/image" }).end();
   if (request.url === "/stall")
     return response.writeHead(200, { "content-type": "image/png" }).write("first chunk");
+  if (request.url === "/api/proxy-images/tiles.yaml")
+    return response.writeHead(200, { "content-type": "application/yaml" }).end("width: 512\n");
   response.writeHead(Number(request.url.slice(1)) || 200, {
-    "content-type": request.url === "/html" ? "text/html" : "image/png",
+    "content-type": "image/png",
     "retry-after": "3",
   });
   response.end("image bytes");
@@ -45,14 +47,11 @@ test("redirects retain their final URI and generated headers reach the network",
   assert.equal(requests.at(-1).headers.authorization, undefined);
 });
 
-test("metadata accepts viewer HTML but tiles reject it", async () => {
-  assert.equal(
-    (await fetcher().fetchResource(resource("/html", "metadata"), signal())).bytes.length,
-    11,
-  );
-  await assert.rejects(fetcher().fetchResource(resource("/html"), signal()), {
-    kind: "bad-url",
-  });
+test("resources reach their parsers regardless of path or media type", async () => {
+  const input = resource("/api/proxy-images/tiles.yaml", "metadata");
+  const result = await fetcher().fetchResource(input, signal());
+  assert.equal(result.finalUri, input.uri);
+  assert.equal(new TextDecoder().decode(result.bytes), "width: 512\n");
 });
 
 test("HTTP refusals and throttles retain status without becoming permission requests", async () => {
@@ -73,9 +72,6 @@ test("missing grants and forbidden URLs do not perform network requests", async 
     fetcher({ hasPermission: () => false }).fetchResource(resource("/image"), signal()),
     { kind: "policy-denied" },
   );
-  await assert.rejects(fetcher().fetchResource(resource("/api/proxy?u=secret"), signal()), {
-    kind: "bad-url",
-  });
   await assert.rejects(
     fetcher().fetchResource({ ...resource("/image"), uri: "file:///etc/passwd" }, signal()),
     { kind: "bad-url" },

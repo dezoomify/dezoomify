@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import * as shim from "../functions/proxy.js";
 import { handleProxyRequest } from "../src/server/proxy.ts";
-import { PROXY_MAX_BYTES, stripUpstreamHeaders } from "../src/server/security.ts";
+import { forwardedClientHeaders, PROXY_MAX_BYTES } from "../src/server/security.ts";
 
 function hdr(obj) {
   const lower = {};
@@ -16,7 +16,7 @@ function hdr(obj) {
 }
 
 test("proxy policy vector: 2MB, 5 redirects, header allowlist, manual revalidation, legacy route", async () => {
-  const stripped = stripUpstreamHeaders({
+  const stripped = forwardedClientHeaders({
     Accept: "application/json",
     "Accept-Language": "en",
     "User-Agent": "dz-test",

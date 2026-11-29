@@ -25,8 +25,7 @@ pub(crate) fn decoder(
     let NativeFormat::Image(format) = format else {
         return Ok(Box::new(crate::formats::jpeg2000::Decoder::new(bytes)?));
     };
-    let mut reader = image::ImageReader::with_format(Cursor::new(bytes), format);
-    reader.no_limits();
+    let reader = image::ImageReader::with_format(Cursor::new(bytes), format);
     Ok(Box::new(reader.into_decoder()?))
 }
 
@@ -38,6 +37,7 @@ pub(crate) fn decode_pixels(decoder: impl ImageDecoder) -> ImageResult<image::Rg
     use image::{ColorType, DynamicImage, GenericImageView};
     let (width, height) = decoder.dimensions();
     let color = decoder.color_type();
+    image::Limits::default().reserve(decoder.total_bytes())?;
     let mut bytes = crate::buffers::zeroed(decoder.total_bytes())?;
     decoder.read_image(&mut bytes)?;
     macro_rules! image {

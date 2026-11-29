@@ -202,7 +202,7 @@ export const de = {
   "view.done.fallback":
     "Ein auf dieser Seite verfügbares Bild wurde gespeichert. Falls es nicht das gewünschte Bild ist, können Sie dies über die technischen Details unten melden.",
   "view.display.guidance":
-    "Ihr Browser kann dieses Bild anzeigen, aber die Quellwebsite erlaubt ihm nicht, eine herunterladbare Datei zu erstellen. Versuchen Sie es zum Speichern mit der Desktop-App oder Browser-Erweiterung.",
+    "Klicke mit der rechten Maustaste auf das Bild und versuche es mit Bild speichern unter.",
   // Failure section.
   "view.fail.title": "Download fehlgeschlagen",
   "view.fail.deskDescLimits":
@@ -275,8 +275,6 @@ export const de = {
     "Diese Adresse kann über die Website nicht geöffnet werden. {hint} Die Browser-Erweiterung oder die Desktop-App funktionieren möglicherweise trotzdem.",
   "view.fail.hintAddress": "Prüfen Sie die Adresse und versuchen Sie es erneut.",
   "view.fail.hintPrivate": "Die Website kann keine privaten oder lokalen Adressen öffnen.",
-  "view.fail.hintContentType":
-    "Die Quellwebsite hat einen Dateityp zurückgegeben, den Dezoomify hier nicht lesen kann.",
   "view.fail.hintRedirect":
     "Die Website hat so umgeleitet, wie es die Website nicht nachvollziehen kann.",
   "view.fail.proxyBudget":
@@ -425,7 +423,7 @@ export const de = {
   "desktop.advanced.choose": "Auswählen…",
   "desktop.advanced.change": "Ändern…",
   "desktop.advanced.headers": "Anfragekopfzeilen",
-  "desktop.advanced.headersDesc": "Für geschützte Viewer. Nur an den Bildursprung gesendet.",
+  "desktop.advanced.headersDesc": "Die Header gelten nur für den nächsten Download.",
   // Extension job-tab user copy, rendered through the same `t(key, vars)`
   // shape; log and diagnostics lines stay literal English and never use these
   // keys. `test/ui-i18n.test.mjs` fails when the page renders a key outside

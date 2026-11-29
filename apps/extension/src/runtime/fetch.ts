@@ -22,7 +22,6 @@ import {
 import type { DiagnosticRecorder } from "@dezoomify/shared-ui";
 import type { Error as JobError, ResourceRequest } from "@dezoomify/wasm-bindings";
 
-export const PROXY_PATH = "/api/proxy";
 export const MAX_BYTES_DEFAULT = 8 * 1024 * 1024;
 export const DEFAULT_TIMEOUT_MS = 30_000;
 type FetchDeps = {
@@ -34,22 +33,6 @@ type FetchDeps = {
   setTimeoutFn?: typeof setTimeout;
   clearTimeoutFn?: typeof clearTimeout;
 };
-
-/** MIME families accepted for bytes intended for an image or metadata parser. */
-export const ALLOWED_MIME_PREFIXES = Object.freeze([
-  "image/",
-  "application/xml",
-  "text/xml",
-  "application/json",
-  "application/ld+json",
-  "text/plain",
-  "text/html",
-  "application/octet-stream",
-]);
-
-export function isProxyUrl(url: string): boolean {
-  return typeof url === "string" && url.includes(PROXY_PATH);
-}
 
 export function transportError(
   kind: "bad-url" | "cancelled" | "network-failure" | "timeout" | "source-lost",
@@ -74,8 +57,6 @@ export function transportError(
 }
 
 function checkedUrl(url: string): URL {
-  if (isProxyUrl(url))
-    throw transportError("bad-url", "proxy transport is forbidden in the extension");
   let parsed: URL;
   try {
     parsed = new URL(url);
@@ -198,7 +179,6 @@ export function createExtensionFetcher(deps: FetchDeps) {
       });
     }
     const contentType = response.headers.get("content-type") ?? "";
-    assertContentType(contentType, request.purpose);
     const bytes = await readRequestedBytes(
       response,
       range,
@@ -218,15 +198,6 @@ export function createExtensionFetcher(deps: FetchDeps) {
     };
   }
   return { fetchResource };
-}
-
-function assertContentType(contentType: string, purpose: ResourceRequest["purpose"]): void {
-  const accepted =
-    purpose === "metadata"
-      ? ALLOWED_MIME_PREFIXES
-      : ALLOWED_MIME_PREFIXES.filter((mime) => mime !== "text/html");
-  if (contentType && !accepted.some((prefix) => contentType.toLowerCase().startsWith(prefix)))
-    throw transportError("bad-url", `unsupported response type ${contentType}`);
 }
 
 function extensionFailure(

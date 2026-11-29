@@ -93,13 +93,10 @@ test("assembly reports readable pixel progress and accessible totals", () => {
   }
 });
 
-test("display-only results explain why saving is unavailable", () => {
+test("display-only results explain how to try the browser’s Save Image As", () => {
   const el = container();
   render(el, presentOutput({ format: "png", disposition: "display-only" }), callbacks);
-  assert.match(
-    el.querySelector(".dz-notice-message").textContent,
-    /source site does not allow.*downloadable file/,
-  );
+  assert.match(el.querySelector(".dz-notice-message").textContent, /Right-click.*Save Image As/);
   assert.equal(el.querySelector("#dz-btn-save"), null);
 });
 

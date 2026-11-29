@@ -16,7 +16,6 @@ import type {
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { assertNoTileBytes } from "./events.ts";
 import type { DesktopSettings } from "./settings.ts";
 
 export interface DesktopIpc {
@@ -156,7 +155,6 @@ export async function invokeNative(
     ]) {
       const stop = await api.listen(channel, ({ payload }) => {
         if (retired || !belongsToJob(payload, id)) return;
-        assertNoTileBytes(payload);
         deliverNativeEvent(channel, payload, callbacks, acknowledgeRegistration);
       });
       if (typeof stop === "function") unlisten.push(stop as () => void);
@@ -178,7 +176,6 @@ export async function invokeNative(
       settings: { ...request.settings, headers: [...request.settings.headers] },
     })
     .then((response) => {
-      assertNoTileBytes(response);
       return response as DesktopResult;
     })
     .catch(async (error: unknown) => {
@@ -233,7 +230,6 @@ export async function readNativeDiagnostics(
   api: DesktopIpc = ipc,
 ): Promise<DiagnosticReport> {
   const report = await api.invoke("get_job_diagnostics", { job });
-  assertNoTileBytes(report);
   return report as DiagnosticReport;
 }
 

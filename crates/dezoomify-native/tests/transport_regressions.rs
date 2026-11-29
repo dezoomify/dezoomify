@@ -187,7 +187,7 @@ fn finite_ranges_require_exact_partial_responses_after_redirects() {
     }
     let refusal = fetch("refused").unwrap();
     assert_eq!(refusal.status, 416);
-    let user = UserHeaders::new(BTreeMap::from([("Range".into(), "bytes=0-1".into())]), None);
+    let user = UserHeaders::new(BTreeMap::from([("Range".into(), "bytes=0-1".into())]), "");
     assert!(matches!(
         transport.fetch(
             &format!("{}/valid", server.origin),
@@ -393,7 +393,7 @@ fn redirect_drops_credentials_across_hosts() {
     let mut headers = BTreeMap::new();
     headers.insert("Cookie".to_string(), "session=abc".to_string());
     headers.insert("Accept".to_string(), "image/png".to_string());
-    let user = UserHeaders::new(headers, Some("127.0.0.1".to_string()));
+    let user = UserHeaders::new(headers, &format!("http://127.0.0.1:{hop1_port}"));
     let outcome = transport()
         .fetch(
             &format!("http://127.0.0.1:{hop1_port}/start"),

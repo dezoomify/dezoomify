@@ -7,7 +7,7 @@
 // - max-width / max-height caps, optional positive ints
 // - retries, default 3 (0 allowed = no retries), bounded 0-100
 // - cache-dir, optional resume cache (tile bodies only, never headers)
-// - user headers (-H, trusted, origin-scoped) as raw `Name: value` lines
+// - request headers for the next job only
 //
 // Rust is the single validator
 // (`apps/desktop/src-tauri/src/settings.rs::parse_settings`): raw values
@@ -121,21 +121,6 @@ function writeStoredText(text: string): void {
   memoryFallback[SETTINGS_STORAGE_KEY] = text;
 }
 
-// Shape normalization only: unknown or mistyped fields fall back to
-// defaults. Legacy payloads stored headers as name/value pairs or raw
-// text; raw lines keep their bytes as typed. Bounds and header syntax are
-// validated by Rust on use.
-function normalizeHeaderLines(raw: unknown): ReadonlyArray<string> {
-  if (Array.isArray(raw)) return raw.filter((item): item is string => typeof item === "string");
-  if (typeof raw === "string") return raw.split("\n");
-  if (raw !== null && typeof raw === "object") {
-    return Object.entries(raw as Record<string, unknown>)
-      .filter((entry): entry is [string, string] => typeof entry[1] === "string")
-      .map(([name, value]) => `${name}: ${value}`);
-  }
-  return [];
-}
-
 function normalizeSettings(raw: unknown): DesktopSettings {
   if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return defaultSettings();
   const obj = raw as Record<string, unknown>;
@@ -159,7 +144,7 @@ function normalizeSettings(raw: unknown): DesktopSettings {
       ? (profile as NetworkProfile)
       : defaults.network_profile,
     cache_dir: typeof obj.cache_dir === "string" && obj.cache_dir !== "" ? obj.cache_dir : null,
-    headers: normalizeHeaderLines(obj.headers),
+    headers: [],
   };
 }
 
@@ -169,7 +154,10 @@ export function loadSettings(): DesktopSettings {
   const raw = readStoredText();
   if (!raw) return defaultSettings();
   try {
-    return normalizeSettings(JSON.parse(raw));
+    const stored = JSON.parse(raw);
+    const settings = normalizeSettings(stored);
+    if (stored && Object.hasOwn(stored, "headers")) saveSettings(settings);
+    return settings;
   } catch {
     return defaultSettings();
   }
@@ -181,7 +169,7 @@ export function loadSettings(): DesktopSettings {
 // payload).
 export function saveSettings(settings: DesktopSettings): Array<string> {
   try {
-    writeStoredText(JSON.stringify(settings));
+    writeStoredText(JSON.stringify({ ...settings, headers: undefined }));
   } catch {
     return ["could not persist settings"];
   }

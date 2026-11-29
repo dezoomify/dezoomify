@@ -8,7 +8,7 @@ test("policy denials with different reasons form separate groups", () => {
   const d = recorder();
   d.record("warn", "request-failed", {
     kind: "policy-denied",
-    blocked_reason: "signed-query",
+    blocked_reason: "non-standard-port",
     transport: "metadata-proxy",
   });
   d.record("warn", "request-failed", {
@@ -24,7 +24,7 @@ test("same policy denial reason stays in one group", () => {
   for (let i = 0; i < 3; i++)
     d.record("warn", "request-failed", {
       kind: "policy-denied",
-      blocked_reason: "signed-query",
+      blocked_reason: "non-standard-port",
       transport: "metadata-proxy",
     });
   const failures = d.report().failures;

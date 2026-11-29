@@ -49,7 +49,6 @@ import {
   BROWSER_MAX_PLAN_TILES,
   browserLimitsFor,
   type ClientHints,
-  MAXIMUM_SELECTION_LIMITS,
   selectionLimitsFor,
 } from "./limits.ts";
 import type { PermissionWait } from "./permissions.ts";
@@ -208,7 +207,7 @@ export function createBrowserApplication(options: BrowserApplicationOptions) {
     update();
   }
 
-  async function run(url: string, maximum = false): Promise<void> {
+  async function run(url: string): Promise<void> {
     const retired = retire();
     const a = invocation(url);
     current = a;
@@ -219,7 +218,7 @@ export function createBrowserApplication(options: BrowserApplicationOptions) {
     try {
       await retired;
       a.controller.signal.throwIfAborted();
-      const { wasm, inputs, host } = await prepareInvocation(a, url, maximum);
+      const { wasm, inputs, host } = await prepareInvocation(a, url);
       a.controller.signal.throwIfAborted();
       const output = await wasm.dezoomify(
         inputs,
@@ -299,11 +298,7 @@ export function createBrowserApplication(options: BrowserApplicationOptions) {
     }
   }
 
-  async function prepareInvocation(
-    a: ReturnType<typeof invocation>,
-    url: string,
-    maximum: boolean,
-  ) {
+  async function prepareInvocation(a: ReturnType<typeof invocation>, url: string) {
     const capabilities = options.capabilities({
       signal: a.controller.signal,
       diagnostics: a.diagnostics,
@@ -348,11 +343,8 @@ export function createBrowserApplication(options: BrowserApplicationOptions) {
     });
     const approval = retryApprovalFor(a);
     a.controller.signal.addEventListener("abort", () => approval.cancel(), { once: true });
-    const limits = maximum
-      ? MAXIMUM_SELECTION_LIMITS
-      : selectionLimitsFor(navigator as unknown as ClientHints);
     const host = new BrowserHost({
-      selectionLimits: limits,
+      selectionLimits: selectionLimitsFor(navigator as unknown as ClientHints),
       signal: a.controller.signal,
       diagnostics: a.diagnostics,
       assembly,
@@ -382,7 +374,8 @@ export function createBrowserApplication(options: BrowserApplicationOptions) {
             const blob = await imageThumbnail(tile, previewSignal, {
               fetch:
                 capabilities.fetchPreview ??
-                ((request, owned) => capabilities.fetchResource(request, owned, "forbidden")),
+                ((request, owned) =>
+                  capabilities.fetchResource(request, owned, "forbidden", false)),
               loadViewerTile: capabilities.loadViewerTile,
               process: (recipe, bytes) =>
                 wasm.applyProcessing(recipe, new Uint8Array(bytes)).slice().buffer,

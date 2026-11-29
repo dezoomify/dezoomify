@@ -95,8 +95,6 @@ impl JobOptions {
         {
             self.format = None;
         }
-        self.cache_dir
-            .get_or_insert_with(crate::imaging::default_tile_cache_dir);
         self
     }
 

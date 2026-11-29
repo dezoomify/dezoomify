@@ -13,9 +13,8 @@ reaches a limit, choose another format, a smaller resolution, or a tile folder.
 
 ## Resuming an interrupted save
 
-Run the same job again to reuse cached tiles. The cache is enabled by default;
-choose a custom folder in settings. If the source image changed, remove its
-cached tiles first.
+To reuse tiles, choose a cache folder in Advanced settings and run the same
+job again. If the source image changed, remove its cached tiles first.
 
 ## Recent images
 
@@ -107,7 +106,8 @@ are rough budgets; actual file size and memory use can differ.
 ## Settings
 
 Choose an output folder, format, compression, optional size caps, retry budget,
-cache folder, and request headers. Settings persist on this device.
+and cache folder. Settings persist on this device. Request headers apply to
+the next download only.
 
 Network offers **Gentle**, **Automatic** (default), and **Aggressive**. All use
 adaptive pacing and respect server limits; Gentle starts slowly. Network’s

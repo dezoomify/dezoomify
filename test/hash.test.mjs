@@ -4,8 +4,8 @@ import { formatElapsed } from "../packages/shared-ui/src/components.ts";
 import { buildHash, looksLikeUsableUrl, parseHash } from "../src/hash.ts";
 
 test("legacy hash round-trips raw URLs", () => {
-  const url = "https://example.com/viewer?id=42";
-  assert.equal(buildHash(url), `#${url}`);
+  const url = "https://example.com/viewer?item=old%26id%3D42";
+  assert.equal(parseHash(buildHash(url)), url);
   // Legacy wrote window.location.hash = url; reading sliced the leading '#'.
   assert.equal(parseHash(`#${url}`), url);
   assert.equal(parseHash(url), url);

@@ -1,10 +1,5 @@
-// Shareable URL hash.
-// The original web app did:
-//   window.location.hash = url;            // on submit
-//   var startURL = window.location.hash.slice(1); // on load
-// Keep that exact contract: the hash body IS the target URL, raw, not
-// wrapped in `?url=` or JSON. New code additionally accepts the
-// percent-encoded and `#!/` variants so copied links keep working.
+// Read raw legacy links and fully encoded share links without decoding
+// percent escapes that belong to the source URL.
 //
 // Keep this file erasable-syntax-only so node type-stripping can import it
 // directly in tests; Vite/WXT bundle it for browsers.
@@ -18,8 +13,7 @@ export function parseHash(hash: string | null | undefined): string | null {
   if (body.startsWith("/")) body = body.slice(1);
   body = body.trim();
   if (body.length === 0) return null;
-  // Older links wrote the raw URL; modern copies may be percent-encoded.
-  // Prefer the decoded form only when it looks like a usable URL.
+  if (/^https?:\/\//i.test(body)) return body;
   try {
     if (body.includes("%")) {
       const decoded = decodeURIComponent(body);
@@ -32,7 +26,7 @@ export function parseHash(hash: string | null | undefined): string | null {
 }
 
 export function buildHash(url: string): string {
-  return `#${String(url ?? "").trim()}`;
+  return `#${encodeURIComponent(url.trim())}`;
 }
 
 export function looksLikeUsableUrl(value: string | null | undefined): boolean {
