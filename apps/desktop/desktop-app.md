@@ -125,8 +125,8 @@ successfully downloaded tiles. An incomplete image is never published.
 Restarting the job can reuse good cached tiles; see
 [resuming](#resuming-an-interrupted-save).
 
-If opening a saved file fails, try **Show in folder**. Use **Technical details &
-logs** for a report, reviewing sensitive addresses and settings before sharing.
+If opening a saved file fails, try **Show in folder**. Open **Diagnostics** to
+copy or save a report. Review sensitive addresses and settings before sharing it.
 
 ## Next steps
 

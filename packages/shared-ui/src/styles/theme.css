@@ -554,6 +554,10 @@ abbr[title] {
 
 /* Form Container */
 .dz-entry-controls {
+  width: 100%;
+}
+
+.dz-entry-source {
   width: min(100%, 46rem);
   margin-inline: auto;
 }

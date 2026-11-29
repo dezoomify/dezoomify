@@ -239,12 +239,14 @@ function IdleView({
     <>
       {ctx?.product === "extension" && <Logo />}
       <div className="dz-entry-controls">
-        {showWelcome && <p className="dz-entry-intro">{t("view.welcome.tiles")}</p>}
-        <UrlInput
-          initialUrl={ctx?.initialUrl}
-          selection={selection}
-          onSubmit={callbacks.onSubmitUrl}
-        />
+        <div className="dz-entry-source">
+          {showWelcome && <p className="dz-entry-intro">{t("view.welcome.tiles")}</p>}
+          <UrlInput
+            initialUrl={ctx?.initialUrl}
+            selection={selection}
+            onSubmit={callbacks.onSubmitUrl}
+          />
+        </div>
         {options?.idleBeforeHistory}
       </div>
       {showWelcome ? (
