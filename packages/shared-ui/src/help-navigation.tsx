@@ -8,11 +8,15 @@ function HelpNavigation({ website }: { website?: PlatformHints }) {
   const panel = useRef<HTMLElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
 
+  function dismiss() {
+    panel.current?.hidePopover();
+    trigger.current?.focus();
+  }
+
   function openGuide(show: (doc: Document) => void) {
     const button = trigger.current;
     if (!button) return;
-    panel.current?.hidePopover();
-    button.focus();
+    dismiss();
     show(button.ownerDocument);
   }
 
@@ -29,8 +33,12 @@ function HelpNavigation({ website }: { website?: PlatformHints }) {
         aria-label={t("page.nav.help")}
         className="dz-help-links"
       >
-        <a href="./help/">{t("page.nav.help")}</a>
-        <a href="./help/troubleshooting.html">{t("page.footer.faq")}</a>
+        <a href="./help/" onClick={dismiss}>
+          {t("page.nav.help")}
+        </a>
+        <a href="./help/troubleshooting.html" onClick={dismiss}>
+          {t("page.footer.faq")}
+        </a>
         {website && (
           <>
             <button type="button" onClick={() => openGuide(showExtensionGuidance)}>
@@ -42,18 +50,34 @@ function HelpNavigation({ website }: { website?: PlatformHints }) {
             >
               {t("page.nav.desktop")}
             </button>
-            <a href="/legacy/">{t("page.legacy.link")}</a>
+            <a href="/legacy/" onClick={dismiss}>
+              {t("page.legacy.link")}
+            </a>
           </>
         )}
         <hr />
-        <a href="https://github.com/dezoomify/dezoomify" target="_blank" rel="noopener">
+        <a
+          href="https://github.com/dezoomify/dezoomify"
+          target="_blank"
+          rel="noopener"
+          onClick={dismiss}
+        >
           {t("page.footer.source")}
         </a>
-        <a href="https://github.com/sponsors/lovasoa/" target="_blank" rel="noopener">
+        <a
+          href="https://github.com/sponsors/lovasoa/"
+          target="_blank"
+          rel="noopener"
+          onClick={dismiss}
+        >
           {t("page.nav.donate")}
         </a>
-        <a href="./privacy.html">{t("page.footer.privacy")}</a>
-        <a href="./terms.html">{t("page.footer.terms")}</a>
+        <a href="./privacy.html" onClick={dismiss}>
+          {t("page.footer.privacy")}
+        </a>
+        <a href="./terms.html" onClick={dismiss}>
+          {t("page.footer.terms")}
+        </a>
       </nav>
     </>
   );
