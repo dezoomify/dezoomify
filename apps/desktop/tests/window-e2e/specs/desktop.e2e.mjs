@@ -118,18 +118,23 @@ async function chooseQuickOption(driver, label, value) {
     By.xpath(`//fieldset[@aria-label="${label}"]//button[span[1]="${value}"]`),
   );
   assert.equal(await choice.isDisplayed(), true);
-  const { menuFits, receivesClick } = await driver.executeScript((button) => {
+  const menuFits = await driver.executeScript((button) => {
     const menu = button.closest("fieldset").getBoundingClientRect();
-    const menuFits = menu.left >= 0 && menu.right <= document.documentElement.clientWidth;
-    button.scrollIntoView({ block: "nearest", inline: "nearest" });
-    const { left, top, width, height } = button.getBoundingClientRect();
-    const receivesClick = button.contains(
-      document.elementFromPoint(left + width / 2, top + height / 2),
-    );
-    return { menuFits, receivesClick };
+    return menu.left >= 0 && menu.right <= document.documentElement.clientWidth;
   }, choice);
   assert.ok(menuFits, `${label} menu fits horizontally in the window`);
-  assert.ok(receivesClick, `${label} option ${value} is unobstructed`);
+  await driver.executeScript((button) => {
+    button.scrollIntoView({ behavior: "instant", block: "nearest", inline: "nearest" });
+  }, choice);
+  await driver.wait(
+    () =>
+      driver.executeScript((button) => {
+        const { left, top, width, height } = button.getBoundingClientRect();
+        return button.contains(document.elementFromPoint(left + width / 2, top + height / 2));
+      }, choice),
+    5000,
+    `${label} option ${value} is unobstructed after the menu opens`,
+  );
   await choice.click();
   await driver.wait(
     async () =>
