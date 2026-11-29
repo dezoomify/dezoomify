@@ -84,11 +84,11 @@ export function createProxyTransport(
     const admission = admitProxyRequest(request);
     if ("ok" in admission) return admission;
     const { range } = admission;
-    const targetUrl = request.uri;
     if (callOpts?.signal?.aborted) {
       return { ok: false, status: 0, code: "TRANSPORT_CANCELLED" };
     }
     try {
+      const targetUrl = new URL(request.uri).href;
       const response = await fetchImpl(proxyPath, {
         method: "POST",
         credentials: "omit",
