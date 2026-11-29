@@ -229,12 +229,10 @@ export const de = {
   "view.welcome.tiles":
     "Manche hochauflösenden Bilder sind nur in einem Bildbetrachter zugänglich. Fügen Sie die Adresse der Seite ein. Dezoomify lädt die Bildkacheln und setzt sie zu einer einzigen Bilddatei zusammen.",
   "view.welcome.website": "Website",
-  "view.welcome.webUse":
-    "Speichern Sie ein Bild von einer öffentlichen Seite direkt im Browser als PNG.",
-  "view.welcome.extensionUse":
-    "Finden Sie das Bild im geöffneten Bildbetrachter, auch auf Seiten, auf denen Sie angemeldet sind.",
+  "view.welcome.webUse": "Ein öffentlich zugängliches Bild als PNG speichern.",
+  "view.welcome.extensionUse": "Ein Bild im offenen Tab finden, auch auf Seiten mit Anmeldung.",
   "view.welcome.desktopUse":
-    "Speichern Sie Bilder, die für Ihren Browser zu groß sind, öffnen Sie lokale Dateien oder wählen Sie ein anderes Format.",
+    "Sehr große Bilder speichern, lokale Dateien öffnen oder das Ausgabeformat wählen.",
   // Recent images, including unsuccessful attempts.
   "view.history.title": "Letzte Bilder",
   "view.history.localOnly": "Nur auf diesem Gerät behalten.",

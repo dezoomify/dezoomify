@@ -288,7 +288,7 @@ test("an empty website and desktop history gives first-time guidance for choosin
     assert.equal(el.querySelector(".dz-entry-intro").textContent, t("view.welcome.tiles"));
     assert.deepEqual(
       [...el.querySelectorAll(".dz-welcome a")].map((link) => [
-        link.textContent,
+        link.getAttribute("aria-label"),
         link.getAttribute("href"),
       ]),
       [

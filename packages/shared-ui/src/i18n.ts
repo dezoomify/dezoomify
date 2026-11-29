@@ -308,11 +308,9 @@ const en = {
   "view.welcome.tiles":
     "Some high-resolution images are only available through a viewer. Paste the address of the viewer page. Dezoomify retrieves the image tiles and joins them into a single file.",
   "view.welcome.website": "Website",
-  "view.welcome.webUse": "Save an image from a public viewing page as a PNG in your browser.",
-  "view.welcome.extensionUse":
-    "Find the image in an open viewer, including pages where you’re signed in.",
-  "view.welcome.desktopUse":
-    "Save images too large for your browser, open local files, or choose another format.",
+  "view.welcome.webUse": "Save a public image as a PNG in your browser.",
+  "view.welcome.extensionUse": "Find an image in an open tab, even on a signed-in page.",
+  "view.welcome.desktopUse": "Save very large images, use local files, or choose an output format.",
   // Recent images, including unsuccessful attempts.
   "view.history.title": "Recent images",
   "view.history.localOnly": "Kept only on this device.",

@@ -227,12 +227,10 @@ export const fr = {
   "view.welcome.tiles":
     "Certaines images en haute résolution ne sont accessibles que dans une visionneuse. Collez l’adresse de la page. Dezoomify récupère les tuiles de l’image et les assemble en un seul fichier.",
   "view.welcome.website": "Site web",
-  "view.welcome.webUse":
-    "Enregistrez une image depuis une page publique au format PNG dans votre navigateur.",
-  "view.welcome.extensionUse":
-    "Retrouvez l’image dans une visionneuse ouverte, y compris sur une page où vous êtes connecté.",
+  "view.welcome.webUse": "Enregistrer en PNG une image accessible au public.",
+  "view.welcome.extensionUse": "Trouver l’image dans un onglet ouvert, même après connexion.",
   "view.welcome.desktopUse":
-    "Enregistrez des images trop grandes pour votre navigateur, ouvrez des fichiers locaux ou choisissez un autre format.",
+    "Enregistrer de très grandes images, ouvrir des fichiers locaux ou choisir le format.",
   // Recent images, including unsuccessful attempts.
   "view.history.title": "Images récentes",
   "view.history.localOnly": "Conservé uniquement sur cet appareil.",

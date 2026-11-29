@@ -228,12 +228,10 @@ export const it = {
   "view.welcome.tiles":
     "Alcune immagini ad alta risoluzione sono accessibili solo tramite un visualizzatore. Incolla l’indirizzo della pagina. Dezoomify recupera i tasselli dell’immagine e li riunisce in un unico file.",
   "view.welcome.website": "Sito web",
-  "view.welcome.webUse":
-    "Salva un’immagine da una pagina pubblica in formato PNG direttamente nel browser.",
+  "view.welcome.webUse": "Salva in PNG un’immagine accessibile al pubblico.",
   "view.welcome.extensionUse":
-    "Trova l’immagine nel visualizzatore aperto, anche sulle pagine a cui hai effettuato l’accesso.",
-  "view.welcome.desktopUse":
-    "Salva immagini troppo grandi per il browser, apri file locali o scegli un altro formato.",
+    "Trova l’immagine in una scheda aperta, anche dopo aver effettuato l’accesso.",
+  "view.welcome.desktopUse": "Salva immagini molto grandi, apri file locali o scegli il formato.",
   // Recent images, including unsuccessful attempts.
   "view.history.title": "Immagini recenti",
   "view.history.localOnly": "Conservate solo su questo dispositivo.",

@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { t } from "./i18n.ts";
 
 const products = [
@@ -7,10 +8,11 @@ const products = [
     description: "view.welcome.webUse",
     illustration: (
       <>
-        <rect x="4" y="5" width="40" height="28" rx="3" />
-        <path d="M4 12h40m-34-3.5h1m3 0h1" />
-        <circle cx="15" cy="18.5" r="1.5" fill="currentColor" stroke="none" />
-        <path d="m9 28 8-7 5 4 7-8 10 11" />
+        <circle cx="20" cy="20" r="14" fill="currentColor" fillOpacity=".08" />
+        <g transform="rotate(-22 20 20)">
+          <ellipse cx="20" cy="20" rx="6.5" ry="14" />
+          <path d="M6 20h28M8.4 12.2c6.2 3.5 17 3.5 23.2 0M8.4 27.8c6.2-3.5 17-3.5 23.2 0" />
+        </g>
       </>
     ),
   },
@@ -19,7 +21,12 @@ const products = [
     name: "page.nav.extension",
     description: "view.welcome.extensionUse",
     illustration: (
-      <path d="M31 18v-3.5A2.5 2.5 0 0 0 28.5 12H22a4.5 4.5 0 1 0-9 0H8v7a4.5 4.5 0 0 1 0 9v5h10a4 4 0 1 1 8 0h5v-8a4.5 4.5 0 1 0 0-7Z" />
+      <>
+        <path d="M11 7h19a3 3 0 0 1 3 3v3" opacity=".5" />
+        <rect x="5" y="12" width="25" height="20" rx="3" fill="currentColor" fillOpacity=".08" />
+        <path d="M5 18h25m-21-3h1" />
+        <path d="m22 23 12 5-5 1.5-1.8 5z" fill="currentColor" strokeLinejoin="round" />
+      </>
     ),
   },
   {
@@ -28,49 +35,49 @@ const products = [
     description: "view.welcome.desktopUse",
     illustration: (
       <>
-        <rect x="4" y="3" width="40" height="26" rx="3" />
-        <path d="M21 29l-1 6m7-6 1 6m-13 0h18" />
-        <circle cx="15" cy="11" r="1.5" fill="currentColor" stroke="none" />
-        <path d="m9 23 8-7 5 4 7-8 10 11" />
+        <path d="m5 24 15 8 15-8m-30 5 15 8 15-8" opacity=".62" />
+        <path d="m5 18 15-8 15 8-15 8z" fill="currentColor" fillOpacity=".13" />
+        <path d="m12.5 14 15 8m-15 0 15-8" opacity=".65" />
       </>
     ),
   },
 ] as const;
 
 export function ProductGuide({ desktop }: { desktop: boolean }) {
+  const id = useId();
   return (
     <section className="dz-welcome" aria-label={t("view.welcome.title")}>
-      <dl>
+      <ul>
         {products.map(({ page, name, description, illustration }) => (
-          <div key={page}>
-            <dt>
-              <a
-                href={
-                  desktop && page === "website"
-                    ? "https://dezoomify.ophir.dev/"
-                    : `./help/${page}.html`
-                }
+          <li key={page}>
+            <a
+              href={
+                desktop && page === "website"
+                  ? "https://dezoomify.ophir.dev/"
+                  : `./help/${page}.html`
+              }
+              aria-label={t(name)}
+              aria-describedby={`${id}-${page}`}
+            >
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 40 40"
+                width="34"
+                height="34"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+                strokeLinejoin="round"
               >
-                <svg
-                  aria-hidden="true"
-                  viewBox="0 0 48 38"
-                  width="48"
-                  height="38"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.7"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  {illustration}
-                </svg>
-                <span>{t(name)}</span>
-              </a>
-            </dt>
-            <dd>{t(description)}</dd>
-          </div>
+                {illustration}
+              </svg>
+              <strong>{t(name)}</strong>
+              <span id={`${id}-${page}`}>{t(description)}</span>
+            </a>
+          </li>
         ))}
-      </dl>
+      </ul>
     </section>
   );
 }
