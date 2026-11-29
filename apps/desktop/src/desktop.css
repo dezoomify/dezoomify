@@ -193,6 +193,12 @@ body {
   container: quick-settings / inline-size;
 }
 
+/* Keep open menus above the independently scrolling history. */
+#dz-desktop-settings:has(.dz-quick-choice[open]) {
+  position: relative;
+  z-index: 1;
+}
+
 #root.dz-main:has(> .dz-card[data-view-phase="idle"]) {
   flex: 1 1 0;
   min-height: 0;
@@ -270,6 +276,10 @@ body {
   text-transform: none;
   letter-spacing: 0;
 }
+#dz-desktop-settings .dz-quick-option:nth-child(n + 3) .dz-quick-menu {
+  left: auto;
+  right: 0;
+}
 #dz-desktop-settings .dz-quick-menu-row {
   display: flex;
   align-items: center;
@@ -318,10 +328,6 @@ body {
   border: 0;
   color: var(--dz-text-muted);
   cursor: pointer;
-}
-#dz-desktop-settings .dz-quick-info:focus-visible {
-  outline: 2px solid var(--dz-accent-blue);
-  outline-offset: 1px;
 }
 #dz-desktop-settings .dz-settings-explanation {
   padding-top: 0.5rem;
@@ -407,11 +413,6 @@ body {
 #dz-desktop-settings .dz-quick-button:hover,
 #dz-desktop-settings .dz-settings-more:hover {
   background: var(--dz-btn-secondary-hover-bg);
-}
-
-#dz-desktop-settings .dz-quick-option:focus-within {
-  border-color: var(--dz-accent-blue);
-  box-shadow: var(--dz-focus-ring);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -643,6 +644,11 @@ body {
   #dz-desktop-settings .dz-quick-option:nth-child(even) .dz-quick-menu {
     left: auto;
     right: 0;
+  }
+
+  #dz-desktop-settings .dz-quick-option:nth-child(odd) .dz-quick-menu {
+    left: 0;
+    right: auto;
   }
 }
 
