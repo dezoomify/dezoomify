@@ -32,10 +32,22 @@ export function HistorySection({
   if (!entries) return <div className="dz-history-section" id="dz-history" />;
   return (
     <section className="dz-history-section" id="dz-history" aria-labelledby="dz-history-title">
-      <h2 className="dz-history-title" id="dz-history-title">
-        {t("view.history.title")}
-      </h2>
-      <p className="dz-history-note">{t("view.history.localOnly")}</p>
+      <header className="dz-history-header">
+        <h2 className="dz-history-title" id="dz-history-title">
+          {t("view.history.title")}
+        </h2>
+        <p className="dz-history-note">{t("view.history.localOnly")}</p>
+        {callbacks.onClearHistory && entries.length > 0 ? (
+          <button
+            type="button"
+            className="dz-history-clear"
+            id="dz-history-clear"
+            onClick={callbacks.onClearHistory}
+          >
+            {t("view.history.clear")}
+          </button>
+        ) : null}
+      </header>
       {entries.length === 0 ? (
         <p className="dz-history-empty">{t("view.history.empty")}</p>
       ) : (
@@ -64,16 +76,6 @@ export function HistorySection({
           </table>
         </div>
       )}
-      {callbacks.onClearHistory && entries.length > 0 ? (
-        <button
-          type="button"
-          className="dz-history-clear"
-          id="dz-history-clear"
-          onClick={callbacks.onClearHistory}
-        >
-          {t("view.history.clear")}
-        </button>
-      ) : null}
     </section>
   );
 }

@@ -41,6 +41,9 @@ export function UrlInput({
 
   return (
     <form className="dz-form" onSubmit={submit}>
+      <label className="dz-source-label" htmlFor="dz-url-input">
+        {t("view.job.sourceLabel")}
+      </label>
       <div className="dz-input-wrapper">
         <input
           ref={inputRef}
@@ -50,7 +53,6 @@ export function UrlInput({
           placeholder={t("view.input.placeholder")}
           required
           defaultValue={initialUrl ?? ""}
-          aria-label={t("view.input.aria")}
           onChange={(event) => setHasValue(event.currentTarget.value.length > 0)}
         />
         <button

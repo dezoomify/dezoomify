@@ -1,5 +1,31 @@
 @import "../packages/shared-ui/src/styles/theme.css";
 
+body:has(#app > [data-view-phase="idle"]) {
+  height: 100dvh;
+}
+
+.dz-main:has(#app > [data-view-phase="idle"]) {
+  flex: 1 1 0;
+  min-height: min-content;
+  width: min(calc(100% - 2rem), 1080px);
+  margin: 1.25rem auto 0.75rem;
+}
+
+#app:has(> [data-view-phase="idle"]) {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: min-content;
+}
+
+#app > [data-view-phase="idle"] {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+}
+
 /* Web-specific enhancements */
 .dz-web-container {
   min-height: 100vh;

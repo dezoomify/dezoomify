@@ -375,16 +375,14 @@ test("only extension technical details show the conditional sign-in note", () =>
   }
 });
 
-test("job rail keeps integrated stop and diagnostics-copy controls, and header visibility tracks phase", () => {
+test("extension entry identifies the product and offers stop and diagnostics during acquisition", () => {
   const el = container();
-  render(el, presentIdle(), callbacks);
+  render(el, presentIdle(), callbacks, { product: "extension" });
   const card = el.querySelector(".dz-card");
-  const header = card.querySelector(".dz-header");
-  assert.ok(header, "header exists");
-  assert.equal(header.style.display, "", "header visible in idle");
+  assert.equal(card.querySelector("h1").textContent, "Dezoomify");
 
   render(el, presentProgress({ phase: "acquisition", completed: 10, total: 50 }), callbacks);
-  assert.equal(header.style.display, "none", "header hidden in job phase");
+  assert.equal(card.querySelector("h1"), null);
   const stopBtn = card.querySelector("#dz-btn-cancel");
   assert.ok(stopBtn, "stop button exists on the progress rail");
   assert.ok(
@@ -395,10 +393,10 @@ test("job rail keeps integrated stop and diagnostics-copy controls, and header v
   assert.ok(copyBtn, "technical details include a diagnostics copy control");
 
   render(el, failurePresentation({ kind: "internal" }), callbacks);
-  assert.equal(header.style.display, "none", "header hidden in failed phase");
+  assert.equal(card.querySelector("h1"), null);
 
-  render(el, presentIdle(), callbacks);
-  assert.equal(header.style.display, "", "header reappears in idle");
+  render(el, presentIdle(), callbacks, { product: "extension" });
+  assert.equal(card.querySelector("h1").textContent, "Dezoomify");
 });
 
 test("paused job activity freezes the displayed elapsed time", () => {

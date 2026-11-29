@@ -213,16 +213,12 @@ function IdleView({
   const [selection, setSelection] = useState<{ url: string }>();
   return (
     <>
-      <div className="dz-view-body dz-fade-in">
-        <div className="dz-description">
-          <p>{t("view.input.description")}</p>
-        </div>
-        <UrlInput
-          initialUrl={ctx?.initialUrl}
-          selection={selection}
-          onSubmit={callbacks.onSubmitUrl}
-        />
-      </div>
+      {ctx?.product === "extension" ? <Logo /> : null}
+      <UrlInput
+        initialUrl={ctx?.initialUrl}
+        selection={selection}
+        onSubmit={callbacks.onSubmitUrl}
+      />
       {options?.idleBeforeHistory}
       <HistorySection
         callbacks={callbacks}
@@ -909,9 +905,6 @@ function SharedView({
     );
   return (
     <div className="dz-card" data-view-phase={phase}>
-      <div className="dz-header" style={{ display: phase === "idle" ? "" : "none" }}>
-        <Logo />
-      </div>
       {phase === "idle" ? <IdleView callbacks={callbacks} ctx={ctx} options={options} /> : null}
       {phase === "job" ? (
         <JobView

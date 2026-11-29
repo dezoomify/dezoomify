@@ -149,10 +149,7 @@ test("static accessibility contract: idle form controls are labelled and the sub
   const card = el.querySelector(".dz-card");
   const input = card.querySelector("#dz-url-input");
   assert.ok(input, "url input mounted");
-  assert.ok(
-    (input.getAttribute("aria-label") || "").length > 0,
-    "url input has an accessible name",
-  );
+  assert.equal(card.querySelector(`label[for="${input.id}"]`)?.textContent, "Source");
   assert.ok((input.getAttribute("placeholder") || "").length > 0, "url input keeps a visible hint");
   const clear = card.querySelector("#dz-btn-clear");
   assert.ok(clear, "clear control mounted");
