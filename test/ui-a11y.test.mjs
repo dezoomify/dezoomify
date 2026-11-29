@@ -287,8 +287,15 @@ test("an empty website and desktop history gives first-time guidance for choosin
     assert.equal(el.querySelector("#dz-history"), null);
     assert.equal(el.querySelector(".dz-entry-intro").textContent, t("view.welcome.tiles"));
     assert.deepEqual(
-      [...el.querySelectorAll(".dz-welcome dt")].map((term) => term.textContent),
-      ["Website", "Browser extension", "Desktop app"],
+      [...el.querySelectorAll(".dz-welcome a")].map((link) => [
+        link.textContent,
+        link.getAttribute("href"),
+      ]),
+      [
+        ["Website", product === "desktop" ? "https://dezoomify.ophir.dev/" : "./help/website.html"],
+        ["Browser extension", "./help/browser-extension.html"],
+        ["Desktop app", "./help/desktop-app.html"],
+      ],
     );
   }
   for (const ctx of [{ product: "extension", history: [] }, { product: "website" }]) {

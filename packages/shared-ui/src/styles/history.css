@@ -17,11 +17,6 @@
   line-height: 1.55;
 }
 
-.dz-welcome:focus-visible {
-  outline: 2px solid var(--dz-link-color);
-  outline-offset: 2px;
-}
-
 .dz-welcome dl {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -30,8 +25,25 @@
 }
 
 .dz-welcome dt {
-  color: var(--dz-text-primary);
   font-weight: 600;
+}
+
+.dz-welcome a {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.4rem;
+}
+
+.dz-welcome a svg {
+  color: var(--dz-text-secondary);
+  flex: none;
+}
+
+.dz-welcome a:focus-visible {
+  outline: 2px solid var(--dz-link-color);
+  outline-offset: -2px;
+  border-radius: var(--dz-radius);
 }
 
 .dz-welcome dd {
@@ -41,6 +53,22 @@
 @media (max-width: 40rem) {
   .dz-welcome dl {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dz-welcome a {
+    flex-direction: row;
+    align-items: center;
+    min-height: 2.75rem;
+    gap: 0.625rem;
+  }
+
+  .dz-welcome a svg {
+    width: 2.25rem;
+    height: auto;
+  }
+
+  .dz-welcome dd {
+    margin: 0 0 0 2.875rem;
   }
 }
 

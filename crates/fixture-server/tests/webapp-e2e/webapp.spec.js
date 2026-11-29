@@ -557,7 +557,7 @@ test("desktop guidance downloads directly without leaving the website", async ({
     body: "Mock installer bytes",
   }));
   await page.goto(`${ADDR}/`, { waitUntil: "networkidle" });
-  await page.getByRole("link", { name: "Desktop app", exact: true }).click();
+  await page.getByRole("navigation").getByRole("link", { name: "Desktop app", exact: true }).click();
   const dialog = page.getByRole("dialog");
   const downloads = dialog.locator(".dz-modal-download-box");
   await expect(downloads.getByRole("link")).toHaveCount(3);

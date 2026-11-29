@@ -10,6 +10,7 @@ import type { JobActivity } from "./activity.ts";
 import { canRetry, causeOf, isDiscoveryFailure, plainMessageFor } from "./failure.ts";
 import { HistorySection } from "./history-view.tsx";
 import type { Presentation, ResolutionChoice } from "./presentation.ts";
+import { ProductGuide } from "./product-guide.tsx";
 import { formatPixelCount, hostFromUrl } from "./view-helpers.ts";
 import type { PlatformHints, ViewCallbacks, ViewContext, ViewRenderOptions } from "./view-types.ts";
 
@@ -201,28 +202,6 @@ function resolutionNoticeOf(
 
 // Input / history.
 
-function ProductGuide() {
-  return (
-    // biome-ignore lint/a11y/noNoninteractiveTabindex: the scrollable guide needs keyboard access in the native webview.
-    <section className="dz-welcome" aria-label={t("view.welcome.title")} tabIndex={0}>
-      <dl>
-        <div>
-          <dt>{t("view.welcome.website")}</dt>
-          <dd>{t("view.welcome.webUse")}</dd>
-        </div>
-        <div>
-          <dt>{t("page.nav.extension")}</dt>
-          <dd>{t("view.welcome.extensionUse")}</dd>
-        </div>
-        <div>
-          <dt>{t("page.nav.desktop")}</dt>
-          <dd>{t("view.welcome.desktopUse")}</dd>
-        </div>
-      </dl>
-    </section>
-  );
-}
-
 function IdleView({
   callbacks,
   ctx,
@@ -250,7 +229,7 @@ function IdleView({
         {options?.idleBeforeHistory}
       </div>
       {showWelcome ? (
-        <ProductGuide />
+        <ProductGuide desktop={ctx.product === "desktop"} />
       ) : (
         <HistorySection
           callbacks={callbacks}
