@@ -198,11 +198,13 @@ impl NativeTransport {
         limits: &FetchLimits,
     ) -> Result<FetchOutcome, Error> {
         reject_duplicate_ranges(request.headers.iter().map(|header| header.name.as_str()))?;
-        let headers = request
-            .headers
-            .iter()
-            .map(|header| (header.name.to_ascii_lowercase(), header.value.clone()))
+        let mut headers: BTreeMap<String, String> = dezoomify::default_headers()
+            .into_iter()
+            .map(|(name, value)| (name.to_ascii_lowercase(), value))
             .collect();
+        for header in &request.headers {
+            headers.insert(header.name.to_ascii_lowercase(), header.value.clone());
+        }
         let started = Instant::now();
         let result = self.fetch_async(&request.uri, &headers, user, limits).await;
         if let Some(diagnostics) = &self.diagnostics {
