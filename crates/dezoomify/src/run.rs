@@ -6,7 +6,9 @@ use crate::{
     model::*,
 };
 use core::discovery::{DiscoveryInput, DiscoveryLimits, DiscoveryTarget, discover_target};
-use std::{cell::RefCell, collections::HashSet};
+use std::{cell::RefCell, collections::HashSet, sync::Arc};
+
+mod picker;
 
 /// Discover and save one selected image from a batch of source/observation inputs.
 ///
@@ -37,6 +39,9 @@ async fn run(inputs: Vec<JobInput>, options: &Options, host: &impl Host) -> Resu
         if catalog.is_empty() {
             return Err(empty_plan());
         }
+        if options.prepare_image_picker {
+            catalog = job.prepare_picker(catalog, host).await?;
+        }
         let index = host.choose_image(catalog.public_catalog()).await? as usize;
         let Some(entry) = catalog.into_entries().into_iter().nth(index) else {
             return Err(Error::InvalidState(
@@ -58,6 +63,7 @@ async fn run(inputs: Vec<JobInput>, options: &Options, host: &impl Host) -> Resu
 #[derive(Clone)]
 pub struct Job<'a> {
     options: &'a Options,
+    registry: Arc<core::Registry>,
     followed: RefCell<HashSet<String>>,
     remaining_follows: u32,
     retained: core::model::DescriptorImages,
@@ -76,8 +82,15 @@ impl<'a> Job<'a> {
             total: None,
             ..Default::default()
         });
+        let registry = match options.format.as_deref() {
+            None | Some("auto") => core::default_registry(),
+            Some(format) => core::registry_for(format).ok_or_else(|| Error::UnknownFormat {
+                format: format.to_owned(),
+            })?,
+        };
         let mut job = Self {
             options,
+            registry: Arc::new(registry),
             followed: RefCell::new(
                 inputs
                     .iter()
@@ -90,7 +103,14 @@ impl<'a> Job<'a> {
             retained: Default::default(),
         };
         let inputs = inputs.into_iter().map(DiscoveryInput::from).collect();
-        let catalog = job.discover(DiscoveryTarget::Page(inputs), host).await?;
+        let catalog = job
+            .discover(
+                DiscoveryTarget::Page(inputs),
+                DiscoveryLimits::default().resources,
+                host,
+            )
+            .await
+            .map_err(discovery_failure)?;
         Ok((job, catalog))
     }
 
@@ -101,20 +121,25 @@ impl<'a> Job<'a> {
         resource: core::DeferredResource,
         host: &impl Host,
     ) -> Result<DiscoveryCatalog, Error> {
-        if self.remaining_follows == 0 || !self.followed.borrow_mut().insert(resource.uri.clone()) {
-            return Err(Error::DeferredLimit {
+        let target = self
+            .follow_target(resource.uri)
+            .ok_or(Error::DeferredLimit {
                 max: self.options.max_deferred_follows,
-            });
+            })?;
+        self.discover(target, DiscoveryLimits::default().resources, host)
+            .await
+            .map_err(discovery_failure)
+    }
+
+    fn follow_target(&mut self, uri: String) -> Option<DiscoveryTarget> {
+        if self.remaining_follows == 0 || !self.followed.borrow_mut().insert(uri.clone()) {
+            return None;
         }
         self.remaining_follows -= 1;
-        self.discover(
-            DiscoveryTarget::Selected {
-                uri: resource.uri,
-                images: self.retained.clone(),
-            },
-            host,
-        )
-        .await
+        Some(DiscoveryTarget::Selected {
+            uri,
+            images: self.retained.clone(),
+        })
     }
 
     /// Choose a resolution and save an exact image descriptor from this job's
@@ -310,20 +335,15 @@ impl Job<'_> {
     async fn discover(
         &mut self,
         target: DiscoveryTarget,
+        resource_limit: usize,
         host: &impl Host,
-    ) -> Result<DiscoveryCatalog, Error> {
-        let registry = match self.options.format.as_deref() {
-            None | Some("auto") => core::default_registry(),
-            Some(format) => core::registry_for(format).ok_or_else(|| Error::UnknownFormat {
-                format: format.to_string(),
-            })?,
-        };
+    ) -> Result<DiscoveryCatalog, core::DiscoveryError> {
         let result = discover_target(
             target,
-            registry.specs(),
+            self.registry.specs(),
             DiscoveryLimits {
                 concurrent: self.options.max_concurrent as usize,
-                ..Default::default()
+                resources: resource_limit,
             },
             |request, interaction| self.fetch_metadata(request, interaction, host),
             |query| host.parse_html(query),
@@ -337,8 +357,7 @@ impl Job<'_> {
                     .collect())
             },
         )
-        .await
-        .map_err(discovery_failure)?;
+        .await?;
         self.retained = result.descriptors;
         let catalog = result.catalog;
         let mut seen = HashSet::new();

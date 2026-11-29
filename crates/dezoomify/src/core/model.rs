@@ -308,6 +308,14 @@ pub struct DeferredResource {
     pub warnings: Vec<String>,
 }
 
+impl DeferredResource {
+    pub(crate) fn resolve(self, mut image: ResolvedImage) -> DiscoveredEntry {
+        image.title = self.title.or(image.title);
+        image.warnings.extend(self.warnings);
+        DiscoveredEntry::Ready(image)
+    }
+}
+
 #[derive(Clone, Debug)]
 #[doc(hidden)]
 pub enum DiscoveredEntry {
