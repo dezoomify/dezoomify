@@ -3,7 +3,7 @@ use crate::core::{
     DiscoveredEntry, DiscoveryCatalog, DiscoveryError, RejectionKind, ResolvedImage,
 };
 use crate::{Host, model::Error};
-use futures_util::future::try_join_all;
+use futures_util::{TryFutureExt, future::try_join_all};
 use itertools::Itertools;
 use std::collections::HashMap;
 
@@ -37,7 +37,10 @@ impl Job<'_> {
             })
             .unique()
             .take(MAX_LOOKUPS.min(self.options.max_concurrent as usize))
-            .map(|uri| self.lookup(uri, host));
+            .map(|uri| {
+                self.lookup(uri, host)
+                    .map_ok(move |lookup| (uri.to_owned(), lookup))
+            });
         let results: HashMap<_, _> = try_join_all(lookups).await?.into_iter().collect();
         if results.is_empty() {
             return Ok(catalog);
@@ -63,20 +66,22 @@ impl Job<'_> {
         Ok(DiscoveryCatalog::new(entries))
     }
 
-    async fn lookup(&self, uri: &str, host: &impl Host) -> Result<(String, Lookup), Error> {
+    async fn lookup(&self, uri: &str, host: &impl Host) -> Result<Lookup, Error> {
         let mut branch = self.clone();
-        let result = match branch.follow_uri(uri.to_owned(), 1, host).await {
-            Ok(catalog) if catalog.len() == 1 => match catalog.into_entries().pop() {
-                Some(DiscoveredEntry::Ready(image)) => Lookup::Image(image),
-                _ => Lookup::Deferred,
-            },
-            Err(DiscoveryError::Host(error)) if error.is_terminal() => return Err(*error),
-            Err(error) if invalid_descriptor(uri, &error) => {
-                Lookup::Invalid(discovery_failure(error))
-            }
-            _ => Lookup::Deferred,
+        let Some(target) = branch.follow_target(uri.to_owned()) else {
+            return Ok(Lookup::Deferred);
         };
-        Ok((uri.to_owned(), result))
+        match branch.discover(target, 1, host).await {
+            Ok(catalog) => match catalog.into_entries().into_iter().exactly_one() {
+                Ok(DiscoveredEntry::Ready(image)) => Ok(Lookup::Image(image)),
+                _ => Ok(Lookup::Deferred),
+            },
+            Err(DiscoveryError::Host(error)) if error.is_terminal() => Err(*error),
+            Err(error) if invalid_descriptor(uri, &error) => {
+                Ok(Lookup::Invalid(discovery_failure(error)))
+            }
+            Err(_) => Ok(Lookup::Deferred),
+        }
     }
 }
 
@@ -88,19 +93,25 @@ fn invalid_descriptor(uri: &str, error: &DiscoveryError) -> bool {
     diagnostics.iter().any(|d| d.kind != DidNotMatchUrl)
         && diagnostics.iter().all(|d| match d.kind {
             DidNotMatchUrl | DidNotMatchContent | InvalidMetadata | NoImage => true,
-            FetchFailed => match d.cause.as_deref() {
-                Some(Error::Resource {
-                    request, source, ..
-                }) if request == uri => matches!(
-                    source.cause(),
-                    Error::EmptyResource
-                        | Error::HttpError {
-                            status: 404 | 410,
-                            ..
-                        }
-                ),
-                _ => false,
-            },
+            FetchFailed => missing_descriptor(uri, d.cause.as_deref()),
             Failed => false,
         })
+}
+
+fn missing_descriptor(uri: &str, cause: Option<&Error>) -> bool {
+    let Some(Error::Resource {
+        request, source, ..
+    }) = cause
+    else {
+        return false;
+    };
+    request == uri
+        && matches!(
+            source.cause(),
+            Error::EmptyResource
+                | Error::HttpError {
+                    status: 404 | 410,
+                    ..
+                }
+        )
 }

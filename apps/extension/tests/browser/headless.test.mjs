@@ -1018,7 +1018,7 @@ test("chromium: gallery viewers reach the image chooser together", {
 
 for (const [selected, behavior] of [
   ["plate", "saves the open page without rereading its descriptor"],
-  ["appendix", "resolves only the selected unopened descriptor"],
+  ["appendix", "saves a previewed page without rereading its descriptor"],
 ]) {
   test(`chromium: OpenSeadragon book ${behavior}`, {
     timeout: 180000,
@@ -1042,11 +1042,9 @@ for (const [selected, behavior] of [
           return target.searchParams.get("Deepzoom") ?? target.pathname;
         })
         .filter((resource) => pattern.test(resource));
-    const opened = [descriptor("plate")];
     const output = await runChromiumJob(server.base, work, {
       scenario,
       logFile: server.logFile,
-      manualSave: selected === "appendix",
       beforeStart: (context) =>
         context.route(
           (url) => /^https?:$/.test(url.protocol) && url.origin !== server.base,
@@ -1059,18 +1057,25 @@ for (const [selected, behavior] of [
           await picker.locator(".dz-image-url").allTextContents(),
           pages.map((page) => `${server.base}/${scenario}/image?Deepzoom=${descriptor(page)}`),
         );
-        assert.deepEqual(requests(/\.dzi$/), opened, "only the reader opened its initial page");
+        for (const page of ["cover", "appendix"]) {
+          const row = picker.locator(".dz-image-row").filter({ hasText: descriptor(page) });
+          await row.locator(".dz-image-thumbnail img").waitFor({ state: "visible" });
+        }
         await picker.getByRole("button").nth(pages.indexOf(selected)).click();
       },
     });
     assert.deepEqual(
-      requests(/\.dzi$/),
-      selected === "plate" ? opened : [...opened, descriptor(selected)],
+      requests(/\.dzi$/).sort(),
+      pages.map(descriptor).sort(),
+      "each descriptor is read once across the reader, picker and download",
     );
     if (selected === "plate") {
       assertSavedPyramid(output);
     } else {
-      assert.deepEqual(requests(/\/appendix\.jp2_files\//), ["/book/appendix.jp2_files/8/0_0.png"]);
+      const appendix = decodePngPixels(output);
+      const tile = decodePngPixels(readFileSync(path.join(REPO_ROOT, "fixtures/tiles/0-0.png")));
+      assert.deepEqual([appendix.width, appendix.height], [tile.width, tile.height]);
+      assert.deepEqual(pixelAt(appendix, 128, 128), pixelAt(tile, 128, 128));
       assert.deepEqual(
         requests(/\/plate\.jp2_files\/9\//),
         [],
