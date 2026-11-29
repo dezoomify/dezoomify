@@ -46,22 +46,46 @@
 }
 
 .dz-diagnostics {
-  font-family: var(--dz-font-mono);
-  font-size: 0.84rem;
-  line-height: 1.6;
-  padding: var(--dz-space-3);
-  background: var(--dz-btn-secondary-bg);
-  border: 1px solid var(--dz-divider);
-  border-radius: var(--dz-radius);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  color: var(--dz-text-secondary);
-  margin: var(--dz-space-2) 0 0;
+  --dz-log-end-inset: calc(var(--dz-control-inset) + var(--dz-space-4));
+  position: relative;
+  align-items: stretch;
+  background: linear-gradient(var(--dz-btn-secondary-bg), var(--dz-btn-secondary-bg))
+    var(--dz-page-bg);
+  border-color: var(--dz-divider);
+  margin-block-start: var(--dz-space-2);
+}
+
+.dz-diagnostics > .dz-btn-copy {
+  position: absolute;
+  inset-block-start: var(--dz-control-inset);
+  inset-inline-end: var(--dz-log-end-inset);
+  background: inherit;
+}
+
+.dz-diagnostics > .dz-btn-copy:is(:hover, :active) {
+  background: linear-gradient(var(--dz-btn-secondary-hover-bg), var(--dz-btn-secondary-hover-bg))
+    var(--dz-page-bg);
+}
+
+/* Wrap the opening lines around the button and give the rest of the log the full width. */
+.dz-diagnostics:has(> .dz-btn-copy) > .dz-log::before {
+  content: "";
+  float: inline-end;
+  inline-size: calc(var(--dz-control-size) + var(--dz-log-end-inset) - var(--dz-space-2));
+  block-size: var(--dz-control-size);
 }
 
 .dz-log {
+  margin: 0;
+  padding: var(--dz-space-2);
   max-block-size: 12rem;
   overflow: auto;
+  font-family: var(--dz-font-mono);
+  font-size: 0.84rem;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--dz-text-secondary);
 }
 
 /* Give an expanded failure report the space left below the recovery actions.
@@ -100,9 +124,12 @@
     flex: 0 0 auto;
   }
 
-  .dz-error-section + .dz-details[open] .dz-log {
+  .dz-error-section + .dz-details[open] .dz-diagnostics {
     flex: 1 1 0;
     min-height: 6rem;
+  }
+
+  .dz-error-section + .dz-details[open] .dz-log {
     max-block-size: none;
   }
 }

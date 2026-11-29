@@ -544,7 +544,6 @@ export function createBrowserApplication(options: BrowserApplicationOptions) {
       onOpenOutput: outputCapabilities?.openOutput,
       onRevealOutput: outputCapabilities?.revealOutput,
       onOpenSource: options.openSource,
-      onCopyDiagnostics: copyDiagnosticText,
       onCopyText: copyDiagnosticText,
       onSaveDiagnostics: saveDiagnosticReport,
       onOpenExternalLink: (url: string) => {

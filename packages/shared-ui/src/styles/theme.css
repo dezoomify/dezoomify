@@ -534,23 +534,12 @@ abbr[title] {
   min-inline-size: 0;
 }
 
-.dz-input,
 .dz-url-field {
   inline-size: 100%;
   min-inline-size: 0;
   min-block-size: var(--dz-control-size);
   font: 1rem / 1.25 var(--dz-font-sans);
   color: var(--dz-text-primary);
-}
-
-.dz-input {
-  padding: var(--dz-space-2) var(--dz-space-3);
-  background: var(--dz-page-bg);
-  border: 1px solid var(--dz-surface-border);
-  border-radius: var(--dz-radius);
-}
-
-.dz-url-field {
   padding: 0 var(--dz-space-1);
   background: transparent;
   border: 0;
@@ -1226,13 +1215,23 @@ abbr[title] {
   flex: 1;
 }
 
-.dz-desktop-source .dz-input {
+.dz-desktop-address {
   margin: 0.75rem 0;
-  width: 100%;
-  box-sizing: border-box;
-  font-family: var(--dz-font-mono);
-  font-size: 0.9rem;
-  border-color: var(--dz-surface-border);
+  background: var(--dz-page-bg);
+}
+
+.dz-desktop-address input {
+  min-block-size: var(--dz-control-size);
+  padding-inline: var(--dz-space-2);
+  background: transparent;
+  border: 0;
+  border-radius: var(--dz-radius);
+  color: var(--dz-text-primary);
+  font: 0.9rem var(--dz-font-mono);
+}
+
+.dz-desktop-address input:focus-visible {
+  outline-offset: -2px;
 }
 
 .dz-modal-step {

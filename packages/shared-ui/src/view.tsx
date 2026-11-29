@@ -8,6 +8,7 @@ import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import type { JobActivity } from "./activity.ts";
 import { CloseIcon } from "./close-icon.tsx";
+import { CopyableText } from "./copyable-text.tsx";
 import { canRetry, causeOf, isDiscoveryFailure, plainMessageFor } from "./failure.ts";
 import { HistorySection } from "./history-view.tsx";
 import type { Presentation, ResolutionChoice } from "./presentation.ts";
@@ -1191,21 +1192,10 @@ function DesktopHandoffBody({
   hints,
 }: {
   sourceUrl?: string;
-  onCopy?: (text: string) => Promise<void>;
+  onCopy?: ViewCallbacks["onCopyText"];
   hints?: PlatformHints;
 }) {
-  const [copyState, setCopyState] = useState<"idle" | "pending" | "copied" | "failed">("idle");
   const urlId = useId();
-  async function copy() {
-    if (!sourceUrl || !onCopy || copyState === "pending") return;
-    setCopyState("pending");
-    try {
-      await onCopy(sourceUrl);
-      setCopyState("copied");
-    } catch {
-      setCopyState("failed");
-    }
-  }
   return (
     <div className="dz-modal-steps">
       <div className="dz-modal-step">
@@ -1221,31 +1211,21 @@ function DesktopHandoffBody({
           {sourceUrl ? (
             <>
               <label htmlFor={urlId}>{t("view.desktop.handoffPaste")}</label>
-              <input
-                id={urlId}
-                className="dz-input"
-                type="text"
-                readOnly
-                value={sourceUrl}
-                onFocus={(event) => event.currentTarget.select()}
-              />
-              {onCopy ? (
-                <button
-                  type="button"
-                  className="dz-btn-secondary"
-                  disabled={copyState === "pending"}
-                  onClick={() => void copy()}
-                >
-                  {t("view.desktop.handoffCopy")}
-                </button>
-              ) : null}
-              <p role={copyState === "failed" ? "alert" : "status"}>
-                {copyState === "copied"
-                  ? t("view.desktop.handoffCopied")
-                  : copyState === "failed"
-                    ? t("view.desktop.handoffCopyFailed")
-                    : null}
-              </p>
+              <CopyableText
+                className="dz-desktop-address"
+                label={t("view.desktop.handoffCopy")}
+                copiedMessage={t("view.desktop.handoffCopied")}
+                failedMessage={t("view.desktop.handoffCopyFailed")}
+                onCopy={onCopy && (() => onCopy(sourceUrl))}
+              >
+                <input
+                  id={urlId}
+                  type="text"
+                  readOnly
+                  value={sourceUrl}
+                  onFocus={(event) => event.currentTarget.select()}
+                />
+              </CopyableText>
               <p>{t("view.desktop.handoffStart")}</p>
               <p className="dz-modal-subtitle">{t("view.desktop.handoffAccess")}</p>
             </>
@@ -1262,7 +1242,7 @@ function showDesktopHandoff(
   hostDocument: Document,
   invoker: HTMLElement,
   sourceUrl?: string,
-  onCopy?: (text: string) => Promise<void>,
+  onCopy?: ViewCallbacks["onCopyText"],
   hints?: PlatformHints,
 ): void {
   mountOverlay(hostDocument, invoker, (close) => (
