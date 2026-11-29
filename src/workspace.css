@@ -4,13 +4,14 @@ body:has(#app > [data-view-phase="idle"]) {
 
 .dz-main:has(> #app) {
   justify-content: flex-start;
-  width: min(calc(100% - 2rem), 1080px);
-  margin: 1.25rem auto 0.75rem;
+  width: auto;
+  margin: 1.25rem var(--dz-workspace-inset) 0.75rem;
 }
 
 .dz-main:has(#app > [data-view-phase="idle"]) {
   flex: 1 1 0;
   min-height: min-content;
+  margin-top: var(--dz-workspace-top);
 }
 
 #app:has(> [data-view-phase="idle"]) {

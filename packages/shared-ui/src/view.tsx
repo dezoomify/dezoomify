@@ -8,7 +8,7 @@ import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import type { JobActivity } from "./activity.ts";
 import { canRetry, causeOf, isDiscoveryFailure, plainMessageFor } from "./failure.ts";
-import { HistorySection } from "./history-view.tsx";
+import { RecentPicturesOrWelcome } from "./history-view.tsx";
 import type { Presentation, ResolutionChoice } from "./presentation.ts";
 import { formatPixelCount, hostFromUrl } from "./view-helpers.ts";
 import type { PlatformHints, ViewCallbacks, ViewContext, ViewRenderOptions } from "./view-types.ts";
@@ -213,14 +213,18 @@ function IdleView({
   const [selection, setSelection] = useState<{ url: string }>();
   return (
     <>
-      {ctx?.product === "extension" ? <Logo /> : null}
+      {ctx?.product === "extension" ? (
+        <Logo />
+      ) : (
+        <h1 className="dz-entry-title">{t("view.input.title")}</h1>
+      )}
       <UrlInput
         initialUrl={ctx?.initialUrl}
         selection={selection}
         onSubmit={callbacks.onSubmitUrl}
       />
       {options?.idleBeforeHistory}
-      <HistorySection
+      <RecentPicturesOrWelcome
         callbacks={callbacks}
         ctx={ctx}
         onSelect={(entry) => setSelection({ url: entry.url })}

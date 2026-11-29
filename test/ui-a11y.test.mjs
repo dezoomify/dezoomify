@@ -279,7 +279,24 @@ test("recent pictures prefill and focus the URL field without submitting, even a
   assert.equal(submitted, false);
 });
 
-test("recent table separates metadata and removes just the requested row", () => {
+test("an empty website and desktop history gives first-time guidance for choosing a product", () => {
+  const el = makeContainer();
+  for (const product of ["website", "desktop"]) {
+    render(el, presentIdle(), callbacks, { product, history: [] });
+    assert.equal(el.querySelector("#dz-history"), null);
+    assert.match(el.querySelector(".dz-welcome p").textContent, /small tiles/);
+    assert.deepEqual(
+      [...el.querySelectorAll(".dz-welcome dt")].map((term) => term.textContent),
+      ["Website", "Browser extension", "Desktop app"],
+    );
+  }
+  for (const ctx of [{ product: "extension", history: [] }, { product: "website" }]) {
+    render(el, presentIdle(), callbacks, ctx);
+    assert.equal(el.querySelector(".dz-welcome, #dz-history"), null);
+  }
+});
+
+test("recent pictures identify the source and available metadata, and remove just the requested row", () => {
   const el = makeContainer();
   const entries = [
     {
@@ -291,7 +308,12 @@ test("recent table separates metadata and removes just the requested row", () =>
       height: 800,
       status: "failed",
     },
-    { url: "https://museum.example/unknown", origin: "https://museum.example", at: 1 },
+    {
+      url: "https://museum.example/plates/First%20plate.dzi?key=sample#detail",
+      origin: "https://museum.example",
+      title: "https://museum.example",
+      at: 1,
+    },
   ];
   let removed;
   render(
@@ -305,23 +327,21 @@ test("recent table separates metadata and removes just the requested row", () =>
     },
     { history: entries, historyNow: 120_000 },
   );
-  const rows = el.querySelectorAll("tbody tr");
-  assert.deepEqual(
-    Array.from(el.querySelectorAll("thead th"), (cell) => cell.textContent),
-    ["Source", "Started", "Size (px)", "Result", ""],
-  );
+  const rows = el.querySelectorAll("#dz-history li");
   assert.equal(rows.length, 2);
-  assert.equal(rows[0].querySelector(".dz-history-main").textContent, "A painting");
+  assert.equal(rows[0].querySelector(".dz-history-name").textContent, "A painting");
+  assert.equal(rows[0].querySelector(".dz-history-address").textContent, "museum.example");
   assert.equal(rows[0].querySelector(".dz-history-main").title, entries[0].url);
   assert.match(rows[0].textContent, /2 minutes ago/);
   assert.match(rows[0].textContent, /1200 × 800/);
   assert.match(rows[0].textContent, /Failed/);
-  assert.equal(rows[1].querySelector(".dz-history-main").textContent, entries[1].url);
+  assert.equal(rows[1].querySelector(".dz-history-name").textContent, "museum.example");
   assert.equal(
-    rows[1].querySelectorAll("td")[3].textContent,
-    "–",
-    "unknown outcomes remain neutral",
+    rows[1].querySelector(".dz-history-address").textContent,
+    "/plates/First plate.dzi?key=sample#detail",
   );
+  assert.doesNotMatch(rows[1].textContent, /Completed|Failed|–/);
+  assert.equal(rows[1].querySelector(".dz-history-main").title, entries[1].url);
   assertButtonsNamed(el, "recent pictures");
   click(rows[0].querySelector(".dz-history-remove"));
   assert.equal(removed, entries[0]);

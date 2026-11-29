@@ -32,7 +32,7 @@ export const de = {
   "page.footer.privacy": "Datenschutz",
   "page.footer.terms": "Nutzungsbedingungen",
   "page.legacy.title": "Suchen Sie das bisherige Dezoomify?",
-  "page.legacy.link": "Alte Version öffnen",
+  "page.legacy.link": "Alte Version",
   "page.preview.zoomOut": "Verkleinern",
   "page.preview.zoomIn": "Vergrößern",
   "page.preview.reset": "Zoom auf 100 Prozent zurücksetzen",
@@ -221,15 +221,21 @@ export const de = {
   "view.job.gigapixels": "{count} Gpx",
   "view.job.preparation": "{percent}% der Pixel vorbereitet. Das Bild wird fertig gespeichert.",
   "view.job.countsActive": "{current} von {total} Bildstücken · {active} in Arbeit",
+  "view.welcome.title": "So funktioniert Dezoomify",
+  "view.welcome.tiles":
+    "Manche Bildbetrachter laden ein Bild beim Hineinzoomen in kleinen Kacheln. Dezoomify setzt diese Kacheln zu einem Bild zusammen, das Sie speichern können.",
+  "view.welcome.website": "Website",
+  "view.welcome.webUse":
+    "Speichern Sie ein Bild von einer öffentlichen Seite direkt im Browser als PNG.",
+  "view.welcome.extensionUse":
+    "Finden Sie das Bild im geöffneten Bildbetrachter, auch auf Seiten, auf denen Sie angemeldet sind.",
+  "view.welcome.desktopUse":
+    "Speichern Sie Bilder, die für Ihren Browser zu groß sind, öffnen Sie lokale Dateien oder wählen Sie ein anderes Format.",
   // Recent pictures, including unsuccessful attempts.
   "view.history.title": "Letzte Bilder",
-  "view.history.empty": "Noch keine Bilder. Gestartete Bilder erscheinen hier.",
   "view.history.localOnly": "Nur auf diesem Gerät behalten.",
   "view.history.clear": "Verlauf löschen",
-  "view.history.source": "Quelle",
-  "view.history.time": "Beginn",
-  "view.history.size": "Größe (px)",
-  "view.history.result": "Ergebnis",
+  "view.history.useAddress": "Adresse für {image} verwenden",
   "view.history.remove": "Entfernen",
   "view.history.removeImage": "{image} aus den letzten Bildern entfernen",
   "view.history.status.started": "Gestartet",
@@ -243,9 +249,10 @@ export const de = {
   "view.history.status.opening": "Wird geöffnet…",
   "view.history.openImage": "{image} öffnen",
   "view.history.openFailed": "Datei konnte nicht geöffnet werden.",
+  "view.input.title": "Bild herunterladen",
   "view.input.description":
     "Speichern Sie zoombare Bilder aus Museen, Bibliotheken, Archiven und anderen Websites. Fügen Sie zum Starten die Adresse der Seite ein, die Ihr Bild zeigt.",
-  "view.input.placeholder": "Seiten- oder Bildadresse einfügen",
+  "view.input.placeholder": "Seiten- oder Bildadresse",
   "view.input.aria": "Adresse der Webseite mit dem zoombaren Bild",
   "view.input.start": "Bild finden",
   // Rate-limit explainers (see failure.ts plainMessageFor).

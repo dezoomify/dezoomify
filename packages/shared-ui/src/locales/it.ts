@@ -32,7 +32,7 @@ export const it = {
   "page.footer.privacy": "Privacy",
   "page.footer.terms": "Condizioni d’uso",
   "page.legacy.title": "Cerchi il vecchio Dezoomify?",
-  "page.legacy.link": "Apri la versione precedente",
+  "page.legacy.link": "Versione precedente",
   "page.preview.zoomOut": "Riduci zoom",
   "page.preview.zoomIn": "Aumenta zoom",
   "page.preview.reset": "Ripristina lo zoom al 100 per cento",
@@ -220,15 +220,21 @@ export const it = {
   "view.job.gigapixels": "{count} Gpx",
   "view.job.preparation": "{percent}% dei pixel preparati. Completamento del salvataggio.",
   "view.job.countsActive": "{current} frammenti su {total} · {active} in corso",
+  "view.welcome.title": "Come funziona Dezoomify",
+  "view.welcome.tiles":
+    "Alcuni visualizzatori caricano l’immagine in piccoli riquadri man mano che la ingrandisci. Dezoomify unisce i riquadri in un’unica immagine che puoi salvare.",
+  "view.welcome.website": "Sito web",
+  "view.welcome.webUse":
+    "Salva un’immagine da una pagina pubblica in formato PNG direttamente nel browser.",
+  "view.welcome.extensionUse":
+    "Trova l’immagine nel visualizzatore aperto, anche sulle pagine a cui hai effettuato l’accesso.",
+  "view.welcome.desktopUse":
+    "Salva immagini troppo grandi per il browser, apri file locali o scegli un altro formato.",
   // Recent pictures, including unsuccessful attempts.
   "view.history.title": "Immagini recenti",
-  "view.history.empty": "Ancora nessuna immagine recente. Le immagini avviate appaiono qui.",
   "view.history.localOnly": "Conservate solo su questo dispositivo.",
   "view.history.clear": "Cancella la cronologia",
-  "view.history.source": "Fonte",
-  "view.history.time": "Avvio",
-  "view.history.size": "Dimensioni (px)",
-  "view.history.result": "Risultato",
+  "view.history.useAddress": "Usa l’indirizzo di {image}",
   "view.history.remove": "Rimuovi",
   "view.history.removeImage": "Rimuovi {image} dalle immagini recenti",
   "view.history.status.started": "Avviata",
@@ -242,9 +248,10 @@ export const it = {
   "view.history.status.opening": "Apertura…",
   "view.history.openImage": "Apri {image}",
   "view.history.openFailed": "Impossibile aprire il file.",
+  "view.input.title": "Scarica un’immagine",
   "view.input.description":
     "Salva immagini zoomabili da musei, biblioteche, archivi e altri siti web. Incolla l’indirizzo della pagina che mostra la tua immagine per iniziare.",
-  "view.input.placeholder": "Incolla l’indirizzo di una pagina o immagine",
+  "view.input.placeholder": "URL della pagina o dell’immagine",
   "view.input.aria": "Indirizzo della pagina con l’immagine ingrandibile",
   "view.input.start": "Trova immagine",
   // Rate-limit explainers (see failure.ts plainMessageFor).

@@ -13,8 +13,8 @@ body {
 /* The job and history views allocate the space below the toolbar. */
 #root.dz-main {
   flex: 1 0 auto;
-  width: min(100% - 3rem, 1080px);
-  margin: clamp(2rem, 7vh, 5rem) auto 3rem;
+  width: auto;
+  margin: clamp(2rem, 7vh, 5rem) var(--dz-workspace-inset) 3rem;
   justify-content: flex-start;
 }
 
@@ -200,10 +200,10 @@ body {
   border-top: 0;
 }
 
-#root.dz-main:has(.dz-history-section) {
+#root.dz-main:has(> .dz-card[data-view-phase="idle"]) {
   flex: 1 1 0;
   min-height: min-content;
-  margin-block: 1.25rem 0.75rem;
+  margin-block: var(--dz-workspace-top) 0.75rem;
 }
 
 #dz-desktop-settings .dz-quick-options {
@@ -662,7 +662,6 @@ body {
 
 @media (max-width: 680px) {
   #root.dz-main {
-    width: min(100% - 2rem, 1080px);
     margin-top: 2rem;
   }
   #dz-desktop-settings .dz-settings-summary-value {

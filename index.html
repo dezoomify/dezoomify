@@ -12,8 +12,9 @@
     <link rel="stylesheet" href="./src/workspace.css" />
   </head>
   <body>
-    <header class="dz-nav">
-      <a href="./index.html" class="dz-brand" title="Online zoomable image save">
+    <header class="dz-nav dz-workspace-nav">
+      <nav class="dz-site-nav" aria-label="Main navigation">
+        <a href="./index.html" class="dz-brand" title="Online zoomable image save">
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 355 355" width="20" height="20" aria-hidden="true" style="vertical-align: middle;">
   <defs>
     <linearGradient id="dezoomify-glass" gradientUnits="userSpaceOnUse" x1="251.05606" y1="282.41232" x2="293.92065" y2="241.85672">
@@ -25,15 +26,19 @@
   <path fill="#4197a6" d="m 154.32031,21.091797 0,100.894533 108.07422,0 C 256.62352,85.756403 234.66245,54.12864 202.73242,36.0625 187.83856,27.697292 171.33637,22.594244 154.32031,21.091797 Z m -30,0.900391 C 88.197456,27.781284 56.660431,49.666787 38.597656,81.480469 31.501875,94.028417 26.715096,107.74774 24.464844,121.98633 l 99.855466,0 z M 23.550781,151.98633 c 3.575842,39.19425 26.066341,74.1725 60.242188,93.6914 L 84.363281,246 c 12.398491,6.93578 25.925759,11.6245 39.957029,13.84961 l 0,-107.86328 z"/>
   <path fill="url(#dezoomify-glass)" d="M 140.3457 8.6230469 C 56.270852 8.3744884 -10.235031 100.61646 17.734375 180.42383 C 38.056167 255.25884 129.99325 294.54279 198.59375 262.98438 C 225.21791 289.4878 251.60761 316.23724 278.37891 342.58594 C 290.08216 352.81624 307.73827 347.85209 316.35547 336.21289 C 325.52592 327.01519 338.33053 317.14224 334.73828 302.33594 C 331.18645 288.66717 318.0239 281.06875 309.24219 270.84375 C 290.84223 252.44381 272.44097 234.04254 254.04102 215.64258 C 305.83251 145.35252 264.77782 33.617236 179.82031 13.535156 C 168.29224 10.331886 156.32486 8.7030181 144.36328 8.7050781 C 143.02021 8.6541064 141.68022 8.6269922 140.3457 8.6230469 z M 149.70703 25.470703 A 115.05109 115.05109 0 0 1 201.13867 40.261719 A 115.05109 115.05109 0 0 1 244.71484 196.91016 A 115.05109 115.05109 0 0 1 88.125 240.69922 L 87.582031 240.39062 A 115.05109 115.05109 0 0 1 44.429688 83.625 A 115.05109 115.05109 0 0 1 149.70703 25.470703 z "/>
 
-        </svg>
-        <span>Dezoomify</span>
-      </a>
-      <nav class="dz-nav-links" aria-label="Main navigation">
-        <a class="dz-nav-link" id="dz-nav-btn-extension" href="./help/browser-extension.html">Browser Extension</a>
-        <a class="dz-nav-link" id="dz-nav-btn-desktop" href="./help/desktop-app.html">Desktop App</a>
-        <a class="dz-nav-link help-link" href="./help/">Help</a>
-        <a class="dz-nav-link donate" href="https://github.com/sponsors/lovasoa/" target="_blank" rel="noopener">Donate</a>
-        <div id="dz-help-navigation"><a class="dz-nav-link" href="/legacy/">Legacy site</a></div>
+          </svg>
+          <span>Dezoomify</span>
+        </a>
+        <div class="dz-product-links">
+          <a class="dz-nav-link" id="dz-nav-btn-extension" href="./help/browser-extension.html">Browser Extension</a>
+          <a class="dz-nav-link" id="dz-nav-btn-desktop" href="./help/desktop-app.html">Desktop App</a>
+          <a class="dz-nav-link" id="dz-nav-legacy" href="/legacy/">Legacy site</a>
+        </div>
+        <div class="dz-project-links">
+          <a class="dz-nav-link help-link" href="./help/">Help</a>
+          <a class="dz-nav-link donate" href="https://github.com/sponsors/lovasoa/" target="_blank" rel="noopener">Donate</a>
+          <div id="dz-help-navigation"></div>
+        </div>
       </nav>
     </header>
 

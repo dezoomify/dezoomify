@@ -16,6 +16,16 @@ export function UrlInput({
   const [hasValue, setHasValue] = useState(Boolean(initialUrl));
 
   useEffect(() => {
+    // A launch URL can replace the idle form with a job in the same turn.
+    queueMicrotask(() => {
+      const input = inputRef.current;
+      if (input && input.ownerDocument.activeElement === input.ownerDocument.body) {
+        input.focus({ preventScroll: true });
+      }
+    });
+  }, []);
+
+  useEffect(() => {
     const input = inputRef.current;
     if (input && !input.value && initialUrl) {
       input.value = initialUrl;
@@ -97,7 +107,7 @@ export function UrlInput({
         </button>
       </div>
       <div className="dz-button-row">
-        <button type="submit" className="dz-btn-tactile">
+        <button type="submit" className="dz-btn-tactile" title={t("view.input.start")}>
           <span>{t("view.input.start")}</span>
           <svg
             aria-hidden="true"

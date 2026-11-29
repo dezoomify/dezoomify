@@ -37,7 +37,11 @@ function HelpNavigation({ website }: { website: boolean }) {
         title={label}
       >
         {website ? (
-          <span aria-hidden="true">•••</span>
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+            <circle cx="3" cy="8" r="1.25" />
+            <circle cx="8" cy="8" r="1.25" />
+            <circle cx="13" cy="8" r="1.25" />
+          </svg>
         ) : (
           <>
             {label}
@@ -54,11 +58,6 @@ function HelpNavigation({ website }: { website: boolean }) {
         <a href="./help/troubleshooting.html" onClick={dismiss}>
           {t("page.footer.faq")}
         </a>
-        {website && (
-          <a href="/legacy/" onClick={dismiss}>
-            {t("page.legacy.link")}
-          </a>
-        )}
         <hr />
         <a
           href="https://github.com/dezoomify/dezoomify"

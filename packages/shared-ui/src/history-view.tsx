@@ -19,7 +19,31 @@ function timeAgo(at: number, now: number): string {
   );
 }
 
-export function HistorySection({
+function Welcome() {
+  return (
+    // biome-ignore lint/a11y/noNoninteractiveTabindex: the scrollable guide needs keyboard access in the native webview.
+    <section className="dz-welcome" aria-labelledby="dz-welcome-title" tabIndex={0}>
+      <h2 id="dz-welcome-title">{t("view.welcome.title")}</h2>
+      <p>{t("view.welcome.tiles")}</p>
+      <dl>
+        <div>
+          <dt>{t("view.welcome.website")}</dt>
+          <dd>{t("view.welcome.webUse")}</dd>
+        </div>
+        <div>
+          <dt>{t("page.nav.extension")}</dt>
+          <dd>{t("view.welcome.extensionUse")}</dd>
+        </div>
+        <div>
+          <dt>{t("page.nav.desktop")}</dt>
+          <dd>{t("view.welcome.desktopUse")}</dd>
+        </div>
+      </dl>
+    </section>
+  );
+}
+
+export function RecentPicturesOrWelcome({
   callbacks,
   ctx,
   onSelect,
@@ -29,15 +53,22 @@ export function HistorySection({
   onSelect(entry: HistoryEntry): void;
 }) {
   const entries = ctx?.history;
-  if (!entries) return <div className="dz-history-section" id="dz-history" />;
+  if (!entries) return null;
+  if (entries.length === 0) {
+    return ctx?.product === "website" || ctx?.product === "desktop" ? <Welcome /> : null;
+  }
   return (
-    <section className="dz-history-section" id="dz-history" aria-labelledby="dz-history-title">
+    <section
+      className="dz-history-section"
+      id="dz-history"
+      aria-labelledby="dz-history-title"
+      aria-description={t("view.history.localOnly")}
+    >
       <header className="dz-history-header">
         <h2 className="dz-history-title" id="dz-history-title">
           {t("view.history.title")}
         </h2>
-        <p className="dz-history-note">{t("view.history.localOnly")}</p>
-        {callbacks.onClearHistory && entries.length > 0 ? (
+        {callbacks.onClearHistory ? (
           <button
             type="button"
             className="dz-history-clear"
@@ -48,36 +79,28 @@ export function HistorySection({
           </button>
         ) : null}
       </header>
-      {entries.length === 0 ? (
-        <p className="dz-history-empty">{t("view.history.empty")}</p>
-      ) : (
-        <div className="dz-history-scroll">
-          <table className="dz-history-table" aria-labelledby="dz-history-title">
-            <thead>
-              <tr>
-                <th scope="col">{t("view.history.source")}</th>
-                <th scope="col">{t("view.history.time")}</th>
-                <th scope="col">{t("view.history.size")}</th>
-                <th scope="col">{t("view.history.result")}</th>
-                <th scope="col" aria-label={t("view.history.remove")} />
-              </tr>
-            </thead>
-            <tbody>
-              {entries.slice(0, HISTORY_MAX).map((entry) => (
-                <HistoryEntryRow
-                  key={`${entry.at}-${entry.url}`}
-                  entry={entry}
-                  callbacks={callbacks}
-                  now={ctx?.historyNow}
-                  onSelect={onSelect}
-                />
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <ul className="dz-history-scroll" aria-labelledby="dz-history-title">
+        {entries.slice(0, HISTORY_MAX).map((entry) => (
+          <HistoryEntryRow
+            key={`${entry.at}-${entry.url}`}
+            entry={entry}
+            callbacks={callbacks}
+            now={ctx?.historyNow}
+            onSelect={onSelect}
+          />
+        ))}
+      </ul>
     </section>
   );
+}
+
+function readablePath(url: URL) {
+  const path = url.pathname + url.search + url.hash;
+  try {
+    return decodeURI(path);
+  } catch {
+    return path;
+  }
 }
 
 function HistoryEntryRow({
@@ -91,37 +114,38 @@ function HistoryEntryRow({
   now?: number;
   onSelect(entry: HistoryEntry): void;
 }) {
-  const label = entry.title || entry.url;
+  const url = new URL(entry.url);
+  const title = typeof entry.title === "string" ? entry.title.trim() : "";
+  const hasTitle = Boolean(title) && !/^https?:\/\//i.test(title);
+  const label = hasTitle ? title : url.host;
+  const detail = hasTitle ? url.host : readablePath(url);
+  const image = hasTitle ? title : url.host + detail;
+  const date = new Date(entry.at);
   return (
-    <tr>
-      <td>
-        <button
-          type="button"
-          className="dz-history-main"
-          title={entry.url}
-          onClick={() => onSelect(entry)}
-        >
-          {label}
-        </button>
-      </td>
-      <td>
-        <time
-          dateTime={new Date(entry.at).toISOString()}
-          title={new Date(entry.at).toLocaleString(getLocale())}
-        >
-          {now === undefined ? "–" : timeAgo(entry.at, now)}
+    <li className="dz-history-row">
+      <button
+        type="button"
+        className="dz-history-main"
+        title={entry.url}
+        aria-label={t("view.history.useAddress", { image })}
+        onClick={() => onSelect(entry)}
+      >
+        <bdi className="dz-history-name">{label}</bdi>
+        <bdi className="dz-history-address">{detail}</bdi>
+      </button>
+      <div className="dz-history-meta">
+        {entry.width && entry.height ? (
+          <span>
+            {entry.width} × {entry.height} px
+          </span>
+        ) : null}
+        <time dateTime={date.toISOString()} title={date.toLocaleString(getLocale())}>
+          {now === undefined ? date.toLocaleDateString(getLocale()) : timeAgo(entry.at, now)}
         </time>
-      </td>
-      <td>{entry.width && entry.height ? `${entry.width} × ${entry.height}` : "–"}</td>
-      <HistoryResultCell entry={entry} onOpen={callbacks.onOpenHistory} />
-      <td>
-        <RemoveHistoryButton
-          entry={entry}
-          label={label || entry.url}
-          onRemove={callbacks.onRemoveHistory}
-        />
-      </td>
-    </tr>
+      </div>
+      <HistoryResult entry={entry} onOpen={callbacks.onOpenHistory} />
+      <RemoveHistoryButton entry={entry} label={image} onRemove={callbacks.onRemoveHistory} />
+    </li>
   );
 }
 
@@ -132,7 +156,7 @@ function historyResultStatus(entry: HistoryRow, file: boolean) {
   return entry.status;
 }
 
-function HistoryResultCell({
+function HistoryResult({
   entry,
   onOpen,
 }: {
@@ -142,7 +166,10 @@ function HistoryResultCell({
   const saved = onOpen ? entry.savedOutput : undefined;
   const status = historyResultStatus(entry, Boolean(saved));
   return (
-    <td title={entry.outputError ? detailOf(entry.outputError) : undefined}>
+    <div
+      className="dz-history-result"
+      title={entry.outputError ? detailOf(entry.outputError) : undefined}
+    >
       {saved ? (
         <button
           type="button"
@@ -155,13 +182,13 @@ function HistoryResultCell({
           {saved.filename}
         </button>
       ) : null}
-      {status ? <span>{t(`view.history.status.${status}`)}</span> : saved ? null : "–"}
+      {status ? <span data-status={status}>{t(`view.history.status.${status}`)}</span> : null}
       {entry.outputError && entry.outputState !== "unavailable" ? (
         <span role="alert" title={detailOf(entry.outputError)}>
           {t("view.history.openFailed")}
         </span>
       ) : null}
-    </td>
+    </div>
   );
 }
 

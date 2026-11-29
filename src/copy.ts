@@ -4,9 +4,10 @@ import { type I18nKey, t } from "@dezoomify/shared-ui";
 export function localizeWebsite(document: Document): void {
   const labels: Array<[string, I18nKey, string?]> = [
     [".dz-brand", "page.brand", "title"],
-    [".dz-nav-links", "page.nav.label", "aria-label"],
+    [".dz-site-nav", "page.nav.label", "aria-label"],
     ["#dz-nav-btn-extension", "page.nav.extension"],
     ["#dz-nav-btn-desktop", "page.nav.desktop"],
+    ["#dz-nav-legacy", "page.legacy.link"],
     [".help-link", "page.nav.help"],
     [".donate", "page.nav.donate"],
     [".donate", "page.nav.donateTitle", "title"],

@@ -108,7 +108,7 @@ test("website saves a no-CORS ZIF URL through real public-data relay policies", 
   }
 });
 
-test("localized overflow opens the legacy site and the legacy notice links back", async ({ page }) => {
+test("the French header links directly to the legacy site and the legacy notice links back", async ({ page }) => {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.addInitScript(() => {
@@ -117,12 +117,11 @@ test("localized overflow opens the legacy site and the legacy notice links back"
   await page.goto(`${ADDR}/`);
   await page.setViewportSize({ width: 320, height: 600 });
   const more = page.getByRole("button", { name: "Autres liens" });
-  const legacyLink = page.getByRole("link", { name: "Ouvrir l’ancienne version" });
   const nav = page.getByRole("navigation", { name: "Navigation principale" });
+  const legacyLink = nav.getByRole("link", { name: "Ancienne version" });
   for (const name of ["Extension de navigateur", "Application de bureau", "Aide", "Faire un don"]) {
     await expect(nav.getByRole("link", { name, exact: true })).toBeInViewport({ ratio: 1 });
   }
-  await more.click();
   await expect(legacyLink).toBeInViewport({ ratio: 1 });
   await legacyLink.click();
   await expect(page).toHaveURL(`${ADDR}/legacy/`);
@@ -139,11 +138,29 @@ test("localized overflow opens the legacy site and the legacy notice links back"
   await page.goto(`${ADDR}/`);
   await more.focus();
   await page.keyboard.press("Enter");
-  await expect(legacyLink).toBeVisible();
+  const faq = page.getByRole("link", { name: "Questions fréquentes" });
+  await expect(faq).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(legacyLink).toBeHidden();
+  await expect(faq).toBeHidden();
   await expect(more).toBeFocused();
   await expect(page.locator("#dz-url-input")).toBeVisible();
+});
+
+test("the source is ready for typing unless another control already has focus", async ({ page }) => {
+  await page.goto(ADDR + "/");
+  const source = page.locator("#dz-url-input");
+  await expect(source).toBeFocused();
+  await page.keyboard.type("https://fixtures.test/cli/pyramid.dzi");
+  await expect(source).toHaveValue("https://fixtures.test/cli/pyramid.dzi");
+
+  await page.addInitScript(() => {
+    document.addEventListener("readystatechange", () => {
+      if (document.readyState === "interactive") document.querySelector(".dz-brand").focus();
+    });
+  });
+  await page.reload();
+  await expect(source).toBeVisible();
+  await expect(page.locator(".dz-brand")).toBeFocused();
 });
 
 test("website guide links still open their help pages without JavaScript", async ({ browser }) => {

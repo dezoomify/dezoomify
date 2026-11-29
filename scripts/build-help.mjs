@@ -3,7 +3,7 @@
 // These guides are the single source of truth: never hand-edit help/; run
 // `node scripts/build-help.mjs` after editing any page.
 // Deterministic: same inputs produce byte-identical output.
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import MarkdownIt from "markdown-it";
@@ -269,9 +269,7 @@ for (const { stem, source } of PAGES) {
 
 mkdirSync(outDir, { recursive: true });
 // Publish the app's actual theme beside the pages: dist/ never serves sources.
-for (const sheet of ["theme.css", "diagnostics.css"]) {
-  copyFileSync(path.join(root, "packages/shared-ui/src/styles", sheet), path.join(outDir, sheet));
-}
+cpSync(path.join(root, "packages/shared-ui/src/styles"), outDir, { recursive: true });
 
 for (const { stem, blurb } of PAGES) {
   const { title } = pageMeta.get(stem);

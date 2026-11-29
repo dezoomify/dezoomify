@@ -113,7 +113,7 @@ const en = {
   "page.footer.privacy": "Privacy",
   "page.footer.terms": "Terms",
   "page.legacy.title": "Looking for the old Dezoomify?",
-  "page.legacy.link": "Open the legacy site",
+  "page.legacy.link": "Legacy site",
   "page.preview.zoomOut": "Zoom out",
   "page.preview.zoomIn": "Zoom in",
   "page.preview.reset": "Reset zoom to 100 percent",
@@ -300,15 +300,20 @@ const en = {
   "view.job.gigapixels": "{count} Gpx",
   "view.job.preparation": "{percent}% of pixels prepared. Finishing the saved image.",
   "view.job.countsActive": "{current} of {total} image pieces · {active} in progress",
+  "view.welcome.title": "How Dezoomify works",
+  "view.welcome.tiles":
+    "Some viewers load a picture in small tiles as you zoom in. Dezoomify joins those tiles into one image you can save.",
+  "view.welcome.website": "Website",
+  "view.welcome.webUse": "Save an image from a public viewing page as a PNG in your browser.",
+  "view.welcome.extensionUse":
+    "Find the image in an open viewer, including pages where you’re signed in.",
+  "view.welcome.desktopUse":
+    "Save images too large for your browser, open local files, or choose another format.",
   // Recent pictures, including unsuccessful attempts.
   "view.history.title": "Recent pictures",
-  "view.history.empty": "No recent pictures yet. Images you start appear here.",
   "view.history.localOnly": "Kept only on this device.",
   "view.history.clear": "Clear history",
-  "view.history.source": "Source",
-  "view.history.time": "Started",
-  "view.history.size": "Size (px)",
-  "view.history.result": "Result",
+  "view.history.useAddress": "Use the address for {image}",
   "view.history.remove": "Remove",
   "view.history.removeImage": "Remove {image} from recent pictures",
   "view.history.status.started": "Started",
@@ -322,9 +327,10 @@ const en = {
   "view.history.status.opening": "Opening…",
   "view.history.openImage": "Open {image}",
   "view.history.openFailed": "Could not open file.",
+  "view.input.title": "Download an image",
   "view.input.description":
     "Save zoomable images from museums, libraries, archives, and other websites. Paste the address of the page showing your image to get started.",
-  "view.input.placeholder": "Paste a page or image address",
+  "view.input.placeholder": "Page or image URL",
   "view.input.aria": "Address of the webpage containing your zoomable image",
   "view.input.start": "Find image",
   // Rate-limit explainers, rendered from the typed `rate-limited` failure at

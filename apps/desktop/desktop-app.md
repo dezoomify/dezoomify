@@ -19,10 +19,10 @@ cached tiles first.
 
 ## Recent pictures
 
-History keeps recent images on this device. Click a saved filename
-under **Result** to open its file; missing files show **Deleted**. Click **Source**
-to fill the address field without starting. Remove entries with the trash icon
-or **Clear history**; this never deletes saved images.
+History keeps recent images on this device. Click a picture’s title or source
+address to fill the address field. Click a saved filename to open its file.
+Missing files show **Deleted**. The trash icon and **Clear history** remove
+entries from the list and keep the saved files.
 
 ## Saving and opening images
 
