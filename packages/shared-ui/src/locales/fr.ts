@@ -146,7 +146,7 @@ export const fr = {
   "view.step.saving": "Assemblage de l’image finale…",
   "view.step.contactingDetail": "Connexion au site d’origine…",
   // Live job section.
-  "view.job.techDetails": "Détails techniques et journaux",
+  "view.job.techDetails": "Diagnostic",
   "view.job.manyImages": "{count} images",
   "view.job.paused": "En pause",
   "view.job.retryingTiles": "Nouvelle tentative pour {count} fragments…",
@@ -197,14 +197,11 @@ export const fr = {
   "view.display.guidance":
     "Votre navigateur peut afficher cette image, mais le site d’origine ne l’autorise pas à créer un fichier téléchargeable. Essayez l’application de bureau ou l’extension de navigateur pour l’enregistrer.",
   // Failure section.
-  "view.fail.title": "Impossible de dézoomifier l’image",
+  "view.fail.title": "Échec du téléchargement",
   "view.fail.deskDescLimits":
     "Enregistrez de plus grandes images directement depuis le site d’origine avec votre propre connexion internet.",
   "view.fail.helpTitle": "Aide pour trouver une image",
-  "view.fail.helpDesc":
-    "Comment trouver l’adresse de l’image sur les sites de musées et d’archives, et quoi essayer quand rien n’est trouvé.",
   "view.fail.reportBug": "Signaler un bogue sur GitHub",
-  "view.fail.reportBugDesc": "Préparez un ticket GitHub avec les diagnostics de cette tentative.",
   "view.fail.retry": "Réessayer",
   "view.fail.canvasAllocation":
     "Cette image est trop grande pour cet onglet. Essayez l’application de bureau pour enregistrer une image plus grande.",
@@ -305,7 +302,7 @@ export const fr = {
   "desktop.plan.none":
     "Cette image n’a aucune taille utilisable à enregistrer depuis {host}. Essayez une autre image ou une Largeur max plus petite.",
   "desktop.transport.stalled":
-    "Enregistrement bloqué lors du contact avec {host}. Vérifiez votre connexion et réessayez.",
+    "Impossible de joindre {host}. Vérifiez votre connexion et réessayez.",
   "desktop.output.writeFail":
     "Impossible d’écrire cette image depuis {host}. Choisissez une autre destination et réessayez.",
   "desktop.job.cancelledMsg":

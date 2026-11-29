@@ -226,7 +226,7 @@ const en = {
   "view.step.saving": "Assembling the final picture…",
   "view.step.contactingDetail": "Contacting the source site…",
   // Live job section.
-  "view.job.techDetails": "Technical details & logs",
+  "view.job.techDetails": "Diagnostics",
   "view.job.manyImages": "{count} images",
   "view.job.paused": "Paused",
   "view.job.retryingTiles": "Retrying image pieces ({count})…",
@@ -277,14 +277,11 @@ const en = {
   "view.display.guidance":
     "Your browser can display this image, but the source site does not allow it to create a downloadable file. Try the desktop app or browser extension to save it.",
   // Failure section.
-  "view.fail.title": "Could not dezoomify image",
+  "view.fail.title": "Download failed",
   "view.fail.deskDescLimits":
     "Save larger images directly from the source site using your own internet connection.",
   "view.fail.helpTitle": "Help finding an image",
-  "view.fail.helpDesc":
-    "How to find the image address on museum & archive sites, and what to try when nothing is found.",
   "view.fail.reportBug": "Report a bug on GitHub",
-  "view.fail.reportBugDesc": "Prepare a GitHub issue with the diagnostics from this attempt.",
   "view.fail.retry": "Try again",
   // Browser canvas failure family (allocation, 2D context):
   // the desktop app is the recovery, so every message names it.
@@ -389,8 +386,7 @@ const en = {
     "No zoomable image was found on this page. Report a bug with the diagnostics, or follow the guide to find the image address.",
   "desktop.plan.none":
     "This picture has no usable size to save from {host}. Try a different picture or a smaller Max width.",
-  "desktop.transport.stalled":
-    "Saving stalled while contacting {host}. Check your connection and try again.",
+  "desktop.transport.stalled": "Couldn’t reach {host}. Check your connection and try again.",
   "desktop.output.writeFail":
     "Could not write this picture from {host}. Choose a different save destination and try again.",
   "desktop.job.cancelledMsg": "The image save was stopped. Any unfinished file was removed.",

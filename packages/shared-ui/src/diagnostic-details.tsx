@@ -161,6 +161,30 @@ function fitIssueBody(
   }
 }
 
+const toolPaths = {
+  copy: "M8 6V4h11v13h-3M5 8h10v13H5z",
+  save: "M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4",
+  external: "M14 4h6v6m0-6L10 14m1-8H5v13h13v-6",
+};
+
+function ToolIcon({ name }: { name: keyof typeof toolPaths }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      width="16"
+      height="16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d={toolPaths[name]} />
+    </svg>
+  );
+}
+
 export function DiagnosticDetails({
   report,
   callbacks,
@@ -195,11 +219,10 @@ export function DiagnosticDetails({
     >
       <summary className="dz-summary">{t("view.job.techDetails")}</summary>
       {shown.context.product === "extension" ? <p>{t("view.diagnostics.signedInNote")}</p> : null}
-      <div className="dz-actions-row">
+      <div className="dz-diagnostic-tools">
         {callbacks.onCopyDiagnostics ? (
           <button
             type="button"
-            className="dz-btn-secondary"
             id="dz-btn-copy-diagnostics"
             onClick={async () => {
               try {
@@ -210,13 +233,13 @@ export function DiagnosticDetails({
               }
             }}
           >
+            <ToolIcon name="copy" />
             {t("desktop.copy.diagnostics")}
           </button>
         ) : null}
         {callbacks.onSaveDiagnostics ? (
           <button
             type="button"
-            className="dz-btn-secondary"
             onClick={async () => {
               try {
                 await callbacks.onSaveDiagnostics?.(await load());
@@ -225,10 +248,12 @@ export function DiagnosticDetails({
               }
             }}
           >
+            <ToolIcon name="save" />
             {t("view.diagnostics.save")}
           </button>
         ) : null}
         <a href={diagnosticIssueUrl(shown, error)} target="_blank" rel="noopener">
+          <ToolIcon name="external" />
           {t("view.fail.reportBug")}
         </a>
       </div>
