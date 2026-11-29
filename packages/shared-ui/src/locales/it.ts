@@ -147,7 +147,7 @@ export const it = {
   "view.step.saving": "Composizione dell’immagine finale…",
   "view.step.contactingDetail": "Connessione al sito di origine…",
   // Live job section.
-  "view.job.techDetails": "Dettagli tecnici e registri",
+  "view.job.techDetails": "Diagnostica",
   "view.job.manyImages": "{count} immagini",
   "view.job.paused": "In pausa",
   "view.job.retryingTiles": "Nuovo tentativo per {count} frammenti…",
@@ -198,15 +198,11 @@ export const it = {
   "view.display.guidance":
     "Il browser può mostrare questa immagine, ma il sito di origine non gli permette di creare un file scaricabile. Prova l’applicazione desktop o l’estensione del browser per salvarla.",
   // Failure section.
-  "view.fail.title": "Impossibile dezoomificare l’immagine",
+  "view.fail.title": "Download non riuscito",
   "view.fail.deskDescLimits":
     "Salva immagini più grandi direttamente dal sito di origine con la tua connessione internet.",
   "view.fail.helpTitle": "Aiuto per trovare un’immagine",
-  "view.fail.helpDesc":
-    "Come trovare l’indirizzo dell’immagine nei siti di musei e archivi, e cosa provare quando non si trova nulla.",
   "view.fail.reportBug": "Segnala un problema su GitHub",
-  "view.fail.reportBugDesc":
-    "Prepara una segnalazione su GitHub con la diagnostica di questo tentativo.",
   "view.fail.retry": "Riprova",
   "view.fail.canvasAllocation":
     "Questa immagine è troppo grande per questa scheda del browser. Prova l’applicazione desktop per salvare un’immagine più grande.",
@@ -305,7 +301,7 @@ export const it = {
   "desktop.plan.none":
     "Questa immagine non ha dimensioni utili da salvare da {host}. Prova un’altra immagine o una Larghezza max minore.",
   "desktop.transport.stalled":
-    "Salvataggio fermo durante il contatto con {host}. Controlla la connessione e riprova.",
+    "Impossibile raggiungere {host}. Controlla la connessione e riprova.",
   "desktop.output.writeFail":
     "Impossibile scrivere questa immagine da {host}. Scegli un’altra destinazione e riprova.",
   "desktop.job.cancelledMsg":

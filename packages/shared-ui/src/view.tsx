@@ -7,7 +7,7 @@ import { flushSync } from "react-dom";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import type { JobActivity } from "./activity.ts";
-import { canRetry, isDiscoveryFailure, plainMessageFor } from "./failure.ts";
+import { canRetry, causeOf, isDiscoveryFailure, plainMessageFor } from "./failure.ts";
 import { HistorySection } from "./history-view.tsx";
 import type { Presentation, ResolutionChoice } from "./presentation.ts";
 import { formatPixelCount, hostFromUrl } from "./view-helpers.ts";
@@ -747,8 +747,13 @@ function FailedView({
   hostDocument: Document;
 }) {
   const error: JobError = presentation.error ?? { kind: "internal" };
-  const extension = ctx?.product === "extension";
-  const extensionDiscovery = extension && isDiscoveryFailure(error);
+  const product = ctx?.product ?? "website";
+  const discovery = isDiscoveryFailure(error);
+  const extensionDiscovery = product === "extension" && discovery;
+  const helpUrl =
+    product === "extension"
+      ? "https://dezoomify.ophir.dev/help/finding-the-image-address.html"
+      : "./help/finding-the-image-address.html";
   const retry = canRetry(error) ? callbacks.onRetrySameUrl : undefined;
   const source = failureSource(ctx);
   return (
@@ -759,6 +764,13 @@ function FailedView({
       title={t("view.fail.title")}
       message={plainMessageFor(error, hostFromUrl(source), ctx?.product)}
       messageId="dz-error-message"
+      details={
+        source ? (
+          <bdi className="dz-failure-source" title={source}>
+            {source}
+          </bdi>
+        ) : null
+      }
       actions={
         retry || callbacks.onReset ? (
           <NoticeActions>
@@ -776,71 +788,67 @@ function FailedView({
         ) : null
       }
     >
-      <div className="dz-guidance-section">
-        <h3 className="dz-guidance-title">{t("view.display.waysTitle")}</h3>
-        <div className="dz-guidance-grid">
-          {extensionDiscovery ? (
-            ctx?.diagnosticReport ? (
-              <a
-                className="dz-guidance-item"
-                id="dz-card-report-bug"
-                href={diagnosticIssueUrl(ctx.diagnosticReport, error)}
-                target="_blank"
-                rel="noopener"
-              >
-                <div className="dz-guidance-item-header">
-                  <span className="dz-guidance-item-title">{t("view.fail.reportBug")}</span>
-                </div>
-                <span className="dz-guidance-item-desc">{t("view.fail.reportBugDesc")}</span>
-              </a>
-            ) : null
-          ) : (
-            <>
-              <ExtensionGuideButton
-                onOpen={() => showExtensionGuidance(hostDocument)}
-                product={ctx?.product}
-              />
-              <DesktopGuideButton
-                onOpen={() => showDesktopAppGuidance(hostDocument, ctx?.platformHints)}
-                description={t("view.fail.deskDescLimits")}
-              />
-            </>
-          )}
+      {extensionDiscovery && ctx?.diagnosticReport ? (
+        <p className="dz-failure-report">
           <a
-            className="dz-guidance-item"
-            href={
-              extension
-                ? "https://dezoomify.ophir.dev/help/finding-the-image-address.html"
-                : "./help/finding-the-image-address.html"
-            }
+            id="dz-card-report-bug"
+            href={diagnosticIssueUrl(ctx.diagnosticReport, error)}
             target="_blank"
             rel="noopener"
           >
-            <div className="dz-guidance-item-header">
-              <svg
-                className="dz-guidance-icon"
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                aria-hidden="true"
-              >
-                <circle cx="12" cy="12" r="10" />
-                <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
-                <line x1="12" y1="17" x2="12.01" y2="17" />
-              </svg>
-              <span className="dz-guidance-item-title">{t("view.fail.helpTitle")}</span>
-            </div>
-            <span className="dz-guidance-item-desc">{t("view.fail.helpDesc")}</span>
-          </a>
-        </div>
-        {extensionDiscovery && ctx?.diagnosticReport ? (
-          <p>{t("view.diagnostics.signedInNote")}</p>
+            {t("view.fail.reportBug")}
+          </a>{" "}
+          {t("view.diagnostics.signedInNote")}
+        </p>
+      ) : null}
+      {discovery ? (
+        <a className="dz-failure-help" href={helpUrl} target="_blank" rel="noopener">
+          {t("view.fail.helpTitle")}
+        </a>
+      ) : null}
+      <FailureProductGuides error={error} ctx={ctx} hostDocument={hostDocument} />
+    </Notice>
+  );
+}
+
+function FailureProductGuides({
+  error,
+  ctx,
+  hostDocument,
+}: {
+  error: JobError;
+  ctx?: ViewContext;
+  hostDocument: Document;
+}) {
+  const product = ctx?.product ?? "website";
+  const cause = causeOf(error);
+  const refused = cause.kind === "http-error" && [401, 403, 406].includes(cause.status);
+  const proxy = "transport" in cause && cause.transport === "metadata-proxy";
+  const offerExtension = product !== "extension" && (isDiscoveryFailure(error) || refused || proxy);
+  const offerDesktop =
+    product !== "desktop" &&
+    (proxy ||
+      cause.kind === "limit-exceeded" ||
+      cause.kind === "plan-invalid" ||
+      cause.kind === "output-unavailable" ||
+      cause.kind === "proxy-budget-exceeded" ||
+      cause.kind === "size-limit");
+  if (!offerExtension && !offerDesktop) return null;
+  return (
+    <details className="dz-failure-options">
+      <summary>{t("view.display.waysTitle")}</summary>
+      <div className="dz-guidance-grid">
+        {offerExtension ? (
+          <ExtensionGuideButton onOpen={() => showExtensionGuidance(hostDocument)} />
+        ) : null}
+        {offerDesktop ? (
+          <DesktopGuideButton
+            onOpen={() => showDesktopAppGuidance(hostDocument, ctx?.platformHints)}
+            description={t("view.fail.deskDescLimits")}
+          />
         ) : null}
       </div>
-    </Notice>
+    </details>
   );
 }
 

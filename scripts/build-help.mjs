@@ -269,10 +269,9 @@ for (const { stem, source } of PAGES) {
 
 mkdirSync(outDir, { recursive: true });
 // Publish the app's actual theme beside the pages: dist/ never serves sources.
-copyFileSync(
-  path.join(root, "packages/shared-ui/src/styles/theme.css"),
-  path.join(outDir, "theme.css"),
-);
+for (const sheet of ["theme.css", "diagnostics.css"]) {
+  copyFileSync(path.join(root, "packages/shared-ui/src/styles", sheet), path.join(outDir, sheet));
+}
 
 for (const { stem, blurb } of PAGES) {
   const { title } = pageMeta.get(stem);

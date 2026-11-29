@@ -214,6 +214,8 @@ test("failure guidance updates when the reason changes", () => {
     el.querySelector("#dz-error-message").textContent,
     t("desktop.transport.stalled", { host: "the server" }),
   );
+  assert.equal(el.querySelector("#dz-card-extension"), null);
+  assert.equal(el.querySelector("#dz-card-desktop"), null);
 });
 
 test("website discovery failure keeps the extension suggestion and opens its guidance modal", () => {
@@ -275,11 +277,9 @@ test("extension discovery failure offers a diagnostic issue draft and the hosted
       el.querySelector("#dz-error-message").textContent,
       t("view.discovery.noneExtension"),
     );
-    const guidance = el.querySelector(".dz-guidance-grid");
-    assert.equal(guidance.children.length, 2);
     assert.equal(el.querySelector("#dz-card-extension"), null);
     assert.equal(el.querySelector("#dz-card-desktop"), null);
-    const draft = new URL(guidance.querySelector("#dz-card-report-bug").getAttribute("href"));
+    const draft = new URL(el.querySelector("#dz-card-report-bug").getAttribute("href"));
     assert.equal(
       draft.origin + draft.pathname,
       "https://github.com/dezoomify/dezoomify/issues/new",
@@ -288,8 +288,9 @@ test("extension discovery failure offers a diagnostic issue draft and the hosted
     assert.ok(draft.searchParams.get("body").includes(input));
     assert.ok(draft.searchParams.get("body").includes(t("view.discovery.noneExtension")));
     assert.equal(
-      guidance.querySelectorAll("a")[1].getAttribute("href"),
-      "https://dezoomify.ophir.dev/help/finding-the-image-address.html",
+      el.querySelector('a[href="https://dezoomify.ophir.dev/help/finding-the-image-address.html"]')
+        .textContent,
+      t("view.fail.helpTitle"),
     );
   }
   setLocale("en");

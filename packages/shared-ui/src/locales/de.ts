@@ -149,7 +149,7 @@ export const de = {
   "view.step.saving": "Endbild wird zusammengesetzt…",
   "view.step.contactingDetail": "Quellwebsite wird kontaktiert…",
   // Live job section.
-  "view.job.techDetails": "Technische Details und Protokolle",
+  "view.job.techDetails": "Diagnose",
   "view.job.manyImages": "{count} Bilder",
   "view.job.paused": "Pausiert",
   "view.job.retryingTiles": "{count} Bildstücke werden erneut heruntergeladen…",
@@ -199,15 +199,11 @@ export const de = {
   "view.display.guidance":
     "Ihr Browser kann dieses Bild anzeigen, aber die Quellwebsite erlaubt ihm nicht, eine herunterladbare Datei zu erstellen. Versuchen Sie es zum Speichern mit der Desktop-App oder Browser-Erweiterung.",
   // Failure section.
-  "view.fail.title": "Bild konnte nicht dezoomifiziert werden",
+  "view.fail.title": "Download fehlgeschlagen",
   "view.fail.deskDescLimits":
     "Größere Bilder direkt von der Quellwebsite über Ihre eigene Internetverbindung speichern.",
   "view.fail.helpTitle": "Hilfe bei der Bildsuche",
-  "view.fail.helpDesc":
-    "So finden Sie die Bildadresse auf Museums- und Archivseiten, und was Sie versuchen können, wenn nichts gefunden wird.",
   "view.fail.reportBug": "Fehler auf GitHub melden",
-  "view.fail.reportBugDesc":
-    "Erstellen Sie einen GitHub-Bericht mit den Diagnosedaten dieses Versuchs.",
   "view.fail.retry": "Erneut versuchen",
   "view.fail.canvasAllocation":
     "Dieses Bild ist zu groß für diesen Browser-Tab. Versuchen Sie es mit der Desktop-App, um ein größeres Bild zu speichern.",
@@ -310,7 +306,7 @@ export const de = {
   "desktop.plan.none":
     "Dieses Bild hat von {host} aus keine speicherbare Größe. Versuchen Sie ein anderes Bild oder eine kleinere Max. Breite.",
   "desktop.transport.stalled":
-    "Speichern stockt beim Kontakt mit {host}. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
+    "{host} ist nicht erreichbar. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
   "desktop.output.writeFail":
     "Dieses Bild von {host} konnte nicht geschrieben werden. Wählen Sie ein anderes Speicherziel und versuchen Sie es erneut.",
   "desktop.job.cancelledMsg":

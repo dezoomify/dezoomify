@@ -195,12 +195,10 @@ test("direct acquisition shows its preview while tile responses are held", async
     assert.ok(report.includes(`canonical: ${url}`));
     assert.match(report, /first_tile: source.kind=resource source.uri=.*pyramid_files/);
     await page.locator(".dz-details > summary").click();
-    const layout = await page.locator("#dz-job-diagnostics").evaluate((element) => ({
-      whiteSpace: getComputedStyle(element).whiteSpace,
-      horizontallyScrollable: element.scrollWidth > element.clientWidth,
-    }));
-    assert.equal(layout.whiteSpace, "pre");
-    assert.ok(layout.horizontallyScrollable, "wide diagnostics scroll without wrapping");
+    const fitsWidth = await page.locator("#dz-job-diagnostics").evaluate(
+      (element) => element.scrollWidth <= element.clientWidth,
+    );
+    assert.ok(fitsWidth, "long diagnostic URLs are readable without horizontal scrolling");
     await page.locator(".dz-details > summary").click();
     assert.deepEqual(attempts, ["direct"]);
     assert.equal(proxyRequests, 0);
