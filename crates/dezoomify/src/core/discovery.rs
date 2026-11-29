@@ -1206,6 +1206,8 @@ struct ParsedResponse {
     observed_metadata: bool,
 }
 
+mod catalog;
+mod descriptors;
 mod reference_index;
 mod references;
 mod search;

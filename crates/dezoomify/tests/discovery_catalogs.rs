@@ -103,33 +103,56 @@ fn the_same_catalog_found_on_two_pages_appears_once() {
 }
 
 #[test]
-fn overlapping_catalogs_offer_each_shared_image_once() {
-    let first = include_str!("../../../fixtures/iiif/catalog/manifest.json");
-    let second = first.replace("\"second\"", "\"third\"");
-    let (catalog, _) = support::discover_inputs(
-        default_registry(),
-        vec![
-            DiscoveryInput::with_contents("https://museum.test/one.json", first),
-            DiscoveryInput::with_contents("https://museum.test/two.json", second),
-        ],
-        Default::default(),
-        |_| panic!("image metadata is resolved after selection"),
-    );
-    let urls: Vec<_> = catalog
-        .unwrap()
-        .into_entries()
-        .into_iter()
-        .map(|entry| match entry {
-            dezoomify::core::DiscoveredEntry::Deferred(image) => image.uri,
-            _ => panic!("expected image choices"),
-        })
-        .collect();
-    assert_eq!(
-        urls,
-        [
-            "https://museum.test/first/info.json",
-            "https://museum.test/second/info.json",
-            "https://museum.test/third/info.json"
-        ]
-    );
+fn overlapping_manifests_keep_distinct_presentations_and_share_identical_rows() {
+    use dezoomify::model::{CatalogEntry, ViewerCatalog, ViewerEntry};
+    use serde_json::json;
+
+    let cover = ("https://images.test/a", Some("Cover"));
+    let bare = (cover.0, None);
+    let index = ("https://images.test/b", Some("Index"));
+    let plate = ("https://images.test/c", None);
+    let manifest = |url: &str, rows: &[(&str, Option<&str>)]| {
+        let canvases: Vec<_> = rows
+            .iter()
+            .map(|&(id, label)| {
+                json!({
+                    "type": "Canvas", "label": {"en": label.as_slice()},
+                    "items": [{"items": [{"body": {"type": "Image", "id": id}}]}]
+                })
+            })
+            .collect();
+        DiscoveryInput::with_contents(
+            url,
+            json!({"type": "Manifest", "items": canvases}).to_string(),
+        )
+    };
+    let one = manifest("https://museum.test/one.json", &[cover, index]);
+    let two = manifest("https://museum.test/two.json", &[bare, plate, index]);
+    for (first, second, expected) in [
+        (one.clone(), two.clone(), [cover, index, bare, plate]),
+        (two, one, [bare, plate, index, cover]),
+    ] {
+        let viewer = DiscoveryInput::Viewer(ViewerCatalog {
+            page_url: "https://museum.test/view".into(),
+            entries: vec![ViewerEntry::Link {
+                url: index.0.into(),
+            }],
+        });
+        let (catalog, _) = support::discover_inputs(
+            default_registry(),
+            vec![first, second, viewer],
+            Default::default(),
+            |_| None,
+        );
+        let catalog = catalog.unwrap().public_catalog();
+        let choices: Vec<_> = catalog
+            .entries
+            .iter()
+            .map(|entry| match entry {
+                CatalogEntry::ImageRequest(image) => (image.uri.as_str(), image.title.as_deref()),
+                _ => panic!("expected a deferred canvas"),
+            })
+            .collect();
+        assert_eq!(choices, expected);
+    }
 }

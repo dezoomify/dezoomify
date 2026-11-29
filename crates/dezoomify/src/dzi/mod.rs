@@ -382,15 +382,14 @@ fn load_catalog(
 mod tests {
     use super::*;
     use crate::core::{DiscoveredEntry, TileSource};
-    use crate::model::{Size, ViewerSource};
     use crate::test_support::ready_image;
     use crate::test_support::{grid_tile_uri, resource_uri};
 
     #[test]
     fn loaded_dzi_keeps_the_exact_query_prefix_format_and_overlap() {
-        let source = ViewerSource::Dzi {
+        let source = crate::model::ViewerSource::Dzi {
             base: "https://images.test/relay?token=a%2Bb&region=tile-".into(),
-            size: Size {
+            size: crate::model::Size {
                 width: 513,
                 height: 385,
             },
@@ -398,11 +397,8 @@ mod tests {
             overlap: 1,
             format: "JpEg".into(),
         };
-        let page = "https://museum.test/page";
-        let image = crate::viewer::compile_source(page, source).unwrap();
-        assert_eq!(image.format, "deepzoom");
-        assert_eq!(image.observed_on.as_deref(), Some(page));
-        assert_eq!(image.source_url, None);
+        let image =
+            crate::viewer::compile_source("https://museum.test/page", source, None).unwrap();
         let full = crate::test_support::grid(image.levels.last().unwrap());
         let last = crate::test_support::grid_tile(full, full.count() - 1);
         assert_eq!(

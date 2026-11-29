@@ -249,74 +249,20 @@ mod tests {
         assert_eq!(urls[2], "http://test.com/&JTL=1,2");
     }
 
-    fn loaded(
-        server: &str,
-        image: &str,
-        transforms: &str,
-        levels: u32,
-    ) -> crate::model::ViewerSource {
-        crate::model::ViewerSource::Iip {
-            server: server.into(),
-            image: image.into(),
-            transforms: transforms.into(),
-            size: crate::model::Size {
-                width: 513,
-                height: 257,
-            },
-            tile_size: crate::model::Size {
-                width: 256,
-                height: 128,
-            },
-            levels,
-        }
-    }
-
-    #[test]
-    fn loaded_iip_only_identifies_independently_openable_metadata() {
-        let page = "https://museum.test/view";
-        let server = "https://images.test/memory-iip";
-        assert_eq!(
-            loaded(server, "private.tif", "", 2)
-                .descriptor_url(page)
-                .as_deref(),
-            Some(
-                "https://images.test/memory-iip?FIF=private.tif&OBJ=Max-size&OBJ=Tile-size&OBJ=Resolution-number"
-            )
-        );
-        assert_eq!(
-            loaded("https://images.test/iip?", "book/a%2Fb+%26.tif", "", 2)
-                .descriptor_url(page)
-                .as_deref(),
-            Some(
-                "https://images.test/iip?FIF=book/a%2Fb+%26.tif&OBJ=Max-size&OBJ=Tile-size&OBJ=Resolution-number"
-            )
-        );
-        for source in [
-            loaded(server, "private.tif", "&CNT=2", 2),
-            loaded("https://images.test/iip?token=a%2Bb", "private.tif", "", 2),
-            loaded(server, "private.tif&mode=other", "", 2),
-            loaded("https://images.test/iip#view", "private.tif", "", 2),
-            loaded(server, &"a".repeat(2048), "", 2),
-        ] {
-            assert_eq!(source.descriptor_url(page), None);
-            assert!(crate::viewer::compile_source(page, source).is_ok());
-        }
-    }
-
     #[test]
     fn loaded_iip_keeps_server_query_image_and_transforms() {
-        let source = |levels| {
-            loaded(
+        let image = |levels| {
+            viewer_image(
                 "https://images.test/iipsrv?token=a%2Bb",
                 "book/A%2FB%20C.tif",
                 "&CNT=1.5&CTW=2,3,4",
+                (513, 257).into(),
+                (256, 128).into(),
                 levels,
             )
         };
-        let page = "https://museum.test/view";
-        assert!(crate::viewer::compile_source(page, source(33)).is_err());
-        let image = crate::viewer::compile_source(page, source(2)).unwrap();
-        assert_eq!(image.levels[0].source.image_size(), Some((256, 128).into()));
+        assert!(image(33).is_err());
+        let image = image(2).unwrap();
         let grid = crate::test_support::grid(&image.levels[1]);
         let last = crate::test_support::grid_tile(grid, 8);
         assert_eq!(

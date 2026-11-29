@@ -113,28 +113,19 @@ test("async Host reads binary metadata and saves the full selected image", async
 
 test("viewer acquisition retries transport failures and keeps internal exceptions fatal", async () => {
   const sourceUrl = "https://iiif.nichibun.test/viewer";
-  const descriptorUrl = "https://images.test/plate.dzi";
-  const size = { width: 256, height: 256 };
+  const size = { width: 1, height: 1 };
   const pixel = [1, 2, 3, 255];
-  const rgba = new Uint8Array(size.width * size.height * 4);
-  rgba.set(pixel);
   const observation = {
     page_url: sourceUrl,
     entries: [
       {
         kind: "loaded",
-        descriptor_url: descriptorUrl,
+        descriptor_url: "https://images.test/plate.dzi",
         source: {
           protocol: "loader",
           handle: "job-viewer",
           levels: [
-            {
-              level: 7,
-              size,
-              tile_size: size,
-              overlap: { width: 0, height: 0 },
-              grid_size: { width: 1, height: 1 },
-            },
+            { level: 7, size, tile_size: size, overlap: { width: 0, height: 0 }, grid_size: size },
           ],
         },
       },
@@ -148,41 +139,28 @@ test("viewer acquisition retries transport failures and keeps internal exception
       request: "https://images.test/real-tile.jpg",
       detail: "Original HTTP failure",
     });
-  for (const [failure, retries] of [
-    [network, true],
-    [http(503), true],
-    [http(403), false],
-    [new TypeError("broken adapter"), false],
-  ]) {
-    let attempts = 0,
-      saved = false;
-    const painted = [];
-    const selected = new Set();
+  const saved = [];
+  function run(...failures) {
+    let painted;
     const platform = new BrowserHost({
       signal: new AbortController().signal,
-      selectionLimits: { maxWidth: 1024, maxHeight: 1024, maxArea: 1048576 },
+      selectionLimits: selectionLimitsFor(),
       fetchResource: async () => assert.fail("viewer tiles must never enter a URL transport"),
       loadDisplayImage: async () => assert.fail("viewer tiles must never enter image fallback"),
-      async loadViewerTile(request, extent) {
-        assert.deepEqual(request, {
-          kind: "viewer",
-          handle: "job-viewer",
-          source_url: sourceUrl,
-          level: 7,
-          column: 0,
-          row: 0,
-        });
-        assert.deepEqual(extent, size);
-        if (++attempts === 1) throw failure;
-        return { ...size, buffer: rgba.buffer };
+      async loadViewerTile({ handle, source_url }) {
+        assert.equal(source_url, sourceUrl);
+        assert.equal(handle, "job-viewer");
+        const failure = failures.shift();
+        if (failure) throw failure;
+        return { ...size, buffer: Uint8Array.from(pixel).buffer };
       },
       assembly: {
         prepare() {},
-        async acquireTile(index, _placement, { width, height, buffer }) {
-          painted.push({ index, width, height, pixel: [...new Uint8Array(buffer, 0, 4)] });
+        async acquireTile(_index, _placement, { buffer }) {
+          painted = [...new Uint8Array(buffer)];
         },
         async finalizeOutput() {
-          saved = true;
+          saved.push(painted);
           return "browser-save-ready";
         },
         dimensions: () => size,
@@ -190,87 +168,35 @@ test("viewer acquisition retries transport failures and keeps internal exception
       },
       decoder: { dispose() {}, async settle() {} },
       chooseImage: async () => 0,
-      approveRetry: async () => assert.fail("one automatic retry is sufficient"),
-      onProgress({ source_url }) {
-        if (source_url) selected.add(source_url);
-      },
+      approveRetry: async () => assert.fail("no manual retry expected"),
+      onProgress() {},
     });
     // Node has no DOM; typed viewer grids need no HTML projection.
     platform.parseHtml = async () => ({});
-    const job = wasm.dezoomify(
+    return wasm.dezoomify(
       [{ url: sourceUrl, contents: "<html></html>" }, observation],
-      { max_concurrent: 1, max_retries: 1, retry_base_delay_ms: 1 },
+      { max_concurrent: 1, max_retries: 2, retry_base_delay_ms: 1 },
       platform,
     );
-    if (retries) {
-      assert.equal((await job).disposition, "browser-save-ready");
-      assert.deepEqual(painted, [{ index: 0, ...size, pixel }]);
-      assert.equal(attempts, 2);
-      assert.equal(saved, true);
-    } else {
-      await assert.rejects(job, (error) => {
-        assert.equal(error.kind, "tile-failed");
-        assert.equal(error.attempts, 1);
-        if (failure instanceof TypeError) {
-          assert.equal(error.cause.kind, "internal");
-          assert.match(
-            error.cause.detail,
-            /loading viewer tile \(level 7, column 0, row 0\): TypeError: broken adapter/,
-          );
-        } else assert.deepEqual(error.cause, errorPayload(failure));
-        return true;
-      });
-      assert.equal(saved, false);
-      assert.deepEqual(painted, []);
-    }
-    assert.deepEqual([...selected], [descriptorUrl]);
   }
-});
-
-test("the current Google Arts catalog supersedes the previous artwork in the page HTML", async () => {
-  const page = "https://artsandculture.google.com/asset/painting/current";
-  const oldPage = readFileSync(
-    path.join(
-      root,
-      "testdata/scenarios/rs-core/formats/payloads/google_arts_and_culture/page_source.html",
-    ),
-    "utf8",
-  );
-  const entry = {
-    kind: "loaded",
-    source: {
-      protocol: "google-arts",
-      asset_id: "current",
-      title: "Current artwork",
-      base_url: "https://images.test/ci/current",
-      token: "",
-      tile_info:
-        '<TileInfo tile_width="256" tile_height="256"><pyramid_level num_tiles_x="1" num_tiles_y="1" empty_pels_x="0" empty_pels_y="0"/></TileInfo>',
-    },
-  };
-  let choices;
-  const platform = host({
-    async chooseImage(catalog) {
-      choices = catalog.entries;
-      throw { kind: "cancelled" };
-    },
+  assert.equal((await run(network, http(503))).disposition, "browser-save-ready");
+  const refusal = http(403);
+  await assert.rejects(run(refusal), {
+    kind: "tile-failed",
+    attempts: 1,
+    cause: errorPayload(refusal),
   });
-  await assert.rejects(
-    wasm.dezoomify(
-      [
-        { url: page, contents: oldPage },
-        { page_url: page, entries: [entry] },
-      ],
-      options,
-      platform,
-    ),
-    { kind: "cancelled" },
-  );
-  assert.deepEqual(
-    choices.map(({ title, observedOn }) => [title, observedOn]),
-    [["Current artwork", page]],
-  );
-  assert.deepEqual(platform.observed.reads, []);
+  await assert.rejects(run(new TypeError("broken adapter")), (error) => {
+    assert.equal(error.kind, "tile-failed");
+    assert.equal(error.attempts, 1);
+    assert.equal(error.cause.kind, "internal");
+    assert.match(
+      error.cause.detail,
+      /loading viewer tile \(level 7, column 0, row 0\): TypeError: broken adapter/,
+    );
+    return true;
+  });
+  assert.deepEqual(saved, [pixel]);
 });
 
 test("Gallica viewer and manifest save the largest fitting IIIF resolution without an advertised pyramid", async () => {

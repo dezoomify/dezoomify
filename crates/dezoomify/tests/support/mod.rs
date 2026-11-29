@@ -15,10 +15,26 @@ mod stub;
 #[allow(unused_imports)]
 pub use stub::*;
 
+pub fn loaded_dzi(descriptor: &str, base: &str) -> ViewerEntry {
+    ViewerEntry::Loaded {
+        descriptor_url: Some(descriptor.into()),
+        source: ViewerSource::Dzi {
+            base: base.into(),
+            size: Size {
+                width: 128,
+                height: 96,
+            },
+            tile_size: 128,
+            overlap: 0,
+            format: "png".into(),
+        },
+    }
+}
+
 #[derive(Default)]
 pub struct MemoryHost {
     pub resources: HashMap<String, ResourceResponse>,
-    pub observations: RefCell<JobInputs>,
+    pub observations: JobInputs,
     pub fetch_failures: HashMap<String, Error>,
     pub fetched: RefCell<Vec<ResourceRequest>>,
     pub probes: RefCell<Vec<Tile>>,
@@ -82,7 +98,7 @@ impl Drop for Active<'_> {
 }
 impl Host for MemoryHost {
     async fn observe(&self, _: Interaction) -> Result<JobInputs, Error> {
-        Ok(self.observations.take())
+        Ok(self.observations.clone())
     }
 
     async fn parse_html(&self, query: HtmlQuery) -> Result<HtmlDocument, Error> {

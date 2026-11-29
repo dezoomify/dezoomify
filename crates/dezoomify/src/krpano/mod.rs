@@ -635,26 +635,26 @@ mod tests {
 
     #[test]
     fn loaded_cube_preserves_face_templates_query_escapes_and_tile_numbering() {
-        let source = |base_index| crate::model::ViewerSource::Krpano {
-            tile_size: 256,
-            base_index,
-            levels: vec![ViewerKrpanoLevel {
+        let image = |base_index| {
+            let levels = vec![ViewerKrpanoLevel {
                 width: 512,
                 height: 256,
                 shapes: vec![crate::model::ViewerKrpanoShape {
                     kind: ViewerKrpanoShapeKind::Cube,
                     url: "https://images.test/%s/%l/%00h_%v.jpg?token=a%2Bb".into(),
                 }],
-            }],
+            }];
+            viewer_image("https://museum.test/view", 256, base_index, levels)
         };
-        let page = "https://museum.test/view";
-        assert!(crate::viewer::compile_source(page, source(u32::MAX)).is_err());
-        let image = crate::viewer::compile_source(page, source(1)).unwrap();
-        assert_eq!(image.levels.len(), 6);
-        assert_eq!(image.levels[3].title.as_deref(), Some("Krpano Cube right"));
-        let grid = crate::test_support::grid(&image.levels[3]);
+        assert!(image(u32::MAX).is_err());
+        let image = image(1).unwrap();
+        let right = image
+            .levels
+            .iter()
+            .find(|level| level.title.as_deref() == Some("Krpano Cube right"))
+            .unwrap();
         assert_eq!(
-            crate::test_support::grid_tile_uri(grid, 1),
+            crate::test_support::grid_tile_uri(crate::test_support::grid(right), 1),
             "https://images.test/r/1/002_1.jpg?token=a%2Bb"
         );
     }

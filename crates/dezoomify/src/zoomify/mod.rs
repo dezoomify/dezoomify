@@ -476,48 +476,20 @@ mod tests {
     const XML: &[u8] = br#"<IMAGE_PROPERTIES WIDTH="512" HEIGHT="256" NUMTILES="2" NUMIMAGES="1" VERSION="1.8" TILESIZE="256"/>"#;
 
     #[test]
-    fn loaded_zoomify_only_identifies_directory_descriptors() {
-        for (base, expected) in [
-            (
-                "https://images.test/dir%2Fx//",
-                Some("https://images.test/dir%2Fx//ImageProperties.xml"),
-            ),
-            ("https://images.test/prefix-", None),
-            ("https://images.test/relay?dir=tiles/", None),
-            ("https://images.test/tiles/#page/", None),
-            ("file:///tiles/", None),
-        ] {
-            let source = crate::model::ViewerSource::Zoomify {
-                base: base.into(),
-                size: crate::model::Size {
-                    width: 256,
-                    height: 256,
-                },
-                tile_size: 256,
-                tile_count: 1,
-            };
-            assert_eq!(
-                source.descriptor_url("https://museum.test/page").as_deref(),
-                expected,
-                "{base}"
-            );
-        }
-    }
-
-    #[test]
     fn loaded_zoomify_checks_its_count_and_keeps_odd_sizes_and_tile_groups() {
-        let source = |tile_count| crate::model::ViewerSource::Zoomify {
-            base: "https://images.test/relay?file=z-".into(),
-            size: crate::model::Size {
-                width: 2055,
-                height: 1029,
-            },
-            tile_size: 64,
-            tile_count,
+        let image = |tile_count| {
+            viewer_image(
+                "https://images.test/relay?file=z-",
+                crate::model::Size {
+                    width: 2055,
+                    height: 1029,
+                },
+                64,
+                tile_count,
+            )
         };
-        let page = "https://museum.test/view";
-        assert!(crate::viewer::compile_source(page, source(769)).is_err());
-        let image = crate::viewer::compile_source(page, source(770)).unwrap();
+        assert!(image(769).is_err());
+        let image = image(770).unwrap();
         assert_eq!(
             image.levels[4].source.image_size(),
             Some((1027, 514).into())

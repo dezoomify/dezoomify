@@ -59,22 +59,27 @@ for (const kind of ["srcdoc", "blob", "http"]) {
     if (kind === "http") {
       assert.deepEqual(inputs, [], "HTTP frames require their own explicit scan");
       await loadModule(frame);
-      assert.equal(
-        await frame.evaluate(async () => (await ViewerScanner.scanViewers()).inputs.length),
-        1,
+      assert.deepEqual(
+        await frame.evaluate(async () =>
+          (await ViewerScanner.scanViewers()).inputs.map((c) => c.page_url),
+        ),
+        [frame.url()],
       );
-    } else assert.equal(inputs.length, 1);
+      return;
+    }
+    assert.deepEqual(
+      inputs.map(({ page_url }) => page_url),
+      [page.url()],
+    );
     if (kind === "srcdoc") {
-      const tile = await page.evaluate(async ({ page_url, entries: [{ source }] }) => {
-        try {
-          return await ViewerScanner.readViewerTile(
-            { handle: source.handle, source_url: page_url, level: 0, column: 0, row: 0 },
+      const tile = await page.evaluate(
+        (handle) =>
+          ViewerScanner.readViewerTile(
+            { handle, source_url: location.href, level: 0, column: 0, row: 0 },
             { width: 1, height: 1 },
-          );
-        } finally {
-          ViewerScanner.releaseViewerTiles([source.handle]);
-        }
-      }, inputs[0]);
+          ),
+        inputs[0].entries[0].source.handle,
+      );
       assert.deepEqual(tile, {
         ok: true,
         url: "https://viewer.fixture.test/inline-book/tiles/0/0_0.png",

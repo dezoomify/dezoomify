@@ -7,30 +7,6 @@ const DZI: &str =
     r#"<Image TileSize="256" Overlap="0" Format="jpg"><Size Width="512" Height="512"/></Image>"#;
 
 #[test]
-fn supplied_metadata_documents_are_read_without_fetching_again() {
-    use dezoomify::core::{
-        default_registry,
-        discovery::{DiscoveryInput, DiscoveryLimits},
-    };
-    let larger = DZI.replace("512", "1024");
-    let catalog = futures::executor::block_on(default_registry().discover(
-        vec![
-            DiscoveryInput::with_contents("https://page.test", "<html></html>"),
-            DiscoveryInput::with_contents("https://page.test/small.dzi", DZI)
-                .with_kind(DiscoveryInputKind::ObservedMetadata),
-            DiscoveryInput::with_contents("https://page.test/large.dzi", larger)
-                .with_kind(DiscoveryInputKind::ObservedMetadata),
-        ],
-        DiscoveryLimits::default(),
-        |_, _| async { panic!("loaded metadata must not fetch") },
-        support::parse_html,
-        |_| async { Ok(Vec::new()) },
-    ))
-    .unwrap();
-    assert_eq!(catalog.len(), 2);
-}
-
-#[test]
 fn supplied_observations_never_follow_links() {
     let host = MemoryHost::default();
     let loaded = JobInput::Resource(ResourceInput {
@@ -802,26 +778,15 @@ fn following_a_subcatalog_reuses_only_loaded_images_it_references() {
     const BOOK: &str = "https://book.test/volume";
     const ACTIVE: &str = "https://book.test/42.dzi";
     const MISSING: &str = "https://book.test/43.dzi";
-    let viewer = JobInput::Viewer(ViewerCatalog {
+    let mut host = MemoryHost::default();
+    host.observations.push(JobInput::Viewer(ViewerCatalog {
         page_url: PAGE.into(),
         entries: vec![
             ViewerEntry::Link { url: BOOK.into() },
-            ViewerEntry::Loaded {
-                descriptor_url: Some(ACTIVE.into()),
-                source: ViewerSource::Dzi {
-                    base: "https://book.test/loaded/".into(),
-                    size: Size {
-                        width: 128,
-                        height: 96,
-                    },
-                    tile_size: 128,
-                    overlap: 0,
-                    format: "png".into(),
-                },
-            },
+            support::loaded_dzi(ACTIVE, "https://book.test/loaded/"),
+            support::loaded_dzi("https://book.test/other.dzi", "https://book.test/other/"),
         ],
-    });
-    let mut host = MemoryHost::default();
+    }));
     host.resources.insert(
         BOOK.into(),
         ResourceResponse {
@@ -832,10 +797,7 @@ fn following_a_subcatalog_reuses_only_loaded_images_it_references() {
     futures::executor::block_on(async {
         let options = Options::default();
         let (mut job, catalog) = Job::start(
-            vec![
-                JobInput::with_contents(PAGE, "<html></html>"),
-                viewer.clone(),
-            ],
+            vec![JobInput::with_contents(PAGE, "<html></html>")],
             &options,
             &host,
         )
@@ -853,12 +815,11 @@ fn following_a_subcatalog_reuses_only_loaded_images_it_references() {
             panic!("volume pages: {:?}", volume.entries())
         };
         assert_eq!(active.source_url.as_deref(), Some(ACTIVE));
-        assert_eq!(active.observed_on.as_deref(), Some(PAGE));
+        assert_eq!(active.observed_on(), Some(PAGE));
         assert_eq!(missing.uri, MISSING);
-        host.observations.borrow_mut().push(viewer);
-        job.follow(missing.clone(), &host)
-            .await
-            .expect_err("another page cannot satisfy the missing scan");
+        let error = job.follow(missing.clone(), &host).await.unwrap_err();
+        host.settle().await;
+        assert!(matches!(error, Error::DiscoveryFailed { .. }), "{error:?}");
     });
     assert_eq!(
         host.fetched

@@ -2,10 +2,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { openSeadragonImages } from "../src/openseadragon/images.ts";
 import { readTileSource } from "../src/openseadragon/metadata.ts";
+import { retainedDescriptor } from "../src/openseadragon/sequence.ts";
 import { PageObject } from "../src/viewers/page-object.ts";
 import { ScanState } from "../src/viewers/scan-state.ts";
 
 const documentUrl = "https://viewer.example/page?image=1#plate-2";
+const snapshot = (source) => readTileSource(PageObject.from(source), documentUrl);
 const dzi = () => ({
   width: 1024,
   height: 768,
@@ -16,6 +18,14 @@ const dzi = () => ({
   minLevel: 0,
   maxLevel: 10,
 });
+const iiif = {
+  width: 1024,
+  height: 768,
+  version: 3,
+  protocol: "http://iiif.io/api/image",
+  tileFormat: "png",
+  tiles: [{ width: 256, height: 128, scaleFactors: [1, 2, 4] }],
+};
 
 test("ordinary image sources expose their original and reject missing or non-HTTP URLs", () => {
   const source = { type: "image", width: 5132, height: 2772, url: "./original.jpg" };
@@ -37,7 +47,7 @@ test("ordinary image sources expose their original and reject missing or non-HTT
 test("an inline DZI supplies detached geometry and its exact tile prefix", () => {
   const pageSource = dzi();
   pageSource.tilesUrl = "./tiles%2fproxy?filename=folder+1/image_files/";
-  const source = readTileSource(PageObject.from(pageSource), documentUrl);
+  const source = snapshot(pageSource);
   pageSource.width = 1;
   pageSource.tilesUrl = "https://changed.example/";
   assert.deepEqual(source, {
@@ -52,12 +62,10 @@ test("an inline DZI supplies detached geometry and its exact tile prefix", () =>
 
 test("DZI keeps the exact separator before the level and defers per-tile query suffixes", () => {
   for (const prefix of ["/view?tile=", "/view?tile=/", "/tiles//", "/prefix-", "/tiles/."]) {
-    const source = PageObject.from({ ...dzi(), tilesUrl: prefix });
-    assert.equal(readTileSource(source, documentUrl).base, `https://viewer.example${prefix}`);
+    assert.equal(snapshot({ ...dzi(), tilesUrl: prefix }).base, `https://viewer.example${prefix}`);
   }
   for (const queryParams of ["?token=%2B", ["?token=%2B"]]) {
-    const source = PageObject.from({ ...dzi(), queryParams });
-    assert.throws(() => readTileSource(source, documentUrl), /unsupported DZI/);
+    assert.throws(() => snapshot({ ...dzi(), queryParams }), /unsupported DZI/);
   }
 });
 
@@ -71,43 +79,30 @@ test("snapshotting ignores getters and rejects an executable tile URL override",
       throw new Error("page getter must not run");
     },
   });
-  assert.equal(readTileSource(PageObject.from(source), documentUrl).protocol, "dzi");
+  assert.equal(snapshot(source).protocol, "dzi");
   assert.equal(calls, 0);
   Object.defineProperty(source, "getTileUrl", {
     value() {
       throw new Error("custom URL must not run");
     },
   });
-  assert.throws(() => readTileSource(PageObject.from(source), documentUrl), /unsupported source/);
-  assert.throws(
-    () => readTileSource(PageObject.from({ ...dzi(), downloadTileStart() {} }), documentUrl),
-    /unsupported source/,
-  );
+  assert.throws(() => snapshot(source), /unsupported source/);
+  assert.throws(() => snapshot({ ...dzi(), downloadTileStart() {} }), /unsupported source/);
 });
 
 test("malformed IIIF arrays cannot become partially valid snapshots", () => {
-  const tile = { width: 256, scaleFactors: [1, 2, 4] };
-  const source = { width: 1024, height: 768, tileFormat: "png", _id: "/iiif", version: 3 };
-  for (const tiles of [[tile, null], [tile, 7], [{ ...tile, scaleFactors: [1, "2"] }]]) {
-    assert.throws(() => readTileSource(PageObject.from({ ...source, tiles }), documentUrl));
+  const [tile] = iiif.tiles;
+  for (const tiles of [[tile, null], [{ ...tile, scaleFactors: [1, "2"] }]]) {
+    assert.throws(() => snapshot({ ...iiif, _id: "/iiif", tiles }));
   }
 });
 
 test("IIIF preserves the service ID and tiled geometry across viewer versions", () => {
   for (const key of ["@id", "_id", "id"]) {
-    const source = {
-      width: 1024,
-      height: 768,
-      version: 3,
-      tileFormat: "png",
-      [key]: "/iipsrv?IIIF=/a%2Bb/image.tif",
-      tiles: [{ width: 256, height: 128, scaleFactors: [1, 2, 4] }],
-    };
-    const snapshot = readTileSource(PageObject.from(source), documentUrl);
-    const id = "https://viewer.example/iipsrv?IIIF=/a%2Bb/image.tif";
-    assert.deepEqual(snapshot, {
+    const source = snapshot({ ...iiif, [key]: "/iipsrv?IIIF=/a%2Bb/image.tif" });
+    assert.deepEqual(source, {
       protocol: "iiif",
-      id,
+      id: "https://viewer.example/iipsrv?IIIF=/a%2Bb/image.tif",
       version: 3,
       size: { width: 1024, height: 768 },
       tiles: [{ width: 256, height: 128, scale_factors: [1, 2, 4] }],
@@ -116,18 +111,28 @@ test("IIIF preserves the service ID and tiled geometry across viewer versions", 
   }
 });
 
+test("IIIF service identity preserves query paths and leaves ambiguous addresses anonymous", () => {
+  const service = "https://viewer.example/plate";
+  const query = "https://viewer.example/iipsrv?IIIF=scans/plate%2B1.tif";
+  for (const [id, expected] of [
+    [`${service}/info.json`, `${service}/info.json`],
+    [query, `${query}/info.json`],
+    [`${service}?signature=abc`, undefined],
+    [`${query}&token=abc`, undefined],
+    [`${service}#view`, undefined],
+  ]) {
+    assert.equal(
+      retainedDescriptor(PageObject.from({ ...iiif, id }), documentUrl)?.url,
+      expected,
+      id,
+    );
+  }
+});
+
 test("a full-length tile prefix or IIIF service remains usable", () => {
   const url = "https://viewer.example/".padEnd(2048, "a");
-  const dziSource = PageObject.from({ ...dzi(), tilesUrl: url });
-  assert.equal(readTileSource(dziSource, documentUrl).base, url);
-  const iiif = PageObject.from({
-    width: 512,
-    height: 512,
-    tileFormat: "jpg",
-    id: url,
-    tiles: [{ width: 256, scaleFactors: [1, 2] }],
-  });
-  assert.equal(readTileSource(iiif, documentUrl).id, url);
+  assert.equal(snapshot({ ...dzi(), tilesUrl: url }).base, url);
+  assert.equal(snapshot({ ...iiif, id: url }).id, url);
 });
 
 test("Zoomify preserves its tile count and exact proxy tile prefix", () => {
@@ -146,7 +151,7 @@ test("Zoomify preserves its tile count and exact proxy tile prefix", () => {
     ],
     tilesUrl: "/proxy?filename=dir%2Fimage/",
   };
-  const source = readTileSource(PageObject.from(viewer), documentUrl);
+  const source = snapshot(viewer);
   assert.deepEqual(source, {
     protocol: "zoomify",
     base: "https://viewer.example/proxy?filename=dir%2Fimage/",
@@ -155,11 +160,11 @@ test("Zoomify preserves its tile count and exact proxy tile prefix", () => {
     tile_count: 5,
   });
   viewer.fileFormat = "jpeg";
-  assert.throws(() => readTileSource(PageObject.from(viewer), documentUrl));
+  assert.throws(() => snapshot(viewer));
 });
 
 test("IIP preserves the server, image and ordered transforms", () => {
-  const viewer = PageObject.from({
+  const source = snapshot({
     width: 1024,
     height: 512,
     _tileWidth: 256,
@@ -169,7 +174,6 @@ test("IIP preserves the server, image and ordered transforms", () => {
     image: "scans/blue%2Bgreen+1.tif",
     transform: { twist: "1%2C2", contrast: 2 },
   });
-  const source = readTileSource(viewer, documentUrl);
   assert.deepEqual(source, {
     protocol: "iip",
     server: "https://viewer.example/images%2Fproxy",

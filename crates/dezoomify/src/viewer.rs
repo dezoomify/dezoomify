@@ -2,18 +2,49 @@
 //! Opaque tile loaders stay scoped to the Host and observing document.
 
 use std::collections::HashSet;
+use std::sync::Arc;
 
 use crate::Vec2d;
 use crate::core::{DiscoveryError, FormatSpec, ImagePlan, ResolvedImage, ResolvedLevel};
 use crate::model::{Size, TileSource, ViewerLevel, ViewerPyramid, ViewerSource, ViewerTileRequest};
+
+mod catalog;
 
 /// The selectable format for loader-backed grids has no document discovery routes.
 pub const SPEC: FormatSpec = FormatSpec::new("viewer", &[]).with_display_name("Page viewer");
 
 pub(crate) const MAX_LEVELS: usize = 64;
 
+/// An unaddressed image is identified by its source in the observing document.
+/// Equal dimensions, previews, or tile prefixes alone do not identify an image.
+#[derive(Debug, PartialEq, Eq)]
+pub struct ViewerObservation {
+    pub(crate) document: String,
+    identity: ViewerIdentity,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum ViewerIdentity {
+    Handle(String),
+    Inline(ViewerSource),
+}
+
+impl ViewerObservation {
+    pub(crate) fn replaces_document(&self, uri: &str) -> bool {
+        self.document == uri
+            && matches!(
+                &self.identity,
+                ViewerIdentity::Inline(ViewerSource::GoogleArts(_))
+            )
+    }
+
+    fn is_loader(&self) -> bool {
+        matches!(self.identity, ViewerIdentity::Handle(_))
+    }
+}
+
 impl ViewerSource {
-    pub(crate) const fn format(&self) -> &'static str {
+    const fn format(&self) -> &'static str {
         match self {
             Self::Dzi { .. } => crate::dzi::SPEC,
             Self::Zoomify { .. } => crate::zoomify::SPEC,
@@ -27,7 +58,7 @@ impl ViewerSource {
     }
 
     /// An independently openable descriptor, when the protocol facts identify one.
-    pub(crate) fn descriptor_url(&self, page: &str) -> Option<String> {
+    fn descriptor_url(&self, page: &str) -> Option<String> {
         let url = match self {
             Self::Iiif { id, .. } => crate::iiif::service_info_url(address(id).ok()?),
             Self::Zoomify { base, .. } => {
@@ -56,8 +87,16 @@ impl ViewerSource {
 pub(crate) fn compile_source(
     page_url: &str,
     source: ViewerSource,
+    descriptor: Option<String>,
 ) -> Result<ResolvedImage, DiscoveryError> {
     let page = http_url(page_url)?;
+    if let Some(uri) = &descriptor {
+        address(uri)?;
+    }
+    let identity = match &source {
+        ViewerSource::Loader(pyramid) => ViewerIdentity::Handle(pyramid.handle.clone()),
+        _ => ViewerIdentity::Inline(source.clone()),
+    };
     let format_id = source.format();
     let image = match source {
         ViewerSource::Dzi {
@@ -119,7 +158,11 @@ pub(crate) fn compile_source(
         ViewerSource::Loader(pyramid) => compile_pyramid(page_url, pyramid),
     }?;
     let mut image = image.resolve(format_id)?;
-    image.observed_on = Some(page_url.to_owned());
+    image.source_url = descriptor;
+    image.observation = Some(Arc::new(ViewerObservation {
+        document: page_url.to_owned(),
+        identity,
+    }));
     Ok(image)
 }
 

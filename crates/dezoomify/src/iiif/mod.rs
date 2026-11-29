@@ -870,46 +870,28 @@ fn tile_paths_follow_the_iiif_image_identifier() {
 
 #[test]
 fn loaded_iiif_keeps_its_service_id_declared_scales_and_versioned_sizes() {
-    let page = "https://museum.test/view";
-    for (version, id, descriptor, edge_tile) in [
+    for (version, id, edge_tile) in [
         (
             2,
             "http://localhost:8080/service?IIIF=a%2Fb&token=S%2B42",
-            "http://localhost:8080/service?IIIF=a%2Fb/info.json&token=S%2B42",
             "http://localhost:8080/service?IIIF=a%2Fb/512,256,88,44/44,/0/default.png&token=S%2B42",
         ),
         (
             3,
-            "https://images.test/a%2Fb/?token=S%2B42",
-            "https://images.test/a%2Fb/info.json?token=S%2B42",
-            "https://images.test/a%2Fb/512,256,88,44/44,22/0/default.png?token=S%2B42",
-        ),
-        (
-            3,
-            "https://images.test/book#view?IIIF=other",
-            "https://images.test/book/info.json#view?IIIF=other",
-            "https://images.test/book/512,256,88,44/44,22/0/default.png#view?IIIF=other",
+            "https://images.test/a%2Fb/#view?IIIF=other",
+            "https://images.test/a%2Fb/512,256,88,44/44,22/0/default.png#view?IIIF=other",
         ),
     ] {
-        let source = crate::model::ViewerSource::Iiif {
-            id: id.into(),
-            version,
-            size: crate::model::Size {
-                width: 600,
-                height: 300,
-            },
-            tiles: vec![ViewerIiifTile {
-                width: 256,
-                height: 64,
-                scale_factors: vec![2],
-            }],
-            format: "png".into(),
+        let tiles = vec![ViewerIiifTile {
+            width: 256,
+            height: 64,
+            scale_factors: vec![2],
+        }];
+        let image = viewer_image(id, version, (600, 300).into(), tiles, "png".into()).unwrap();
+        let [level] = image.levels.as_slice() else {
+            panic!("expected only the declared scale")
         };
-        assert_eq!(source.descriptor_url(page).as_deref(), Some(descriptor));
-        let image = crate::viewer::compile_source(page, source).unwrap();
-        assert_eq!(image.levels.len(), 1);
-        let grid = crate::test_support::grid(&image.levels[0]);
-        assert_eq!(grid.image_size(), (300, 150).into());
+        let grid = crate::test_support::grid(level);
         assert_eq!(crate::test_support::grid_tile_uri(grid, 5), edge_tile);
     }
 }

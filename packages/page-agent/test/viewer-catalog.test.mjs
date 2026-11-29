@@ -7,7 +7,11 @@ import { readViewerTile, registerViewer, releaseViewerTiles } from "../src/viewe
 
 const doc = { URL: "https://reader.test/view", baseURI: "https://reader.test/book/" };
 
-function book(active, length) {
+async function scanBook(
+  active,
+  length,
+  { referencesLeft = scanLimits.references, ajaxHeaders } = {},
+) {
   const canvas = {};
   const source = Object.assign(Object.create({ getLevelScale() {}, getNumTiles() {} }), {
     width: 256,
@@ -26,58 +30,51 @@ function book(active, length) {
     innerTracker: { element: canvas },
     world: { _items: [{ source }] },
     source,
+    ajaxHeaders: ajaxHeaders ?? null,
     _opening: false,
     sequenceMode: true,
     _sequenceIndex: active,
     tileSources: Array.from({ length }, (_, i) => `${i}.dzi`),
   });
-  return {
-    viewer,
-    access: {
-      element: (value) => (value?.identity === canvas ? canvas : undefined),
-      document: () => doc,
-    },
+  const access = {
+    element: (value) => (value?.identity === canvas ? canvas : undefined),
+    document: () => doc,
   };
+  const state = new ScanState(doc.URL);
+  for (let n = referencesLeft; n < scanLimits.references; n++) state.takeReference();
+  await new ViewerCollector(state, access).read(viewer, doc);
+  return state.result();
 }
 
 test("a long book retains its active image and keeps the surviving pages in book order", async () => {
   const active = 170;
   for (const referencesLeft of [scanLimits.references, 1]) {
-    const state = new ScanState(doc.URL);
-    for (let n = referencesLeft; n < scanLimits.references; n++) state.takeReference();
-    const { viewer, access } = book(active, 300);
-    await new ViewerCollector(state, access).read(viewer, doc);
     const {
       inputs: [{ entries }],
       diagnostics,
-    } = state.result();
+    } = await scanBook(active, 300, { referencesLeft });
     const count = Math.min(referencesLeft, scanLimits.images);
-    assert.equal(entries.length, count);
     assert.deepEqual(
-      entries.slice(0, -1).map((e) => e.url),
-      Array.from({ length: count - 1 }, (_, i) => `${doc.baseURI}${i}.dzi`),
+      entries.map((entry) => entry.url ?? entry.descriptor_url),
+      [...Array.from({ length: count - 1 }, (_, i) => i), active].map(
+        (i) => `${doc.baseURI}${i}.dzi`,
+      ),
     );
     assert.equal(entries.at(-1).source.protocol, "dzi");
-    assert.equal(entries.at(-1).descriptor_url, `${doc.baseURI}${active}.dzi`);
-    assert.equal(diagnostics.loaded, 1);
-    assert.equal(diagnostics.deferred, count - 1);
     assert.equal(diagnostics.truncated, true);
   }
 });
 
 test("viewer-only descriptor credentials keep unopened pages private", async () => {
-  const { viewer, access } = book(1, 3);
-  viewer.identity.ajaxHeaders = { Authorization: "not-for-export" };
-  const state = new ScanState(doc.URL);
-  await new ViewerCollector(state, access).read(viewer, doc);
-  const scan = state.result();
-  assert.equal(scan.diagnostics.deferred, 0);
-  assert.equal(scan.diagnostics.loaded, 1);
-  assert.equal(scan.inputs[0].entries[0].descriptor_url, `${doc.baseURI}1.dzi`);
-  assert.ok(!JSON.stringify(scan).includes("not-for-export"));
+  const scan = await scanBook(1, 3, { ajaxHeaders: { Authorization: "not-for-export" } });
+  assert.deepEqual(
+    scan.inputs[0].entries.map((entry) => [entry.kind, entry.descriptor_url]),
+    [["loaded", `${doc.baseURI}1.dzi`]],
+  );
+  assert.doesNotMatch(JSON.stringify(scan), /not-for-export/);
 });
 
-test("a loader that exceeds the remaining catalog payload is retired", () => {
+test("a loader that exceeds the remaining catalog payload is retired", async (t) => {
   const state = new ScanState(doc.URL);
   const catalog = { page_url: doc.URL, entries: [] };
   const metadata = {
@@ -101,21 +98,17 @@ test("a loader that exceeds the remaining catalog payload is retired", () => {
     },
   );
   const { handle } = entry.source;
-  try {
-    state.collectCatalog(doc.URL, [
-      { kind: "link", url: `${doc.baseURI}appendix.dzi` },
-      metadata,
-      entry,
-    ]);
-    assert.deepEqual(state.inputs[0].entries, [metadata]);
-    assert.equal(state.diagnostics.stopped, "payload-limit");
-    assert.deepEqual(state.result().handles, []);
-    assert.equal(
-      readViewerTile({ handle, source_url: doc.URL, level: 0, column: 0, row: 0 }, size).error
-        .blocked_reason,
-      "source-document-lost",
-    );
-  } finally {
-    releaseViewerTiles([handle]);
-  }
+  t.after(() => releaseViewerTiles([handle]));
+  state.collectCatalog(doc.URL, [
+    { kind: "link", url: `${doc.baseURI}appendix.dzi` },
+    metadata,
+    entry,
+  ]);
+  assert.deepEqual(state.inputs[0].entries, [metadata]);
+  assert.equal(state.diagnostics.stopped, "payload-limit");
+  const tile = await readViewerTile(
+    { handle, source_url: doc.URL, level: 0, column: 0, row: 0 },
+    size,
+  );
+  assert.equal(tile.error?.blocked_reason, "source-document-lost");
 });

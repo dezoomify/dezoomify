@@ -227,7 +227,7 @@ impl ImagePlan {
         Ok(ResolvedImage {
             title: self.title,
             source_url: None,
-            observed_on: None,
+            observation: None,
             format,
             levels: self.levels,
             warnings: self.warnings,
@@ -280,11 +280,20 @@ pub struct ResolvedImage {
     pub title: Option<String>,
     /// Format-designated entry point which can resolve this image's catalog independently.
     pub source_url: Option<String>,
-    pub observed_on: Option<String>,
+    pub observation: Option<Arc<crate::viewer::ViewerObservation>>,
     /// Static registry name of the format which produced this descriptor.
     pub format: &'static str,
     pub levels: Vec<ResolvedLevel>,
     pub warnings: Vec<String>,
+}
+
+impl ResolvedImage {
+    #[must_use]
+    pub fn observed_on(&self) -> Option<&str> {
+        self.observation
+            .as_ref()
+            .map(|source| source.document.as_str())
+    }
 }
 
 pub(crate) type DescriptorImages = Arc<BTreeMap<String, ResolvedImage>>;
@@ -307,6 +316,15 @@ pub enum DiscoveredEntry {
 }
 
 impl DiscoveredEntry {
+    /// Entry point of the resource or catalog. A multi-image source URL need
+    /// not identify an individual image.
+    pub(crate) fn uri(&self) -> Option<&str> {
+        match self {
+            Self::Ready(image) => image.source_url.as_deref(),
+            Self::Deferred(link) => Some(&link.uri),
+        }
+    }
+
     /// Compile one deferred resource into a catalog entry.
     #[must_use]
     pub fn deferred(uri: impl Into<String>, title: Option<String>, warnings: Vec<String>) -> Self {
@@ -320,13 +338,38 @@ impl DiscoveredEntry {
     }
 }
 
+impl From<&DiscoveredEntry> for PublicCatalogEntry {
+    fn from(entry: &DiscoveredEntry) -> Self {
+        match entry {
+            DiscoveredEntry::Ready(image) => Self::Image(image.into()),
+            DiscoveredEntry::Deferred(image) => Self::ImageRequest(ImageRequest {
+                title: image.title.clone(),
+                uri: image.uri.clone(),
+                size: image.size.clone(),
+                preview: image.preview.clone(),
+            }),
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default)]
 #[doc(hidden)]
 pub struct DiscoveryCatalog {
     entries: Vec<DiscoveredEntry>,
-    /// Reference extraction records membership only. A viewer sequence can
-    /// supply more precise order and repeated positions for the same URLs.
-    pub(super) reference_inventory: bool,
+    pub(super) order: CatalogOrder,
+    /// The format-designated entry point names the whole catalog, even when
+    /// all its pages are still deferred.
+    pub(super) source_url: Option<String>,
+}
+
+/// Which source gets to assign positions when two catalogs name the same page.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) enum CatalogOrder {
+    Declared,
+    Sequence,
+    References,
+    #[default]
+    Individual,
 }
 
 /// Floor a fractional tile coordinate, rejecting non-finite or out-of-range
@@ -359,10 +402,25 @@ impl DiscoveryCatalog {
                 });
             }
         }
+        let order = match entries.as_slice() {
+            [] | [DiscoveredEntry::Ready(_)] => CatalogOrder::Individual,
+            _ => CatalogOrder::Declared,
+        };
         Self {
             entries,
-            reference_inventory: false,
+            order,
+            source_url: None,
         }
+    }
+
+    pub(crate) fn sequence(entries: Vec<DiscoveredEntry>) -> Self {
+        let mut catalog = Self::new(entries);
+        catalog.order = if catalog.len() > 1 {
+            CatalogOrder::Sequence
+        } else {
+            CatalogOrder::Individual
+        };
+        catalog
     }
 
     pub(super) fn references(urls: Vec<String>) -> Self {
@@ -371,7 +429,8 @@ impl DiscoveryCatalog {
                 .into_iter()
                 .map(|url| DiscoveredEntry::deferred(url, None, Vec::new()))
                 .collect(),
-            reference_inventory: true,
+            order: CatalogOrder::References,
+            source_url: None,
         }
     }
 
@@ -379,21 +438,7 @@ impl DiscoveryCatalog {
     #[must_use]
     pub fn public_catalog(&self) -> Catalog {
         Catalog {
-            entries: self
-                .entries
-                .iter()
-                .map(|entry| match entry {
-                    DiscoveredEntry::Ready(image) => PublicCatalogEntry::Image(image.into()),
-                    DiscoveredEntry::Deferred(image) => {
-                        PublicCatalogEntry::ImageRequest(ImageRequest {
-                            title: image.title.clone(),
-                            uri: image.uri.clone(),
-                            size: image.size.clone(),
-                            preview: image.preview.clone(),
-                        })
-                    }
-                })
-                .collect(),
+            entries: self.entries.iter().map(Into::into).collect(),
         }
     }
 
@@ -418,6 +463,7 @@ impl DiscoveryCatalog {
     }
 
     pub(crate) fn with_source_url(mut self, uri: &str) -> Self {
+        self.source_url = Some(uri.to_owned());
         for entry in &mut self.entries {
             if let DiscoveredEntry::Ready(image) = entry {
                 image.source_url = Some(uri.into());
@@ -453,7 +499,7 @@ impl From<&ResolvedImage> for Image {
         Self {
             title: image.title.clone(),
             source_url: image.source_url.clone(),
-            observed_on: image.observed_on.clone(),
+            observed_on: image.observed_on().map(str::to_owned),
             preview: image_preview(image),
             format: image.format.to_string(),
             size,

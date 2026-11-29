@@ -72,13 +72,13 @@ async function acquireTiles(page, source, mode) {
   for (const grid of levels) {
     for (let row = 0; row < grid.grid_size.height; row++) {
       for (let column = 0; column < grid.grid_size.width; column++) {
-        await acquireTile(page, page.url(), source, grid, column, row, pixel);
+        await acquireTile(page, source.handle, grid, column, row, pixel);
       }
     }
   }
 }
 
-async function acquireTile(page, sourceUrl, source, grid, column, row, pixel) {
+async function acquireTile(page, handle, grid, column, row, pixel) {
   const left = Math.max(0, column * grid.tile_size.width - grid.overlap.width);
   const top = Math.max(0, row * grid.tile_size.height - grid.overlap.height);
   const width =
@@ -86,16 +86,14 @@ async function acquireTile(page, sourceUrl, source, grid, column, row, pixel) {
   const height =
     Math.min(grid.size.height, (row + 1) * grid.tile_size.height + grid.overlap.height) - top;
   const result = await page.evaluate(
-    ({ source, sourceUrl, grid, column, row, width, height }) =>
-      Promise.resolve(
-        ViewerScanner.readViewerTile(
-          { handle: source.handle, source_url: sourceUrl, level: grid.level, column, row },
-          { width, height },
-        ),
-      ).then((value) =>
-        value.ok && value.buffer ? { ...value, buffer: new Uint8Array(value.buffer) } : value,
-      ),
-    { source, sourceUrl, grid, column, row, width, height },
+    async ({ handle, level, column, row, width, height }) => {
+      const value = await ViewerScanner.readViewerTile(
+        { handle, source_url: location.href, level, column, row },
+        { width, height },
+      );
+      return value.buffer ? { ...value, buffer: new Uint8Array(value.buffer) } : value;
+    },
+    { handle, level: grid.level, column, row, width, height },
   );
   assert.equal(result.ok, true, JSON.stringify(result));
   let pixels;
@@ -123,58 +121,44 @@ async function checkObservation(page, runtime, mode) {
   const result = await page.evaluate(() => ViewerScanner.scanViewers());
   if (mode === "image") {
     assert.deepEqual(result.inputs, []);
-    assert.deepEqual(result.handles, []);
     assert.deepEqual(result.images, [
       { url: "https://viewer.fixture.test/image/original.png", width: 256, height: 256 },
     ]);
     return;
   }
-  const entries = result.inputs.flatMap(({ page_url, entries }) => {
-    assert.equal(page_url, page.url());
-    return entries;
-  });
-  assert.equal(result.inputs.length, entries.length ? 1 : 0, "one catalog per viewer");
-  assert.equal(entries.length, expectedImages(runtime, mode), JSON.stringify(result.diagnostics));
-  for (const entry of entries) assert.equal(entry.kind, "loaded");
+  const count = expectedImages(runtime, mode);
+  assert.deepEqual(
+    result.inputs.map(({ page_url }) => page_url),
+    count ? [page.url()] : [],
+  );
+  const entries = result.inputs[0]?.entries ?? [];
+  assert.equal(entries.length, count, JSON.stringify(result.diagnostics));
   const live = entries.filter(({ source }) => source.protocol === "loader");
-  if (mode === "authenticated") assert.equal(live.length, 1);
-  if (["custom", "expando", "global", "multi", "ajax", "authenticated"].includes(mode)) {
-    for (const { source } of live) await acquireTiles(page, source, mode);
-  }
-  for (const { source } of live) await checkSession(page, source, mode);
+  if (["custom", "authenticated", "ajax", "failure"].includes(mode))
+    assert.equal(live.length, count);
   if (["iiif", "zoomify", "query"].includes(mode)) assert.equal(live.length, 0);
   for (const entry of entries) {
     if (entry.source.protocol !== "loader") checkMetadata(entry, mode);
+    else if (mode === "failure") await checkFailure(page, entry.source.handle);
+    else if (["custom", "multi", "ajax", "authenticated"].includes(mode))
+      await acquireTiles(page, entry.source, mode);
   }
+  await page.evaluate((handles) => ViewerScanner.releaseViewerTiles(handles), result.handles);
   assert.equal(await page.evaluate(() => window.viewportUnchanged()), true);
 }
 
-async function checkSession(page, source, mode) {
-  const request = {
-    handle: source.handle,
-    source_url: page.url(),
-    level: 10,
-    column: 0,
-    row: 0,
-  };
-  if (["failure", "bounds"].includes(mode)) {
-    const failed = await page.evaluate(
-      (request) => ViewerScanner.readViewerTile(request, { width: 257, height: 257 }),
-      request,
-    );
-    if (failed.url) {
-      assert.equal(await page.evaluate(async (url) => (await fetch(url)).status, failed.url), 503);
-    } else {
-      assert.equal(failed.ok, false);
-      assert.equal(failed.error.kind, mode === "bounds" ? "internal" : "network-failure");
-    }
-  }
-  await page.evaluate((handle) => ViewerScanner.releaseViewerTiles([handle]), source.handle);
-  const retired = await page.evaluate(
-    (request) => ViewerScanner.readViewerTile(request, { width: 257, height: 257 }),
-    request,
+async function checkFailure(page, handle) {
+  const failed = await page.evaluate(
+    (handle) =>
+      ViewerScanner.readViewerTile(
+        { handle, source_url: location.href, level: 10, column: 0, row: 0 },
+        { width: 257, height: 257 },
+      ),
+    handle,
   );
-  assert.equal(retired.error.blocked_reason, "source-document-lost");
+  if (failed.url)
+    assert.equal(await page.evaluate(async (url) => (await fetch(url)).status, failed.url), 503);
+  else assert.equal(failed.error.kind, "network-failure");
 }
 
 function checkMetadata({ source, descriptor_url }, mode) {

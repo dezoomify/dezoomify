@@ -60,15 +60,18 @@ test("navigation discovers the current Google artwork", async ({ page }) => {
   for (const id of ["first", "second"]) {
     await page.evaluate(showArtwork, { id });
     const inputs = await page.evaluate(async () => (await ViewerScanner.scanViewers()).inputs);
-    assert.equal(inputs.length, 1);
-    const [{ page_url, entries }] = inputs;
-    assert.equal(page_url, page.url());
-    assert.equal(entries.length, 1);
-    const [{ kind, descriptor_url, source: metadata }] = entries;
-    assert.equal(kind, "loaded");
+    assert.deepEqual(
+      inputs.map(({ page_url }) => page_url),
+      [page.url()],
+    );
+    const [{ entries }] = inputs;
+    assert.deepEqual(
+      entries.map(({ source }) => source.asset_id),
+      [id],
+    );
+    const [{ descriptor_url, source: metadata }] = entries;
     assert.equal(descriptor_url, undefined);
     assert.equal(metadata.protocol, "google-arts");
-    assert.equal(metadata.asset_id, id);
     assert.equal(metadata.title, `Painting ${id}`);
     assert.equal(metadata.base_url, `https://lh3.googleusercontent.com/ci/${id}`);
     assert.equal(metadata.token, `token-${id}`);

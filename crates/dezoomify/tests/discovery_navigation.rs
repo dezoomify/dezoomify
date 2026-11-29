@@ -903,20 +903,11 @@ fn a_large_resource_inventory_is_ranked_before_spending_the_read_budget() {
 }
 
 #[test]
-fn iip_deepzoom_inventory_resolves_the_original_descriptor_once() {
+fn iip_deepzoom_inventory_preserves_the_encoded_image_name() {
     let metadata = "https://archive.test/iipsrv/session?DeepZoom=/book/a%2Bb.jp2.dzi";
     let tile = "https://archive.test/iipsrv/session?DeepZoom=/book/a%2Bb.jp2_files/9/0_0.jpg";
-    for inventory in [vec![metadata], vec![tile], vec![metadata, tile]] {
-        let inputs = std::iter::once(DiscoveryInput::with_contents(PAGE, "<html></html>"))
-            .chain(inventory.into_iter().map(observed))
-            .collect();
-        let (catalog, requests) =
-            support::discover_inputs(default_registry(), inputs, Default::default(), |uri| {
-                assert_eq!(uri, metadata);
-                Some(Ok((DZI.to_vec(), None)))
-            });
-        assert_eq!(support::ready_image(catalog.unwrap()).format, "deepzoom");
-        assert_eq!(requests.len(), 1);
+    for url in [metadata, tile] {
+        image(vec![observed(url)], &[(metadata, DZI)], "deepzoom");
     }
 }
 

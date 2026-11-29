@@ -1,0 +1,89 @@
+//! Merge choices from all discovery sources. Catalog order and image availability
+//! are independent: a manifest can name the pages while a viewer supplies the pixels.
+
+use super::descriptors::Descriptors;
+use super::{DescriptorImages, DiscoveryCatalog, DiscoveryResult};
+use crate::core::DiscoveredEntry;
+use crate::core::model::CatalogOrder;
+use crate::model::CatalogEntry;
+use crate::viewer::ViewerObservation;
+use std::sync::Arc;
+
+#[derive(PartialEq, Eq)]
+enum Choice {
+    Descriptor(String),
+    Unaddressed(Arc<ViewerObservation>),
+    Presented(Box<CatalogEntry>),
+}
+
+impl Choice {
+    fn of(entry: &DiscoveredEntry, order: CatalogOrder, images: &DescriptorImages) -> Self {
+        match entry {
+            DiscoveredEntry::Deferred(link) if order != CatalogOrder::Declared => {
+                Self::Descriptor(link.uri.clone())
+            }
+            DiscoveredEntry::Ready(image) => match (&image.source_url, &image.observation) {
+                (Some(url), _) if images.contains_key(url) => Self::Descriptor(url.clone()),
+                (None, Some(viewer)) => Self::Unaddressed(viewer.clone()),
+                _ => Self::Presented(Box::new(entry.into())),
+            },
+            _ => Self::Presented(Box::new(entry.into())),
+        }
+    }
+
+    fn covers(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Presented(choice), Self::Descriptor(uri)) => {
+                matches!(choice.as_ref(), CatalogEntry::ImageRequest(canvas) if canvas.uri == *uri)
+            }
+            _ => self == other,
+        }
+    }
+}
+
+impl DiscoveryCatalog {
+    /// A declared book owns the positions of its pages, ahead of flat inventories
+    /// and standalone images. Unrelated choices retain discovery priority.
+    pub(super) fn merge(
+        catalogs: impl IntoIterator<Item = Self>,
+        mut descriptors: Descriptors,
+    ) -> DiscoveryResult {
+        let mut catalogs: Vec<_> = catalogs.into_iter().enumerate().collect();
+        for image in descriptors.index_decoded(catalogs.iter().map(|(_, catalog)| catalog)) {
+            catalogs.push((catalogs.len(), Self::new([DiscoveredEntry::Ready(image)])));
+        }
+        let images = descriptors.images;
+        catalogs.sort_by_key(|(_, catalog)| catalog.order);
+        let mut result = vec![Vec::new(); catalogs.len()];
+        let mut seen = Vec::<Choice>::new();
+        for (position, catalog) in catalogs {
+            let previous = seen.len();
+            let order = catalog.order;
+            for entry in catalog.into_entries() {
+                let choice = Choice::of(&entry, order, &images);
+                // Compare only with earlier catalogs. A book may use the same
+                // image for two different pages, even with identical labels.
+                if !seen[..previous].iter().any(|old| old.covers(&choice)) {
+                    seen.push(choice);
+                    result[position].push(bind(entry, &images));
+                }
+            }
+        }
+        DiscoveryResult {
+            catalog: Self::new(result.into_iter().flatten()),
+            descriptors: images,
+        }
+    }
+}
+
+fn bind(entry: DiscoveredEntry, images: &DescriptorImages) -> DiscoveredEntry {
+    let Some(image) = entry.uri().and_then(|uri| images.get(uri)) else {
+        return entry;
+    };
+    let mut image = image.clone();
+    if let DiscoveredEntry::Deferred(link) = entry {
+        image.title = link.title.or(image.title);
+        image.warnings.extend(link.warnings);
+    }
+    DiscoveredEntry::Ready(image)
+}

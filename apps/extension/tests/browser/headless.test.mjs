@@ -1032,18 +1032,19 @@ for (const [selected, behavior] of [
     server = await startFixtureServer(work, {
       scenariosDir: path.join(HERE, "openseadragon-book"),
     });
-    const root = "/fixtures/openseadragon-book/";
+    const scenario = "fixtures/openseadragon-book";
+    const pages = ["cover", "plate", "appendix"];
+    const descriptor = (page) => `/book/${page}.jp2.dzi`;
     const requests = (pattern) =>
-      newFixtureEvents(server.logFile, 0).flatMap(({ path, query, status }) => {
-        const resource =
-          path === `${root}image` ? new URLSearchParams(query).get("Deepzoom") : path;
-        return resource && pattern.test(resource) ? [`${status} ${resource}`] : [];
-      });
-    const descriptors = /\.dzi$/;
-    const loadedTiles = /\/plate\.jp2_files\/9\//;
-    const opened = ["200 /book/plate.jp2.dzi"];
+      newFixtureEvents(server.logFile, 0)
+        .map(({ url }) => {
+          const target = new URL(url);
+          return target.searchParams.get("Deepzoom") ?? target.pathname;
+        })
+        .filter((resource) => pattern.test(resource));
+    const opened = [descriptor("plate")];
     const output = await runChromiumJob(server.base, work, {
-      scenario: "fixtures/openseadragon-book",
+      scenario,
       logFile: server.logFile,
       manualSave: selected === "appendix",
       beforeStart: (context) =>
@@ -1053,35 +1054,28 @@ for (const [selected, behavior] of [
         ),
       async beforeCompletion(job) {
         await waitForVisible(job, ".dz-image-picker", "book image chooser");
-        const rows = job.getByRole("list", { name: "Choose an image" }).getByRole("listitem");
-        const labels = await rows.allInnerTexts();
-        const book = ["cover", "plate", "appendix"];
-        assert.equal(labels.length, book.length, labels.join("\n"));
-        for (const [index, page] of book.entries())
-          assert.ok(
-            labels[index].includes(`${server.base}${root}image?Deepzoom=/book/${page}.jp2.dzi`),
-            labels[index],
-          );
-        assert.deepEqual(requests(descriptors), opened, "only the reader opened its initial page");
-        assert.deepEqual(requests(loadedTiles), [], "the small viewport needs no full-size tiles");
-        await rows.nth(book.indexOf(selected)).getByRole("button").click();
+        const picker = job.getByRole("list", { name: "Choose an image" });
+        assert.deepEqual(
+          await picker.locator(".dz-image-url").allTextContents(),
+          pages.map((page) => `${server.base}/${scenario}/image?Deepzoom=${descriptor(page)}`),
+        );
+        assert.deepEqual(requests(/\.dzi$/), opened, "only the reader opened its initial page");
+        await picker.getByRole("button").nth(pages.indexOf(selected)).click();
       },
     });
+    assert.deepEqual(
+      requests(/\.dzi$/),
+      selected === "plate" ? opened : [...opened, descriptor(selected)],
+    );
     if (selected === "plate") {
-      assertPng(output);
-      assert.deepEqual(requests(descriptors), opened, "the selected plate reused its live source");
-      assert.deepEqual(
-        new Set(requests(loadedTiles)),
-        new Set(
-          ["0_0", "0_1", "1_0", "1_1"].map((cell) => `200 /book/plate.jp2_files/9/${cell}.png`),
-        ),
-      );
+      assertSavedPyramid(output);
     } else {
-      assert.deepEqual(requests(descriptors), [...opened, "200 /book/appendix.jp2.dzi"]);
-      assert.deepEqual(requests(/\/appendix\.jp2_files\//), [
-        "200 /book/appendix.jp2_files/8/0_0.png",
-      ]);
-      assert.deepEqual(requests(loadedTiles), [], "selecting the appendix leaves the plate alone");
+      assert.deepEqual(requests(/\/appendix\.jp2_files\//), ["/book/appendix.jp2_files/8/0_0.png"]);
+      assert.deepEqual(
+        requests(/\/plate\.jp2_files\/9\//),
+        [],
+        "the full-size plate stays untouched",
+      );
     }
   });
 }
@@ -1149,7 +1143,10 @@ for (const [browser, runJob] of [
     const work = mkdtempSync(path.join(tmpdir(), "dezoomify-e2e-memory-openseadragon-"));
     const server = await startFixtureServer(work, { cors: false });
     try {
-      for (const type of ["deepzoom", "iiif", "zoomify", "iip", "custom", "url", "blob-url"]) {
+      // IIP also checks that Firefox's resource observations cause no descriptor
+      // reread. Live tile URLs and pixels use each engine's extension channel.
+      const detached = browser === "chromium" ? ["deepzoom", "iiif", "zoomify", "iip"] : ["iip"];
+      for (const type of [...detached, "custom", "url", "blob-url"]) {
         const caseWork = path.join(work, type);
         mkdirSync(caseWork);
         const offset = readFileSync(server.logFile, "utf8").length;

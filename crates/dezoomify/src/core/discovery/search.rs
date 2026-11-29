@@ -6,8 +6,7 @@ use super::*;
 use futures_util::{FutureExt, StreamExt, stream::FuturesUnordered};
 use std::collections::{BTreeMap, BTreeSet};
 
-mod viewers;
-use viewers::Viewers;
+use super::descriptors::{Availability, Declaration, Descriptors};
 
 #[derive(Clone)]
 enum Read {
@@ -100,8 +99,8 @@ struct Search {
     ready: Vec<Branch>,
     catalogs: Vec<(Priority, DiscoveryCatalog)>,
     observations: BTreeMap<usize, (Priority, DiscoveryCatalog)>,
-    viewers: Viewers,
-    declared: BTreeMap<String, Specificity>,
+    viewers: Vec<DiscoveryCatalog>,
+    descriptors: Descriptors,
     diagnostics: Vec<CandidateDiagnostic>,
     order: usize,
     attempted: usize,
@@ -121,7 +120,7 @@ impl Search {
             }
         };
         let mut search = Self {
-            viewers: Viewers::new(plans),
+            descriptors: Descriptors::new(plans),
             ..Default::default()
         };
         search.inputs(inputs, specs, false)?;
@@ -184,13 +183,33 @@ impl Search {
                     );
                 }
                 DiscoveryInput::Viewer(catalog) => {
-                    observed |= self.viewers.observe(catalog, specs, |spec, error| {
-                        record_diagnostic(&mut self.diagnostics, spec, error)
-                    })?;
+                    observed |= self.add_viewer(catalog, specs)?;
                 }
             }
         }
         Ok(observed || self.ready.len() > previous)
+    }
+
+    fn add_viewer(
+        &mut self,
+        input: ViewerCatalog,
+        specs: &[FormatSpec],
+    ) -> Result<bool, DiscoveryError> {
+        let (catalog, learned) =
+            input.compile(specs, &mut self.descriptors.images, |spec, error| {
+                record_diagnostic(&mut self.diagnostics, spec, error)
+            })?;
+        if catalog.is_empty()
+            || self
+                .viewers
+                .iter()
+                .any(|old| old.same_viewer_pages(&catalog))
+        {
+            return Ok(learned);
+        }
+        self.descriptors.declare(&catalog, Declaration::Viewer);
+        self.viewers.push(catalog);
+        Ok(true)
     }
 
     fn root(
@@ -268,14 +287,14 @@ impl Search {
     fn advance(&mut self) -> Result<(), DiscoveryError> {
         while let Some(mut branch) = self.ready.pop() {
             let result = branch.prepare(|request| {
-                request.headers.is_empty()
-                    && (self.viewers.declares(&request.uri)
-                        || self.viewers.cached(&request.uri).is_some())
-                    && (self.viewers.replaces_document(&request.uri)
-                        || self
-                            .resources
-                            .get(request)
-                            .is_none_or(|entry| entry.supplied.is_none()))
+                let supplied = self
+                    .resources
+                    .get(request)
+                    .is_some_and(|entry| entry.supplied.is_some());
+                matches!(
+                    self.descriptors.availability(request, supplied),
+                    Availability::Listed | Availability::Retained
+                )
             });
             match result {
                 Ok(Some((request, decoder, canonical))) => {
@@ -341,14 +360,8 @@ impl Search {
                 }
             }
             Ok(catalog) => {
-                for entry in catalog.entries() {
-                    if let crate::core::DiscoveredEntry::Deferred(resource) = entry {
-                        self.declared
-                            .entry(resource.uri.clone())
-                            .and_modify(|rank| *rank = (*rank).min(priority.0))
-                            .or_insert(priority.0);
-                    }
-                }
+                self.descriptors
+                    .declare(&catalog, Declaration::Resource(priority.0));
                 self.catalogs.push((priority, catalog));
             }
             Err(error) => self.rejected(branch.spec, error)?,
@@ -473,34 +486,35 @@ impl Search {
     /// admitting I/O. Ranges and other header-specific reads still need bytes.
     fn reuse_descriptors(&mut self) {
         for (request, entry) in &mut self.resources {
-            if entry.waiting.is_empty() || !request.headers.is_empty() {
+            if entry.waiting.is_empty() {
                 continue;
             }
-            let uri = &request.uri;
-            if entry.supplied.is_some() && !self.viewers.replaces_document(uri) {
-                continue;
-            }
-            if self.viewers.declares(uri) || self.viewers.cached(uri).is_some() {
-                // An auxiliary response used by a context-dependent decoder
-                // cannot be replaced with a whole image at the same URL.
-                let whole = |p: &Pending| p.decoder.is_none() || p.canonical;
-                if !self.viewers.declares(uri)
-                    && let Some(image) = self.viewers.cached(uri)
-                    && let Some(rank) = entry
-                        .waiting
-                        .iter()
-                        .filter(|p| whole(p))
-                        .map(|p| p.branch.priority)
-                        .min()
-                {
-                    let entry = crate::core::DiscoveredEntry::Ready(image.clone());
-                    self.catalogs.push((rank, DiscoveryCatalog::new([entry])));
+            let availability = self
+                .descriptors
+                .availability(request, entry.supplied.is_some());
+            match availability {
+                Availability::Listed | Availability::Retained => {
+                    // An auxiliary decoder still needs the actual response.
+                    let whole = |p: &Pending| p.decoder.is_none() || p.canonical;
+                    if let Availability::Retained = availability
+                        && let Some(rank) = entry
+                            .waiting
+                            .iter()
+                            .filter(|p| whole(p))
+                            .map(|p| p.branch.priority)
+                            .min()
+                    {
+                        self.catalogs.push((
+                            rank,
+                            DiscoveryCatalog::references(vec![request.uri.clone()]),
+                        ));
+                    }
+                    entry.waiting.retain(|p| !whole(p));
                 }
-                entry.waiting.retain(|p| !whole(p));
-            } else if let Some(strength) = self.declared.get(uri) {
-                entry.waiting.retain(|pending| {
-                    !pending.branch.passive || pending.branch.priority.0 < *strength
-                });
+                Availability::DeferPassive(strength) => entry
+                    .waiting
+                    .retain(|p| !p.branch.passive || p.branch.priority.0 < strength),
+                Availability::Read => {}
             }
         }
     }
@@ -522,11 +536,13 @@ impl Search {
             .filter(|(rank, _)| rank.0 == specificity)
             .collect();
         catalogs.sort_by_key(|(rank, _)| *rank);
-        self.viewers.reconcile(
+        DiscoveryCatalog::merge(
             catalogs
                 .into_iter()
                 .chain(self.observations.into_values())
-                .map(|(_, catalog)| catalog),
+                .map(|(_, catalog)| catalog)
+                .chain(self.viewers),
+            self.descriptors,
         )
     }
 

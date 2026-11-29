@@ -310,58 +310,57 @@ mod tests {
     }
 
     fn live_snapshot() -> crate::model::GoogleArtsMetadata {
-        let page = std::str::from_utf8(PAGE)
-            .unwrap()
-            .parse::<PageInfo>()
-            .unwrap();
         crate::model::GoogleArtsMetadata {
             asset_id: "current".into(),
-            title: page.name,
-            base_url: page.base_url,
-            token: page.token,
-            tile_info: String::from_utf8(TILE_INFO.to_vec()).unwrap(),
+            title: "Current artwork".into(),
+            base_url: "https://images.test/current".into(),
+            token: "fixture-token".into(),
+            tile_info: std::str::from_utf8(TILE_INFO).unwrap().into(),
         }
     }
 
     #[test]
-    fn loaded_asset_reuses_its_tile_information_and_signing_data() {
+    fn the_current_artwork_supersedes_stale_page_html() {
+        use crate::core::discovery::DiscoveryInput;
+        use crate::model::{ViewerCatalog, ViewerEntry, ViewerSource};
+        use crate::test_support::{discover_inputs, grid, grid_tile_uri, ready_image};
         let page = "https://artsandculture.google.com/asset/painting/current?lang=en#view";
-        let source = crate::model::ViewerSource::GoogleArts(live_snapshot());
-        assert_eq!(source.descriptor_url(page).as_deref(), Some(page));
-        assert_eq!(
-            source.descriptor_url("https://museum.test/asset/current"),
-            None
+        let (catalog, _) = discover_inputs(
+            crate::core::default_registry(),
+            vec![
+                DiscoveryInput::with_contents(page, PAGE),
+                DiscoveryInput::Viewer(ViewerCatalog {
+                    page_url: page.into(),
+                    entries: vec![ViewerEntry::Loaded {
+                        descriptor_url: None,
+                        source: ViewerSource::GoogleArts(live_snapshot()),
+                    }],
+                }),
+            ],
+            Default::default(),
+            |uri| panic!("stale artwork read: {uri}"),
         );
-        assert_eq!(
-            source.descriptor_url("https://artsandculture.google.com/asset/other"),
-            None
-        );
-        let image = crate::viewer::compile_source(page, source).unwrap();
-        assert_eq!(image.format, "google_arts_and_culture");
-        assert_fixture_geometry(&image);
+        let image = ready_image(catalog.unwrap());
+        assert_eq!(image.title.as_deref(), Some("Current artwork"));
+        assert_eq!(image.source_url.as_deref(), Some(page));
+        let tile = grid_tile_uri(grid(&image.levels[0]), 0);
+        assert!(tile.starts_with("https://images.test/current="), "{tile}");
     }
 
     #[test]
     fn live_metadata_rejects_a_different_asset_or_invalid_geometry() {
-        use crate::model::ViewerSource::GoogleArts;
-        use crate::viewer::compile_source;
+        for wrong_page in [
+            "https://artsandculture.google.com/asset/previous",
+            "https://museum.test/asset/current",
+        ] {
+            let page = ::url::Url::parse(wrong_page).unwrap();
+            assert!(viewer_image(&page, live_snapshot()).is_err());
+        }
+        let page = ::url::Url::parse("https://artsandculture.google.com/asset/current").unwrap();
         let mut snapshot = live_snapshot();
-        assert!(
-            compile_source(
-                "https://artsandculture.google.com/asset/other",
-                GoogleArts(snapshot.clone())
-            )
-            .is_err()
-        );
         snapshot.tile_info = snapshot
             .tile_info
             .replace("empty_pels_x=\"196\"", "empty_pels_x=\"512\"");
-        assert!(
-            compile_source(
-                "https://artsandculture.google.com/asset/current",
-                GoogleArts(snapshot)
-            )
-            .is_err()
-        );
+        assert!(viewer_image(&page, snapshot).is_err());
     }
 }
