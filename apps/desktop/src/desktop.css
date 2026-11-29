@@ -251,10 +251,44 @@ body {
   border-top: 0;
 }
 
-/* Genuine breath between the quick options strip and Recent pictures: the
- * history separator sits well below the strip that follows the URL input. */
+#root.dz-main:has(.dz-history-section) {
+  flex: 1 1 0;
+  min-height: min-content;
+  margin-block: 1.25rem 0.75rem;
+}
+
+#root .dz-card:has(.dz-history-section),
+#root .dz-history-section {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: min-content;
+}
+
+#root .dz-card:has(.dz-history-section) .dz-description {
+  margin-bottom: 0;
+}
+
 #dz-desktop-settings + .dz-history-section {
-  margin-top: 3.5rem;
+  margin-top: 1.25rem;
+  padding-top: 0.75rem;
+}
+
+#root .dz-history-scroll {
+  flex: 1 1 0;
+  min-height: 6rem;
+  overflow: auto;
+}
+
+#root .dz-history-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--dz-page-bg);
+}
+
+#root .dz-history-clear {
+  align-self: flex-start;
 }
 
 #dz-desktop-settings .dz-quick-options {
