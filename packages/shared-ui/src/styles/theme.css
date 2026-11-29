@@ -490,6 +490,12 @@ abbr[title] {
   gap: 0.5rem;
 }
 
+.dz-form button[type="submit"] {
+  min-height: 2.75rem;
+  padding-inline: 1.25rem;
+  font-size: 0.95rem;
+}
+
 .dz-source-label {
   font-size: 0.9rem;
   font-weight: 600;
@@ -730,12 +736,6 @@ abbr[title] {
   color: var(--dz-text-muted);
   font-size: 0.95em;
   font-weight: 500;
-}
-
-.dz-form .dz-btn-tactile {
-  min-height: 2.75rem;
-  padding-inline: 1.25rem;
-  font-size: 0.95rem;
 }
 
 .dz-btn-tactile:hover {

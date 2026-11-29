@@ -84,6 +84,15 @@ body {
   padding: 0;
 }
 
+#root .dz-header {
+  display: none;
+}
+
+#root .dz-description {
+  max-width: 760px;
+  margin-bottom: 1.75rem;
+}
+
 /* Pinned bottom footer: a deliberately thin, always-visible link bar. */
 .dz-site-footer {
   display: flex;
