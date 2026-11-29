@@ -105,29 +105,16 @@ impl JobOptions {
         if let Some(pacing) = self.pacing {
             pacing.validate()?;
         }
-        if self.input_url.is_empty() || self.input_url.len() > 2048 {
-            return Err(Error::InvalidInput(
-                "input must be 1..2048 bytes".to_string().into(),
-            ));
+        if self.input_url.is_empty() {
+            return Err(Error::InvalidInput("input address is empty".into()));
         }
-        if let Some(after_scheme) = self
-            .input_url
-            .split("://")
-            .nth(1)
-            .filter(|_| self.input_url.starts_with("http"))
-        {
-            let authority = after_scheme
-                .split('/')
-                .next()
-                .unwrap_or("")
-                .split('?')
-                .next()
-                .unwrap_or("");
-            if authority.contains('@') {
-                return Err(Error::InvalidInput(
-                    "input must not contain userinfo".to_string().into(),
-                ));
-            }
+        if url::Url::parse(&self.input_url).is_ok_and(|url| {
+            matches!(url.scheme(), "http" | "https")
+                && (!url.username().is_empty() || url.password().is_some())
+        }) {
+            return Err(Error::InvalidInput(
+                "input must not contain URL credentials".into(),
+            ));
         }
         match &self.output {
             OutputTarget::File(path) => {

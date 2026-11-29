@@ -66,19 +66,6 @@ pub fn image_title(path: &str) -> Option<String> {
     (!stem.is_empty()).then(|| stem.to_owned())
 }
 
-/// Origin (`scheme://host[:port]`) without path, query, or userinfo.
-/// Used for `Referer` defaults so tile requests do not copy tokens.
-#[must_use]
-pub fn origin_only(uri: &str) -> String {
-    if let Ok(url) = Url::parse(uri)
-        && let Some(host) = url.host_str()
-    {
-        let port = url.port().map_or_else(String::new, |p| format!(":{p}"));
-        return format!("{}://{host}{port}/", url.scheme());
-    }
-    uri.to_owned()
-}
-
 /// True for `scheme://` references. `C:\` style paths carry no `//`, so the
 /// Windows-drive branch below is unaffected.
 fn has_uri_scheme(reference: &str) -> bool {

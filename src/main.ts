@@ -2,7 +2,6 @@ import {
   createManualSave,
   createPreviewControls,
   createWebFetcher,
-  isProxyEligible,
   loadTileImage,
   setCanvasVisible,
 } from "@dezoomify/browser-runtime";
@@ -10,6 +9,7 @@ import { createBrowserApplication } from "@dezoomify/browser-runtime/application
 import {
   getLocale,
   HISTORY_KEY_WEBSITE,
+  isValidInputUrl,
   jobPageTitle,
   mountHelpNavigation,
   pickLocale,
@@ -19,7 +19,7 @@ import {
   suggestedNameFor,
 } from "@dezoomify/shared-ui";
 import { localizeWebsite } from "./copy.ts";
-import { buildHash, looksLikeUsableUrl, parseHash } from "./hash.ts";
+import { buildHash, parseHash } from "./hash.ts";
 import { createProxyTransport } from "./proxyTransport.ts";
 import { PROXY_MAX_BYTES } from "./server/security.ts";
 
@@ -32,32 +32,11 @@ document.getElementById("dz-legacy-notice-close")?.addEventListener("click", () 
 });
 
 const preview = createPreviewControls();
-const proxyTransport = createProxyTransport(fetch, {
-  protocolVersion: 1,
-  maxBytes: PROXY_MAX_BYTES,
-});
-const memory = new Map<string, string>();
+const proxyTransport = createProxyTransport(fetch, PROXY_MAX_BYTES);
 const historyStore = {
-  getItem(key: string) {
-    try {
-      return localStorage.getItem(key);
-    } catch {
-      return memory.get(key) ?? null;
-    }
-  },
-  setItem(key: string, value: string) {
-    try {
-      localStorage.setItem(key, value);
-    } catch {
-      memory.set(key, value);
-    }
-  },
-  removeItem(key: string) {
-    try {
-      localStorage.removeItem(key);
-    } catch {}
-    memory.delete(key);
-  },
+  getItem: (key: string) => localStorage.getItem(key),
+  setItem: (key: string, value: string) => localStorage.setItem(key, value),
+  removeItem: (key: string) => localStorage.removeItem(key),
 };
 const wasm = import("@dezoomify/wasm-bindings").then(async (module) => {
   await module.default();
@@ -123,7 +102,6 @@ const app = root
         const fetcher = createWebFetcher({
           diagnostics: context.diagnostics,
           proxyTransport,
-          isProxyEligible,
           hooks,
         });
         const manual = createManualSave(document);
@@ -160,7 +138,7 @@ if (app) {
   preview.initControls(document);
   const openHash = () => {
     const url = parseHash(location.hash);
-    if (url && url !== app.currentUrl() && looksLikeUsableUrl(url)) app.submit(url);
+    if (url && url !== app.currentUrl() && isValidInputUrl(url)) app.submit(url);
   };
   window.addEventListener("hashchange", openHash);
   window.addEventListener("beforeunload", app.dispose);

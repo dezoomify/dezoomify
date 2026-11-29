@@ -79,11 +79,8 @@ export function drawPlacedTile(
 }
 
 /**
- * Load one tile as an ordinary image element: visible, but with no byte
- * access. Deliberately leaves the CORS opt-in unset, so no CORS grant is
- * needed; drawing the result taints the canvas. The caller must treat a
- * tainted canvas as display-only: no pixel reads, no toBlob/toDataURL, no
- * programmatic save.
+ * Leave CORS unset so the image can display even without a CORS grant.
+ * A cross-origin tile loaded this way makes the canvas unreadable.
  * Browser load/error/timeout events become typed transport outcomes; unexpected
  * exceptions remain available to the caller as internal failures.
  */
@@ -103,9 +100,6 @@ export function loadTileImage(
   const hooks = deps.hooks;
   const reqId = hooks ? hooks.onRequestStart() : -1;
   return new Promise((resolve, reject) => {
-    // Ordinary image elements only: dependency-injected in tests, otherwise
-    // the host Image constructor directly (never a CORS opt-in, so no grant
-    // is needed and the canvas taints on draw).
     const Ctor =
       deps.imageCtor ?? (globalThis as unknown as { Image?: new () => TileImageElementLike }).Image;
     if (!Ctor && typeof Image === "undefined") {
@@ -173,7 +167,7 @@ export function loadTileImage(
         // Cancelling a hung load must never throw.
       }
     }, ms);
-    // Let the browser choose its ordinary image-request referrer behavior.
+    // Some tile servers have refused image requests with a Dezoomify referrer.
     img.referrerPolicy = "no-referrer";
     img.src = url;
   });

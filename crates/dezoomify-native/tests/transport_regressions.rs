@@ -33,10 +33,9 @@ fn generated_requests_keep_headers_and_redirect_results_for_every_purpose() {
     let requests = Arc::new(AtomicUsize::new(0));
     let count = Arc::clone(&requests);
     let server = NodeServer::raw("127.0.0.1", move |request| {
-        assert!(request
-            .head
-            .to_lowercase()
-            .contains("accept: application/xml"));
+        let headers = request.head.to_lowercase();
+        assert!(headers.contains("accept: application/xml"));
+        assert!(headers.contains("user-agent: dezoomify/"));
         let hop = count.fetch_add(1, Ordering::SeqCst);
         if hop.is_multiple_of(2) {
             response(

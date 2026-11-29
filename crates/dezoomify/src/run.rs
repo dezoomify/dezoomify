@@ -506,7 +506,7 @@ impl From<core::TileSourceError> for Error {
 }
 fn validate(inputs: &[JobInput], options: &Options) -> Result<(), Error> {
     let valid = |input: &str| {
-        if input.is_empty() || input.len() > 2048 {
+        if input.is_empty() {
             return false;
         }
         if let Some(path) = input.strip_prefix("file://") {
@@ -536,7 +536,7 @@ fn validate(inputs: &[JobInput], options: &Options) -> Result<(), Error> {
         || resources.clone().any(|resource| !valid(&resource.url))
     {
         return Err(Error::InvalidInput(
-            "inputs require a user source and valid URLs or local paths up to 2048 bytes"
+            "inputs require a user source and valid URLs or local paths"
                 .to_string()
                 .into(),
         ));

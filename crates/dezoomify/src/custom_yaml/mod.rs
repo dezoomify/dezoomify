@@ -10,7 +10,6 @@ use crate::core::{
     DiscoveryError, FormatSpec, ImagePlan, ParsedResource, Positioned, ProcessingRecipe, Request,
     ResolvedLevel, TileSourceError,
 };
-use crate::default_headers;
 use crate::model::Header;
 
 mod tile_set;
@@ -30,7 +29,7 @@ fn decode(resource: crate::core::DiscoveryResource<'_>) -> Result<ParsedResource
 struct CustomYamlTiles {
     #[serde(flatten)]
     tile_set: tile_set::TileSet,
-    #[serde(default = "default_headers")]
+    #[serde(default)]
     headers: HashMap<String, String>,
     title: Option<String>,
     width: Option<u32>,
@@ -116,13 +115,6 @@ mod tests {
             panic!("custom YAML is immediately ready")
         };
         assert_eq!(image.title.as_deref(), Some("A Palace"));
-    }
-
-    #[test]
-    fn uses_bundled_default_headers() {
-        let yaml: CustomYamlTiles =
-            serde_yaml::from_str("url_template: test.com\nvariables: []").unwrap();
-        assert!(yaml.headers.contains_key("User-Agent"));
     }
 
     #[test]

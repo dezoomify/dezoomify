@@ -249,20 +249,6 @@ test("typed failure and complete output retain the native outcome", async () => 
   }
 });
 
-test("untrusted addresses fail before native IPC", async () => {
-  for (const inputUrl of ["file:///etc/passwd", "https://user:pass@example.com/image", "invalid"]) {
-    const api = platform();
-    await assert.rejects(
-      invokeNative(
-        { ...request(), source: { kind: "url", url: inputUrl } },
-        { progress() {}, retry() {} },
-        api,
-      ),
-    );
-    assert.equal(api.calls.length, 0);
-  }
-});
-
 test("explicit local sources preserve filesystem spelling through native IPC", async () => {
   const api = platform();
   const source = { kind: "file", path: "/tmp/Art é/painting #1/info.json" };

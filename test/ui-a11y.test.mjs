@@ -222,7 +222,7 @@ test("static accessibility contract: failed view layers guidance with named reco
     "body carries the source address",
   );
   assert.ok(body.includes("No zoomable image could be found."), "body carries the discovery error");
-  assert.ok(body.includes('"code": "X"'), "body carries the full error in the code block");
+  assert.ok(body.includes("code=X"), "body carries the exact error code in the diagnostics");
 });
 
 test("native completion opens saved output without browser save guidance", () => {

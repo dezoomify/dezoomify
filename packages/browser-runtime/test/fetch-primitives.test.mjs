@@ -58,17 +58,10 @@ test("core header forwarding keeps the allowlist and drops credentials", () => {
     { name: "Referer", value: "https://gallery.example/" },
     { name: "X-Custom", value: "yes" },
   ];
-  assert.deepEqual(forwardCoreHeaders(supplied, "tile"), {
+  assert.deepEqual(forwardCoreHeaders(supplied), {
     accept: "application/xml",
     range: "bytes=0-4",
   });
-  assert.deepEqual(forwardCoreHeaders(supplied, "metadata"), {
-    accept: "application/xml",
-    range: "bytes=0-4",
-    "if-none-match": "etag",
-  });
-  assert.deepEqual(forwardCoreHeaders({ Accept: "text/html" }, "tile"), { accept: "text/html" });
-  assert.deepEqual(forwardCoreHeaders(null, "tile"), {});
 });
 
 test("base64 payload decoding round-trips and enforces bounds", () => {

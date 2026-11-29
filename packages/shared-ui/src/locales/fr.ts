@@ -42,8 +42,6 @@ export const fr = {
   "page.preview.reset": "Rétablir le zoom à 100 pour cent",
   "page.preview.fit": "Ajuster",
   "page.preview.fitLabel": "Adapter l’image à l’aperçu",
-  "view.diagnostics.signedInNote":
-    "Si ce site nécessite une connexion, ces détails peuvent contenir des informations sensibles. Vérifiez-les avant de les partager.",
   "view.diagnostics.save": "Enregistrer le rapport de diagnostic",
   "view.diagnostics.copyFailed": "Copie impossible. Sélectionnez et copiez les détails ci-dessous.",
   "view.diagnostics.loadFailed":

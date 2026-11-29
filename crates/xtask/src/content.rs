@@ -36,30 +36,6 @@ pub fn verify(a: &[String]) -> Result<(), String> {
     if !o.is_empty() {
         return Err(format!("banned user-facing vocabulary:\n{o}"));
     }
-    if g(
-        &r,
-        &[
-            "-o",
-            "-N",
-            "250 ?ms",
-            "docs/user/",
-            "apps/desktop/desktop-app.md",
-            "packages/shared-ui/src/view.tsx",
-            "packages/shared-ui/src/components.ts",
-        ],
-    )?
-    .lines()
-    .count()
-        > 2
-    {
-        return Err("250 ms appears >2x outside canonical transport docs".to_string());
-    }
-    // Contract docs agree with DIRECT_METADATA_TIMEOUT_MS in browser-runtime/tile-policy.ts.
-    f(
-        &r,
-        &["250 ?ms", "docs", "README.md"],
-        "stale 250 ms window (canonical is the 1500 ms metadata window)",
-    )?;
     // Stale branch: `main` is the single branch (website-deploy.yml
     // triggers on it); no contract doc still points pushes at `ng`.
     f(

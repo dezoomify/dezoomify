@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { classifyProxyFailure, createWebFetcher, isProxyEligible } from "../src/web-fetch.ts";
+import { classifyProxyFailure, createWebFetcher } from "../src/web-fetch.ts";
 
 function request(uri, purpose = "metadata", headers = []) {
   return { uri, purpose, headers };
@@ -12,7 +12,9 @@ function makeFetcher(fetchImpl, extra = {}) {
   const events = [];
   const fetcher = createWebFetcher({
     fetchImpl,
-    isProxyEligible: () => ({ eligible: false, reason: "test" }),
+    proxyTransport: {
+      fetchViaProxy: () => assert.fail("unexpected proxy request"),
+    },
     hooks: {
       onRequestStart() {
         events.push("started");
@@ -26,11 +28,10 @@ function makeFetcher(fetchImpl, extra = {}) {
   return { fetcher, events };
 }
 
-test("direct ranges retain exact bytes and qualify for public proxy fallback", async () => {
+test("direct ranges retain exact bytes", async () => {
   const input = request("https://a.test/image.zif", "metadata", [
     { name: "Range", value: "bytes=10-13" },
   ]);
-  assert.equal(isProxyEligible(input).eligible, true);
   const { fetcher } = makeFetcher(async (_url, init) => {
     assert.equal(init.headers.Range, "bytes=10-13");
     return new Response("data", { status: 206, headers: { "content-range": "bytes 10-13/100" } });
@@ -43,7 +44,6 @@ test("direct ranges retain exact bytes and qualify for public proxy fallback", a
 
 test("ignored direct byte ranges preserve their cause without proxying", async () => {
   const { fetcher } = makeFetcher(async () => new Response("whole file"), {
-    isProxyEligible,
     proxyTransport: {
       fetchViaProxy: () => assert.fail("invalid ranges must not fall back to proxying"),
     },
@@ -52,6 +52,7 @@ test("ignored direct byte ranges preserve their cause without proxying", async (
     fetcher.fetchResource(
       request("https://a.test/image.zif", "tile", [{ name: "Range", value: "bytes=10-13" }]),
       signal,
+      true,
     ),
     { kind: "bad-url", detail: "invalid byte-range response: expected HTTP 206, received 200" },
   );
@@ -74,7 +75,6 @@ test("CORS-hidden range headers use the relay without accepting unlocated bytes"
       { name: "Range", value: "bytes=10-13" },
     ]);
     const { fetcher } = makeFetcher(async () => response, {
-      isProxyEligible,
       proxyTransport: {
         async fetchViaProxy(received) {
           assert.equal(received, input);
@@ -97,7 +97,6 @@ test("tile proxy throttling returns to Rust without a Host retry", async () => {
       throw new TypeError("CORS");
     },
     {
-      isProxyEligible,
       sleepFn: () => assert.fail("tile retries belong to Rust"),
       proxyTransport: {
         async fetchViaProxy() {
@@ -118,12 +117,17 @@ test("tile proxy throttling returns to Rust without a Host retry", async () => {
   assert.equal(proxyCalls, 1);
 });
 
-test("direct metadata keeps the final URI and readable bytes", async () => {
+test("slow direct metadata keeps the final URI and readable bytes", async (t) => {
+  // Model a server that takes two seconds to respond.
+  t.mock.method(AbortSignal, "timeout", (ms) =>
+    ms < 2000 ? AbortSignal.abort(new DOMException("Timed out", "TimeoutError")) : signal,
+  );
   const response = new Response(new Uint8Array([1, 2]), {
     headers: { "content-type": "application/json" },
   });
   Object.defineProperty(response, "url", { value: "https://a.test/final.json" });
   const { fetcher, events } = makeFetcher(async (_url, init) => {
+    init.signal.throwIfAborted();
     assert.equal(init.credentials, "omit");
     assert.equal(init.redirect, "follow");
     assert.equal(init.headers["x-test"], "yes");
@@ -143,7 +147,6 @@ test("direct metadata never proxies an upstream refusal and bounds its preview",
   const { fetcher } = makeFetcher(
     async () => new Response("<html><body>Forbidden x</body></html>", { status: 403 }),
     {
-      isProxyEligible: () => ({ eligible: true, reason: "public" }),
       proxyTransport: {
         fetchViaProxy: async () => {
           proxyCalls += 1;
@@ -178,7 +181,6 @@ test("a stalled error preview preserves the HTTP refusal without proxy fallback"
         { status: 403 },
       ),
     {
-      isProxyEligible: () => ({ eligible: true, reason: "public" }),
       proxyTransport: {
         fetchViaProxy: async () => {
           proxyCalls += 1;
@@ -199,6 +201,17 @@ test("a stalled error preview preserves the HTTP refusal without proxy fallback"
   assert.equal(cancelled, true);
 });
 
+test("a direct metadata timeout reports the timeout without repeating the request through the proxy", async (t) => {
+  t.mock.method(AbortSignal, "timeout", () =>
+    AbortSignal.abort(new DOMException("Timed out", "TimeoutError")),
+  );
+  const { fetcher } = makeFetcher(async (_url, init) => init.signal.throwIfAborted());
+  await assert.rejects(fetcher.fetchResource(request("https://a.test/x"), signal), {
+    kind: "timeout",
+    transport: "direct",
+  });
+});
+
 test("a proxy deadline reports a network failure rather than job cancellation", async (t) => {
   const deadline = new AbortController();
   t.mock.method(AbortSignal, "timeout", () => deadline.signal);
@@ -207,9 +220,8 @@ test("a proxy deadline reports a network failure rather than job cancellation", 
       throw new TypeError("CORS");
     },
     {
-      isProxyEligible: () => ({ eligible: true, reason: "public" }),
       proxyTransport: {
-        fetchViaProxy: (_request, { signal }) =>
+        fetchViaProxy: (_request, signal) =>
           new Promise((resolve) => {
             signal.addEventListener("abort", () =>
               resolve({ ok: false, status: 0, code: "TRANSPORT_CANCELLED" }),
@@ -235,7 +247,6 @@ test("metadata proxy follows one bounded retry and reports its redirect URI", as
       throw new TypeError("CORS");
     },
     {
-      isProxyEligible: () => ({ eligible: true, reason: "public" }),
       sleepFn: async () => {},
       proxyTransport: {
         fetchViaProxy: async (received) => {

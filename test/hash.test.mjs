@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { formatElapsed } from "../packages/shared-ui/src/components.ts";
-import { buildHash, looksLikeUsableUrl, parseHash } from "../src/hash.ts";
+import { buildHash, parseHash } from "../src/hash.ts";
 
 test("legacy hash round-trips raw URLs", () => {
   const url = "https://example.com/viewer?item=old%26id%3D42";
@@ -21,14 +21,6 @@ test("hash parsing tolerates legacy variants", () => {
   // Undecodable bodies fall back to raw rather than throwing.
   assert.equal(parseHash("#https://example.com/100%"), "https://example.com/100%");
   assert.equal(parseHash(null), null);
-});
-
-test("usable-url gate keeps auto-start safe", () => {
-  assert.equal(looksLikeUsableUrl("https://example.com/x"), true);
-  assert.equal(looksLikeUsableUrl("http://localhost/x"), true);
-  assert.equal(looksLikeUsableUrl("javascript:alert(1)"), false);
-  assert.equal(looksLikeUsableUrl("not a url"), false);
-  assert.equal(looksLikeUsableUrl(null), false);
 });
 
 test("elapsed formatting stays quiet for fast requests", () => {
