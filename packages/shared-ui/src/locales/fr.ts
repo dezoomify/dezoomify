@@ -225,7 +225,7 @@ export const fr = {
   "view.job.countsActive": "{current} tuiles sur {total}, {active} en cours",
   "view.welcome.title": "Comment fonctionne Dezoomify ?",
   "view.welcome.tiles":
-    "Certaines visionneuses chargent l’image par petites tuiles quand vous zoomez. Dezoomify les assemble en une image que vous pouvez enregistrer.",
+    "Certaines images en haute résolution ne sont accessibles que dans une visionneuse. Collez l’adresse de la page. Dezoomify récupère les tuiles de l’image et les assemble en un seul fichier.",
   "view.welcome.website": "Site web",
   "view.welcome.webUse":
     "Enregistrez une image depuis une page publique au format PNG dans votre navigateur.",

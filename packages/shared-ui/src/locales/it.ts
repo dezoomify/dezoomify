@@ -226,7 +226,7 @@ export const it = {
   "view.job.countsActive": "{current} tasselli su {total}, {active} in corso",
   "view.welcome.title": "Come funziona Dezoomify",
   "view.welcome.tiles":
-    "Quando ingrandisci l’immagine, alcuni visualizzatori caricano piccoli tasselli. Dezoomify li unisce in un’immagine che puoi salvare.",
+    "Alcune immagini ad alta risoluzione sono accessibili solo tramite un visualizzatore. Incolla l’indirizzo della pagina. Dezoomify recupera i tasselli dell’immagine e li riunisce in un unico file.",
   "view.welcome.website": "Sito web",
   "view.welcome.webUse":
     "Salva un’immagine da una pagina pubblica in formato PNG direttamente nel browser.",

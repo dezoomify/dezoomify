@@ -306,7 +306,7 @@ const en = {
   "view.job.countsActive": "{current} of {total} tiles, {active} in progress",
   "view.welcome.title": "How Dezoomify works",
   "view.welcome.tiles":
-    "Some viewers load small sections called tiles as you zoom in. Dezoomify joins the tiles into one image you can save.",
+    "Some high-resolution images are only available through a viewer. Paste the address of the viewer page. Dezoomify retrieves the image tiles and joins them into a single file.",
   "view.welcome.website": "Website",
   "view.welcome.webUse": "Save an image from a public viewing page as a PNG in your browser.",
   "view.welcome.extensionUse":

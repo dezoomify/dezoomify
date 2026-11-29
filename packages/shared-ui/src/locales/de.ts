@@ -227,7 +227,7 @@ export const de = {
   "view.job.countsActive": "{current} von {total} Kacheln, {active} in Arbeit",
   "view.welcome.title": "So funktioniert Dezoomify",
   "view.welcome.tiles":
-    "Manche Bildbetrachter laden beim Zoomen kleine Kacheln. Dezoomify setzt sie zu einem Bild zusammen, das Sie speichern können.",
+    "Manche hochauflösenden Bilder sind nur in einem Bildbetrachter zugänglich. Fügen Sie die Adresse der Seite ein. Dezoomify lädt die Bildkacheln und setzt sie zu einer einzigen Bilddatei zusammen.",
   "view.welcome.website": "Website",
   "view.welcome.webUse":
     "Speichern Sie ein Bild von einer öffentlichen Seite direkt im Browser als PNG.",
