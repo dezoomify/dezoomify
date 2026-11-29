@@ -226,6 +226,7 @@ export function createBrowserApplication(options: BrowserApplicationOptions) {
         {
           format: undefined,
           interactive_retries: true,
+          prepare_image_picker: true,
           output: "png",
           max_concurrent: BROWSER_MAX_CONCURRENCY,
           max_tiles: BROWSER_MAX_PLAN_TILES,

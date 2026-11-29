@@ -120,6 +120,9 @@ impl Session<'_> {
                 host.transport
                     .block_on(Job::start(host.inputs(), &options, &host))?;
             loop {
+                catalog = host
+                    .transport
+                    .block_on(discovery.prepare_picker(catalog, &host))?;
                 match self.choose(&host, &catalog)? {
                     DesktopImageChoice::All => {
                         return Ok((
@@ -543,6 +546,7 @@ mod tests {
                 })).unwrap()),
                 "/list.txt" => ("text/plain", format!("{origin}/nested.txt\n{origin}/missing.dzi\n{origin}/last.dzi\n").into_bytes()),
                 "/cancel.txt" => ("text/plain", format!("{origin}/one.dzi\n{origin}/two.dzi\n{origin}/last.dzi\n").into_bytes()),
+                "/missing.dzi" => return RawResponse::from(b"HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_vec()),
                 "/one.dzi" | "/two.dzi" | "/last.dzi" => ("application/xml", br#"<Image TileSize="256" Overlap="0" Format="png"><Size Width="256" Height="256" /></Image>"#.to_vec()),
                 "/first/8/0_0.png" | "/one_files/8/0_0.png" | "/last_files/8/0_0.png" | "/one/0,0,256,256/256,256/0/default.png" => ("image/png", red.clone()),
                 "/second/8/0_0.png" | "/two_files/8/0_0.png" => ("image/png", green.clone()),

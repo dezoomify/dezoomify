@@ -724,6 +724,127 @@ fn pause_blocks_new_acquisition_and_retry_waits_until_resume() {
 }
 
 #[test]
+fn graphical_picker_resolves_links_once_and_keeps_uncertain_or_nested_choices() {
+    const ROOT: &str = "https://images.test/";
+    let mut host = MemoryHost::default();
+    for (path, body) in [
+        ("image.dzi", DZI),
+        (
+            "info.json",
+            include_str!("../../../fixtures/iiif/v3/info.json"),
+        ),
+        (
+            "empty.dzi",
+            r#"<Image TileSize="256" Overlap="0" Format="jpg"><Size Width="0" Height="0"/></Image>"#,
+        ),
+        (
+            "book.txt",
+            "https://other.test/page1.dzi\nhttps://other.test/page2.dzi",
+        ),
+    ] {
+        host.resources.insert(
+            format!("{ROOT}{path}"),
+            ResourceResponse {
+                bytes: body.as_bytes().to_vec(),
+                final_uri: None,
+            },
+        );
+    }
+    let list = [
+        "empty.dzi",
+        "gone.dzi",
+        "image.dzi First",
+        "offline",
+        "book.txt",
+        "info.json",
+        "image.dzi Repeated",
+        "later",
+    ]
+    .map(|line| format!("{ROOT}{line}"))
+    .join("\n");
+    host.level.set(Some(8));
+    host.fetch_failures.insert(
+        format!("{ROOT}gone.dzi"),
+        Error::HttpError {
+            status: 410,
+            retry_after_ms: None,
+            preview: None,
+            transport: ErrorTransport::Direct,
+            failure: Failure::default(),
+        },
+    );
+    futures::executor::block_on(dezoomify(
+        vec![JobInput::with_contents(format!("{ROOT}list.txt"), list)],
+        Options {
+            prepare_image_picker: true,
+            max_concurrent: 6,
+            ..Default::default()
+        },
+        &host,
+    ))
+    .unwrap();
+    let catalogs = host.catalogs.borrow();
+    let [catalog] = catalogs.as_slice() else {
+        panic!("expected one picker")
+    };
+    let [
+        CatalogEntry::Image(first),
+        CatalogEntry::ImageRequest(offline),
+        CatalogEntry::ImageRequest(book),
+        CatalogEntry::Image(iiif),
+        CatalogEntry::Image(repeated),
+        CatalogEntry::ImageRequest(later),
+    ] = catalog.entries.as_slice()
+    else {
+        panic!("{:?}", catalog.entries)
+    };
+    assert_eq!(first.title.as_deref(), Some("First"));
+    assert!(first.preview.is_some());
+    assert_eq!(
+        [&offline.uri, &book.uri, &later.uri],
+        [
+            &format!("{ROOT}offline"),
+            &format!("{ROOT}book.txt"),
+            &format!("{ROOT}later")
+        ]
+    );
+    assert_eq!(iiif.format, "iiif");
+    assert_eq!(repeated.title.as_deref(), Some("Repeated"));
+    let reads = host.fetched.borrow();
+    assert_eq!(reads.len(), 6);
+    assert!(!reads.iter().any(|request| request.uri == later.uri));
+}
+
+#[test]
+fn picker_reports_a_discovery_error_when_every_descriptor_is_empty() {
+    let mut host = MemoryHost::default();
+    let urls = ["https://images.test/a.dzi", "https://images.test/b.dzi"];
+    for url in urls {
+        host.resources.insert(
+            url.into(),
+            ResourceResponse {
+                bytes: Vec::new(),
+                final_uri: None,
+            },
+        );
+    }
+    let error = futures::executor::block_on(dezoomify(
+        vec![JobInput::with_contents(
+            "https://images.test/list.txt",
+            urls.join("\n"),
+        )],
+        Options {
+            prepare_image_picker: true,
+            ..Default::default()
+        },
+        &host,
+    ))
+    .unwrap_err();
+    assert!(matches!(error.cause(), Error::EmptyResource));
+    assert!(host.catalogs.borrow().is_empty());
+}
+
+#[test]
 fn host_selection_follows_catalog_entries() {
     let mut host = MemoryHost::default();
     host.resources.insert(

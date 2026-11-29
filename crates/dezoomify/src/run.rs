@@ -8,6 +8,8 @@ use crate::{
 use core::discovery::{DiscoveryInput, DiscoveryLimits, DiscoveryTarget, discover_target};
 use std::{cell::RefCell, collections::HashSet};
 
+mod picker;
+
 /// Discover and save one selected image from a batch of source/observation inputs.
 ///
 /// Supply at least one resource of kind [`DiscoveryInputKind::Source`]. The
@@ -36,6 +38,9 @@ async fn run(inputs: Vec<JobInput>, options: &Options, host: &impl Host) -> Resu
         host.checkpoint(Gate::Cancellation).await?;
         if catalog.is_empty() {
             return Err(empty_plan());
+        }
+        if options.prepare_image_picker {
+            catalog = job.prepare_picker(catalog, host).await?;
         }
         let index = host.choose_image(catalog.public_catalog()).await? as usize;
         let Some(entry) = catalog.into_entries().into_iter().nth(index) else {
@@ -90,7 +95,14 @@ impl<'a> Job<'a> {
             retained: Default::default(),
         };
         let inputs = inputs.into_iter().map(DiscoveryInput::from).collect();
-        let catalog = job.discover(DiscoveryTarget::Page(inputs), host).await?;
+        let catalog = job
+            .discover(
+                DiscoveryTarget::Page(inputs),
+                DiscoveryLimits::default().resources,
+                host,
+            )
+            .await
+            .map_err(discovery_failure)?;
         Ok((job, catalog))
     }
 
@@ -101,17 +113,29 @@ impl<'a> Job<'a> {
         resource: core::DeferredResource,
         host: &impl Host,
     ) -> Result<DiscoveryCatalog, Error> {
-        if self.remaining_follows == 0 || !self.followed.borrow_mut().insert(resource.uri.clone()) {
-            return Err(Error::DeferredLimit {
+        self.follow_uri(resource.uri, DiscoveryLimits::default().resources, host)
+            .await
+            .map_err(discovery_failure)
+    }
+
+    async fn follow_uri(
+        &mut self,
+        uri: String,
+        resource_limit: usize,
+        host: &impl Host,
+    ) -> Result<DiscoveryCatalog, core::DiscoveryError> {
+        if self.remaining_follows == 0 || !self.followed.borrow_mut().insert(uri.clone()) {
+            return Err(core::DiscoveryError::Host(Box::new(Error::DeferredLimit {
                 max: self.options.max_deferred_follows,
-            });
+            })));
         }
         self.remaining_follows -= 1;
         self.discover(
             DiscoveryTarget::Selected {
-                uri: resource.uri,
+                uri,
                 images: self.retained.clone(),
             },
+            resource_limit,
             host,
         )
         .await
@@ -310,12 +334,15 @@ impl Job<'_> {
     async fn discover(
         &mut self,
         target: DiscoveryTarget,
+        resource_limit: usize,
         host: &impl Host,
-    ) -> Result<DiscoveryCatalog, Error> {
+    ) -> Result<DiscoveryCatalog, core::DiscoveryError> {
         let registry = match self.options.format.as_deref() {
             None | Some("auto") => core::default_registry(),
-            Some(format) => core::registry_for(format).ok_or_else(|| Error::UnknownFormat {
-                format: format.to_string(),
+            Some(format) => core::registry_for(format).ok_or_else(|| {
+                core::DiscoveryError::Host(Box::new(Error::UnknownFormat {
+                    format: format.to_string(),
+                }))
             })?,
         };
         let result = discover_target(
@@ -323,7 +350,7 @@ impl Job<'_> {
             registry.specs(),
             DiscoveryLimits {
                 concurrent: self.options.max_concurrent as usize,
-                ..Default::default()
+                resources: resource_limit,
             },
             |request, interaction| self.fetch_metadata(request, interaction, host),
             |query| host.parse_html(query),
@@ -337,8 +364,7 @@ impl Job<'_> {
                     .collect())
             },
         )
-        .await
-        .map_err(discovery_failure)?;
+        .await?;
         self.retained = result.descriptors;
         let catalog = result.catalog;
         let mut seen = HashSet::new();

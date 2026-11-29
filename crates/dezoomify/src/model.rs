@@ -1787,6 +1787,9 @@ impl RequestPacing {
 #[serde(default)]
 #[cfg_attr(feature = "typescript", derive(tsify::Tsify))]
 pub struct Options {
+    /// Resolve a bounded set of catalog links before asking for an image.
+    /// Enable for graphical pickers. Positional selectors use the original catalog.
+    pub prepare_image_picker: bool,
     /// Restrict discovery to a registered format id; absent or `auto` searches all.
     pub format: Option<String>,
     /// Issue approval-required attempts after the automatic retry allowance.
@@ -1815,6 +1818,7 @@ pub struct Options {
 impl Default for Options {
     fn default() -> Self {
         Self {
+            prepare_image_picker: false,
             format: None,
             interactive_retries: false,
             output: OutputFormat::Png,

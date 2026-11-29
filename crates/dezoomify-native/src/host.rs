@@ -480,6 +480,7 @@ impl<'a> NativeHost<'a> {
 
     pub fn algorithm_options(&self) -> Options {
         Options {
+            prepare_image_picker: false,
             format: self.options.format.clone(),
             output: self.format,
             max_concurrent: self.options.max_concurrent as u32,

@@ -168,6 +168,11 @@ export interface OutputGrid {
  */
 export interface Options {
     /**
+     * Resolve a bounded set of catalog links before asking for an image.
+     * Enable for graphical pickers. Positional selectors use the original catalog.
+     */
+    prepare_image_picker?: boolean;
+    /**
      * Restrict discovery to a registered format id; absent or `auto` searches all.
      */
     format?: string | undefined;

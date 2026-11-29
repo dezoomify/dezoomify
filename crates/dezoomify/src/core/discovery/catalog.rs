@@ -100,10 +100,9 @@ fn bind(entry: DiscoveredEntry, images: &DescriptorImages) -> DiscoveredEntry {
     let Some(image) = entry.uri().and_then(|uri| images.get(uri)) else {
         return entry;
     };
-    let mut image = image.clone();
     if let DiscoveredEntry::Deferred(link) = entry {
-        image.title = link.title.or(image.title);
-        image.warnings.extend(link.warnings);
+        link.resolve(image.clone())
+    } else {
+        DiscoveredEntry::Ready(image.clone())
     }
-    DiscoveredEntry::Ready(image)
 }
