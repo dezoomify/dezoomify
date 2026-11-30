@@ -6,34 +6,7 @@ import path from "node:path";
 import { it } from "node:test";
 import { By } from "selenium-webdriver";
 import { decodePngPixels, pixelAt, QUADRANTS } from "../../../../../test/support/png.mjs";
-import { openDesktopWindow } from "../harness.mjs";
-
-const WAIT_MS = 15_000;
-
-async function waitForReadyWindow(driver, matchesUrl) {
-  await driver.wait(
-    async () => matchesUrl(new URL(await driver.getCurrentUrl())),
-    WAIT_MS,
-    "The window never loaded the expected frontend",
-    25,
-  );
-  await driver.wait(
-    () =>
-      driver.executeScript(() => {
-        const input = document.querySelector("#dz-url-input");
-        return (
-          input &&
-          input.getBoundingClientRect().width > 0 &&
-          document.querySelector("#dz-desktop-settings .dz-quick-button")?.textContent.trim() ===
-            "Downloads"
-        );
-      }),
-    WAIT_MS,
-    "The image address field and default Downloads folder never appeared",
-    25,
-  );
-  assert.equal(await driver.executeScript(() => document.activeElement?.id), "dz-url-input");
-}
+import { openDesktopWindow, WAIT_MS, waitForReadyWindow } from "../harness.mjs";
 
 async function selectPng(driver) {
   const pngButton = "button[span[1]='PNG']";
@@ -118,11 +91,7 @@ it("Embedded desktop window selects PNG, saves to Downloads, and detects deletio
   );
   const url = await oneTileImage(test);
   await selectPng(driver);
-  await driver.executeScript((value) => {
-    const input = document.querySelector("#dz-url-input");
-    input.value = value;
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  }, url);
+  await (await driver.findElement(By.id("dz-url-input"))).sendKeys(url);
   await (await driver.findElement(By.css(".dz-button-row .dz-btn-tactile"))).click();
   await waitForSave(driver);
 

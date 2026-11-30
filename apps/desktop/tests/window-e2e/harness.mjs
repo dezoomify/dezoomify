@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -6,6 +7,33 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { Builder } from "selenium-webdriver";
+
+export const WAIT_MS = 15_000;
+
+export async function waitForReadyWindow(driver, matchesUrl) {
+  await driver.wait(
+    async () => matchesUrl(new URL(await driver.getCurrentUrl())),
+    WAIT_MS,
+    "The window never loaded the expected frontend",
+    25,
+  );
+  await driver.wait(
+    () =>
+      driver.executeScript(() => {
+        const input = document.querySelector("#dz-url-input");
+        return (
+          input &&
+          input.getBoundingClientRect().width > 0 &&
+          document.querySelector("#dz-desktop-settings .dz-quick-button")?.textContent.trim() ===
+            "Downloads"
+        );
+      }),
+    WAIT_MS,
+    "The image address field and default Downloads folder never appeared",
+    25,
+  );
+  assert.equal(await driver.executeScript(() => document.activeElement?.id), "dz-url-input");
+}
 
 async function webdriverPort() {
   const probe = net.createServer().listen(0, "127.0.0.1");

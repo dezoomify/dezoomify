@@ -61,16 +61,6 @@ jobs:
           key: window-e2e
           desktop: true
       - run: cargo xtask test desktop
-      - name: Development window shows a focused image address field
-        if: runner.os == 'Linux'
-        timeout-minutes: 5
-        shell: bash
-        env:
-          DEZOOMIFY_CHECK_DEV_WINDOW: '1'
-        run: |
-          xvfb-run -a cargo xtask dev desktop | tee "$RUNNER_TEMP/desktop-dev-window.log"
-          grep -Fx 'The development window shows a focused image address field' "$RUNNER_TEMP/desktop-dev-window.log"
-      - run: cargo clippy -p dezoomify-desktop --all-targets --features testing-webdriver -- -D warnings
       - name: Real-window E2E (Linux, Xvfb)
         if: runner.os == 'Linux'
         shell: bash
@@ -78,6 +68,7 @@ jobs:
       - name: Real-window E2E (macOS/Windows)
         if: runner.os != 'Linux'
         run: cargo xtask test desktop --e2e-window
+      - run: cargo clippy -p dezoomify-desktop --all-targets --features testing-webdriver,tauri/custom-protocol -- -D warnings
   # Every supported release target builds and installs its real bundle, then
   # verifies that the window stays alive. Missing host tools fail the job.
   bundle-install-launch:

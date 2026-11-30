@@ -114,7 +114,7 @@ pub fn test_desktop(args: &[String]) -> Result<(), String> {
     })
 }
 
-/// Exercise the packaged frontend and native operations in a real window.
+/// Exercise both frontends in the system webview.
 fn test_desktop_e2e_window() -> Result<(), String> {
     // Display: Linux needs Xvfb (the lane fails closed without DISPLAY);
     // macOS and Windows CI runners provide a GUI session, so no DISPLAY
@@ -139,111 +139,36 @@ fn test_desktop_e2e_window() -> Result<(), String> {
         "--lib",
         "output_tests",
     ])?;
+    let dev_app = build_window_shell("testing-webdriver")?;
+    {
+        let _frontend = start_desktop_frontend()?;
+        run_window_spec(&dev_app, "dev.e2e.mjs")?;
+    }
+
     build_frontend()?;
-    super::command::cargo(&[
-        "build",
-        "-p",
-        DESKTOP_PKG,
-        "--features",
-        "testing-webdriver",
-        "--bin",
-        "dezoomify-desktop",
-    ])?;
-    // Lane-private copies: the window and lean shells share one binary
-    // path, so snapshot the app before
-    // the spec runs. A concurrent lean or frontend rebuild in the same
-    // checkout then cannot swap the app mid-run; on CI runners the copies
-    // are simply identical content.
-    let target_dir = super::cargo_target_directory()?;
-    let e2e_dir = target_dir.join("e2e-window");
-    let app_src = window_shell_bin(&target_dir.join("debug/dezoomify-desktop"));
-    let app_dst_name = if app_src.extension().is_some_and(|e| e == "exe") {
-        "dezoomify-desktop.exe"
-    } else {
-        "dezoomify-desktop"
-    };
-    let app_copy = stage_e2e_artifact(&app_src, &e2e_dir.join(app_dst_name))?;
+    let embedded_app = build_window_shell("testing-webdriver,tauri/custom-protocol")?;
+    run_window_spec(&embedded_app, "desktop.e2e.mjs")
+}
+
+fn run_window_spec(bin: &std::path::Path, spec: &str) -> Result<(), String> {
+    // Snapshot the binary so a lean rebuild cannot replace the window during the spec.
+    let stage = super::cargo_target_directory()?
+        .join("e2e-window")
+        .join(spec);
+    let app = stage.join(bin.file_name().expect("desktop binary has a filename"));
+    std::fs::create_dir_all(&stage)
+        .and_then(|()| std::fs::copy(bin, &app))
+        .map_err(|error| format!("cannot stage desktop binary at {}: {error}", app.display()))?;
+    let app = app
+        .to_str()
+        .ok_or_else(|| format!("desktop binary path is not UTF-8: {}", app.display()))?;
+    let spec_path = format!("apps/desktop/tests/window-e2e/specs/{spec}");
     run_node_with_deadline(
         Duration::from_secs(90),
-        &[
-            "--test",
-            "--test-reporter=spec",
-            "apps/desktop/tests/window-e2e/specs/desktop.e2e.mjs",
-        ],
-        &[(
-            "DEZOOMIFY_WINDOW_E2E_APP_BIN",
-            app_copy.to_str().unwrap_or(""),
-        )],
-        "desktop.e2e.mjs",
+        &["--test", "--test-reporter=spec", &spec_path],
+        &[("DEZOOMIFY_WINDOW_E2E_APP_BIN", app)],
+        spec,
     )
-}
-
-/// Copy one build output (file or directory) into the lane-private tree,
-/// replacing any previous copy. Fails closed naming the missing source.
-/// Pure-Rust copy (no `cp` dependency) so the lane works on Windows too;
-/// executable bits are preserved on Unix.
-fn stage_e2e_artifact(
-    src: &std::path::Path,
-    dst: &std::path::Path,
-) -> Result<std::path::PathBuf, String> {
-    if !src.exists() {
-        return Err(format!("e2e-window artifact missing: {}", src.display()));
-    }
-    if dst.exists() {
-        std::fs::remove_dir_all(dst)
-            .or_else(|_| std::fs::remove_file(dst))
-            .map_err(|e| format!("cannot clear {}: {e}", dst.display()))?;
-    }
-    if let Some(parent) = dst.parent() {
-        std::fs::create_dir_all(parent)
-            .map_err(|e| format!("cannot create {}: {e}", parent.display()))?;
-    }
-    copy_e2e_tree(src, dst)?;
-    if !dst.exists() {
-        return Err(format!(
-            "failed to stage e2e-window artifact {}",
-            dst.display()
-        ));
-    }
-    Ok(dst.to_path_buf())
-}
-
-/// Resolve the window-shell binary, accepting the `.exe` suffix on
-/// Windows when the extensionless path is absent.
-fn window_shell_bin(base: &std::path::Path) -> std::path::PathBuf {
-    #[cfg(windows)]
-    {
-        let exe = base.with_extension("exe");
-        if !base.exists() && exe.exists() {
-            return exe;
-        }
-    }
-    base.to_path_buf()
-}
-
-fn copy_e2e_tree(src: &std::path::Path, dst: &std::path::Path) -> Result<(), String> {
-    let meta = std::fs::metadata(src).map_err(|e| format!("cannot stat {}: {e}", src.display()))?;
-    if meta.is_file() {
-        std::fs::copy(src, dst).map_err(|e| format!("cannot copy {}: {e}", src.display()))?;
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            let mode = meta.permissions().mode();
-            std::fs::set_permissions(dst, std::fs::Permissions::from_mode(mode))
-                .map_err(|e| format!("cannot chmod {}: {e}", dst.display()))?;
-        }
-        return Ok(());
-    }
-    std::fs::create_dir_all(dst).map_err(|e| format!("cannot create {}: {e}", dst.display()))?;
-    let entries =
-        std::fs::read_dir(src).map_err(|e| format!("cannot list {}: {e}", src.display()))?;
-    for entry in entries {
-        let entry = entry.map_err(|e| format!("cannot list {}: {e}", src.display()))?;
-        let from = entry.path();
-        let to = dst.join(entry.file_name());
-        copy_e2e_tree(&from, &to)?;
-    }
-    Ok(())
 }
 
 /// selenium-webdriver for the window harness, installed by the root pnpm
@@ -268,23 +193,8 @@ pub fn dev_desktop() -> Result<(), String> {
             "dev desktop needs the webview system packages ({WEBKIT_SYSTEM_PACKAGES}); the lean shell has no window to develop against"
         ));
     }
-    super::command::cargo(&[
-        "build",
-        "-p",
-        DESKTOP_PKG,
-        "--features",
-        "tauri",
-        "--bin",
-        "dezoomify-desktop",
-    ])?;
+    let bin = build_window_shell("tauri")?;
     let root = super::repo_root();
-    let bin = window_shell_bin(&super::cargo_debug_binary("dezoomify-desktop")?);
-    if !bin.exists() {
-        return Err(format!(
-            "desktop binary missing after build: {}",
-            bin.display()
-        ));
-    }
 
     let _frontend = start_desktop_frontend()?;
     println!("dev desktop: frontend ready at http://{DESKTOP_DEV_HOST}:{DESKTOP_DEV_PORT}/");
@@ -297,6 +207,19 @@ pub fn dev_desktop() -> Result<(), String> {
         .success()
         .then_some(())
         .ok_or_else(|| format!("desktop shell exited with {status}"))
+}
+
+fn build_window_shell(features: &str) -> Result<std::path::PathBuf, String> {
+    super::command::cargo(&[
+        "build",
+        "-p",
+        DESKTOP_PKG,
+        "--features",
+        features,
+        "--bin",
+        "dezoomify-desktop",
+    ])?;
+    super::cargo_debug_binary("dezoomify-desktop")
 }
 
 /// The Tauri binary embeds `devUrl`, but launching that binary directly does

@@ -387,12 +387,6 @@ pub fn run() {
     // non-default `testing-webdriver` feature and never reaches a release bundle.
     #[cfg(feature = "testing-webdriver")]
     let builder = builder.plugin(tauri_plugin_wdio_webdriver::init());
-    #[cfg(debug_assertions)]
-    let builder = if tauri::is_dev() && std::env::var_os("DEZOOMIFY_CHECK_DEV_WINDOW").is_some() {
-        check_dev_window(builder)
-    } else {
-        builder
-    };
     macro_rules! command_handler {
         ($($command:ident),* $(,)?) => {
             tauri::generate_handler![$($command),*]
@@ -417,29 +411,4 @@ pub fn run() {
             std::process::exit(1);
         })
         .run(|_app_handle, _event| {});
-}
-
-#[cfg(debug_assertions)]
-fn check_dev_window(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry> {
-    use tauri::{webview::PageLoadEvent, Listener};
-
-    std::thread::spawn(|| {
-        std::thread::sleep(std::time::Duration::from_secs(15));
-        eprintln!("The development window did not show a focused image address field");
-        std::process::exit(1);
-    });
-    builder.on_page_load(|webview, page| {
-        if page.event() != PageLoadEvent::Finished || webview.label() != "main" {
-            return;
-        }
-        let app = webview.app_handle().clone();
-        webview.once("desktop-dev-address-ready", move |_| {
-            println!("The development window shows a focused image address field");
-            app.exit(0);
-        });
-        if let Err(error) = webview.eval(include_str!("../../tests/dev-window-ready.js")) {
-            eprintln!("Could not inspect the development window: {error}");
-            webview.app_handle().exit(1);
-        }
-    })
 }

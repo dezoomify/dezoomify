@@ -18,10 +18,9 @@ cargo xtask test desktop
 cargo xtask test desktop --e2e-window
 ```
 
-The real-window tests use the app's embedded WebDriver and need a display
-(headless Linux: `xvfb-run -a`) and the platform webview packages below. CI also
-starts `cargo xtask dev desktop` with `DEZOOMIFY_CHECK_DEV_WINDOW=1`, which exits
-once the development window shows a focused image address field.
+The real-window tests exercise the Vite development frontend and the embedded
+frontend through WebDriver. They need a display (headless Linux: `xvfb-run -a`)
+and the platform webview packages below.
 
 ## Bundles
 
