@@ -152,8 +152,7 @@ impl NativeTransport {
             .retry(reqwest::retry::never())
             .connect_timeout(limits.connect_timeout)
             .pool_idle_timeout(Some(POOL_IDLE_TIMEOUT))
-            .pool_max_idle_per_host(limits.max_idle_per_host.max(1))
-            .http1_only();
+            .pool_max_idle_per_host(limits.max_idle_per_host.max(1));
         if limits.tls.accept_invalid_certs {
             builder = builder.tls_danger_accept_invalid_certs(true);
         } else {
@@ -306,7 +305,10 @@ fn tls_config() -> Result<rustls::ClientConfig, Error> {
     .map_err(|error| {
         Error::Internal(format!("TLS protocols could not be configured: {error}").into())
     })?;
-    Ok(builder.with_root_certificates(roots).with_no_client_auth())
+    let mut tls = builder.with_root_certificates(roots).with_no_client_auth();
+    // Reqwest leaves ALPN to the caller when given a preconfigured TLS client.
+    tls.alpn_protocols = vec![b"h2".to_vec(), b"http/1.1".to_vec()];
+    Ok(tls)
 }
 
 fn is_http_uri(uri: &str) -> bool {
