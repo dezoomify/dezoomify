@@ -89,6 +89,8 @@ jobs:
         with:
           key: desktop-bundle
           desktop: true
+      - uses: ./.github/actions/setup-windows-bundlers
+        if: runner.os == 'Windows'
       - name: Build, install, and launch (Linux deb and AppImage)
         if: runner.os == 'Linux'
         run: bash scripts/ci-desktop-linux.sh
