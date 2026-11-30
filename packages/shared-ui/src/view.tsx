@@ -9,7 +9,7 @@ import { createRoot } from "react-dom/client";
 import type { JobActivity } from "./activity.ts";
 import { CloseIcon } from "./close-icon.tsx";
 import { CopyableText } from "./copyable-text.tsx";
-import { canRetry, causeOf, isDiscoveryFailure, plainMessageFor } from "./failure.ts";
+import { canRetry, causeOf, httpStatusOf, isDiscoveryFailure, plainMessageFor } from "./failure.ts";
 import { HistorySection } from "./history-view.tsx";
 import type { Presentation, ResolutionChoice } from "./presentation.ts";
 import { ProductGuide } from "./product-guide.tsx";
@@ -503,6 +503,55 @@ function JobView({
 
 // Display-only, completed, failed, cancelled, generic.
 
+const statusDigits = [
+  "111101101101111",
+  "010110010010111",
+  "111001111100111",
+  "111001011001111",
+  "101101111001001",
+  "111100111001111",
+  "111100111101111",
+  "111001001010010",
+  "111101111101111",
+  "111101111001111",
+];
+
+function OutcomeMark({ failed, status }: { failed: boolean; status?: number }) {
+  const digits =
+    status && status >= 100 && status <= 599 && Number.isInteger(status)
+      ? String(status).split("")
+      : null;
+  return (
+    <div className="dz-outcome-mark">
+      {digits ? (
+        <svg className="dz-outcome-code" viewBox="0 0 87 39" fill="currentColor" aria-hidden="true">
+          {digits.flatMap((digit, column) =>
+            Array.from(statusDigits[Number(digit)], (tile, cell) => {
+              if (tile === "0") return null;
+              const x = column * 32 + (cell % 3) * 8;
+              const y = Math.floor(cell / 3) * 8;
+              return <rect key={`${x}-${y}`} x={x} y={y} width="7" height="7" rx="0.75" />;
+            }),
+          )}
+        </svg>
+      ) : (
+        <svg
+          className="dz-outcome-symbol"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          {failed ? <path d="M12 6v7m0 4h.01" /> : <path d="m6 12 4 4 8-8" />}
+        </svg>
+      )}
+    </div>
+  );
+}
+
 function DisplayOnlyView({
   callbacks,
   hostDocument,
@@ -605,112 +654,103 @@ function CompletedView({
   const showSaveButton = output?.disposition === "browser-save-ready" && !!callbacks.onSave;
   const guidance = saved ? t("desktop.done.saved") : renderSaveGuidance(true);
   return (
-    <div className="dz-view-body dz-completed-section">
-      <div className="dz-completed-header" data-dz-anchor="heading">
-        <svg
-          className="dz-completed-icon"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
-          <polyline points="22 4 12 14.01 9 11.01" />
-        </svg>
-        <div>
-          <h2 className="dz-completed-title">{title}</h2>
+    <section className="dz-outcome dz-completed-section" aria-labelledby="dz-completed-title">
+      <div className="dz-outcome-main">
+        <OutcomeMark failed={false} />
+        <div className="dz-outcome-copy">
+          <h2
+            className="dz-outcome-title dz-completed-title"
+            id="dz-completed-title"
+            data-dz-anchor="heading"
+          >
+            {title}
+          </h2>
           <p className="dz-completed-summary">{summary}</p>
+          <p className="dz-completed-guidance">{guidance}</p>
+          {ctx?.discoveryFallback ? <p>{t("view.done.fallback")}</p> : null}
+          <div className="dz-actions-row dz-outcome-actions">
+            {callbacks.onOpenOutput ? (
+              <button
+                type="button"
+                className="dz-btn-tactile"
+                id="dz-btn-open"
+                disabled={outputAction !== null}
+                onClick={() => void runOutputAction("open", callbacks.onOpenOutput)}
+              >
+                {t("desktop.done.open")}
+              </button>
+            ) : null}
+            {callbacks.onRevealOutput ? (
+              <button
+                type="button"
+                className="dz-btn-secondary"
+                id="dz-btn-reveal"
+                disabled={outputAction !== null}
+                onClick={() => void runOutputAction("folder", callbacks.onRevealOutput)}
+              >
+                {t("desktop.done.reveal")}
+              </button>
+            ) : null}
+            {showSaveButton ? (
+              <button
+                type="button"
+                className="dz-btn-tactile"
+                id="dz-btn-save"
+                onClick={() => callbacks.onSave?.()}
+              >
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <polyline points="7 10 12 15 17 10" />
+                  <line x1="12" y1="15" x2="12" y2="3" />
+                </svg>
+                {t("view.done.saveNow")}
+              </button>
+            ) : null}
+            {callbacks.onReset ? (
+              <button
+                type="button"
+                className="dz-btn-secondary"
+                id="dz-btn-another"
+                onClick={() => callbacks.onReset?.()}
+              >
+                {t("view.done.another")}
+              </button>
+            ) : null}
+          </div>
+          {outputError ? (
+            <p id="dz-open-error" role="alert">
+              {t(
+                outputError.kind === "output-not-found"
+                  ? "desktop.done.missingError"
+                  : outputError.action === "folder"
+                    ? "desktop.done.folderError"
+                    : "desktop.done.openError",
+              )}{" "}
+              ({outputError.kind})
+            </p>
+          ) : null}
         </div>
       </div>
-      <p className="dz-completed-guidance">{guidance}</p>
-      {ctx?.discoveryFallback ? <p>{t("view.done.fallback")}</p> : null}
-      <div className="dz-actions-row">
-        {callbacks.onOpenOutput ? (
-          <button
-            type="button"
-            className="dz-btn-tactile"
-            id="dz-btn-open"
-            disabled={outputAction !== null}
-            onClick={() => void runOutputAction("open", callbacks.onOpenOutput)}
-          >
-            {t("desktop.done.open")}
-          </button>
-        ) : null}
-        {callbacks.onRevealOutput ? (
-          <button
-            type="button"
-            className="dz-btn-secondary"
-            id="dz-btn-reveal"
-            disabled={outputAction !== null}
-            onClick={() => void runOutputAction("folder", callbacks.onRevealOutput)}
-          >
-            {t("desktop.done.reveal")}
-          </button>
-        ) : null}
-        {showSaveButton ? (
-          <button
-            type="button"
-            className="dz-btn-tactile"
-            id="dz-btn-save"
-            style={{ minWidth: "180px" }}
-            onClick={() => callbacks.onSave?.()}
-          >
-            <svg
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-              <polyline points="7 10 12 15 17 10" />
-              <line x1="12" y1="15" x2="12" y2="3" />
-            </svg>
-            {t("view.done.saveNow")}
-          </button>
-        ) : null}
-        {callbacks.onReset ? (
-          <button
-            type="button"
-            className="dz-btn-secondary"
-            id="dz-btn-another"
-            onClick={() => callbacks.onReset?.()}
-          >
-            {t("view.done.another")}
-          </button>
-        ) : null}
-      </div>
-      {outputError ? (
-        <p id="dz-open-error" role="alert">
-          {t(
-            outputError.kind === "output-not-found"
-              ? "desktop.done.missingError"
-              : outputError.action === "folder"
-                ? "desktop.done.folderError"
-                : "desktop.done.openError",
-          )}{" "}
-          ({outputError.kind})
-        </p>
-      ) : null}
       {resolutionNoticeOf(presentation, callbacks, ctx, hostDocument)}
-    </div>
+    </section>
   );
 }
 
-function completionSummary(presentation: Presentation, saved: boolean): string {
+function completionSummary(presentation: Presentation, saved: boolean): string | null {
   const output = presentation.output;
   const canvas = output?.canvas;
   if (saved || !output?.format)
-    return canvas
-      ? t("desktop.done.size", { width: canvas.width, height: canvas.height })
-      : t("desktop.done.saved");
+    return canvas ? t("desktop.done.size", { width: canvas.width, height: canvas.height }) : null;
   return canvas
     ? renderCompletion(canvas.width, canvas.height, `image/${output?.format}`)
     : t("view.done.ready");
@@ -737,24 +777,23 @@ function FailedView({
       : "./help/finding-the-image-address.html";
   const retry = canRetry(error) ? callbacks.onRetrySameUrl : undefined;
   const source = failureSource(ctx);
+  const { onCopyText } = callbacks;
   return (
-    <Notice
+    <section
       id="dz-failure"
-      className="dz-error-section"
-      tone="error"
-      title={t("view.fail.title")}
-      message={plainMessageFor(error, hostFromUrl(source), ctx?.product)}
-      messageId="dz-error-message"
-      details={
-        source ? (
-          <bdi className="dz-failure-source" title={source} data-dz-anchor="address">
-            {source}
-          </bdi>
-        ) : null
-      }
-      actions={
-        retry || callbacks.onReset ? (
-          <NoticeActions>
+      className="dz-outcome dz-error-section"
+      aria-labelledby="dz-failure-title"
+    >
+      <div className="dz-outcome-main">
+        <OutcomeMark failed status={httpStatusOf(error)} />
+        <div className="dz-outcome-copy">
+          <div role="alert" aria-atomic="true">
+            <h2 id="dz-failure-title" className="dz-outcome-title" data-dz-anchor="heading">
+              {t("view.fail.title")}
+            </h2>
+            <p id="dz-error-message">{plainMessageFor(error, hostFromUrl(source), ctx?.product)}</p>
+          </div>
+          <NoticeActions className="dz-outcome-actions">
             {retry ? (
               <NoticeAction primary id="dz-btn-try-again" onClick={retry}>
                 {t("view.fail.retry")}
@@ -766,9 +805,21 @@ function FailedView({
               </NoticeAction>
             ) : null}
           </NoticeActions>
-        ) : null
-      }
-    >
+        </div>
+      </div>
+      {source ? (
+        <CopyableText
+          className="dz-outcome-source"
+          label={t("view.desktop.handoffCopy")}
+          copiedMessage={t("desktop.copy.copied")}
+          failedMessage={t("view.desktop.handoffCopyFailed")}
+          onCopy={onCopyText && (() => onCopyText(source))}
+        >
+          <bdi className="dz-failure-source" title={source} data-dz-anchor="address">
+            {source}
+          </bdi>
+        </CopyableText>
+      ) : null}
       {extensionDiscovery && ctx?.diagnosticReport ? (
         <p className="dz-failure-report">
           <a
@@ -787,7 +838,7 @@ function FailedView({
         </a>
       ) : null}
       <FailureProductGuides error={error} ctx={ctx} hostDocument={hostDocument} />
-    </Notice>
+    </section>
   );
 }
 
@@ -814,25 +865,20 @@ function FailureProductGuides({
       cause.kind === "proxy-budget-exceeded" ||
       cause.kind === "size-limit");
   if (!offerExtension && !offerDesktop) return null;
+  const openExtensionGuide: React.MouseEventHandler<HTMLButtonElement> = (event) =>
+    showExtensionGuidance(hostDocument, event.currentTarget);
   return (
-    <details className="dz-failure-options">
-      <summary>{t("view.display.waysTitle")}</summary>
-      <div className="dz-guidance-grid">
-        {offerExtension ? (
-          <ExtensionGuideButton
-            onOpen={(event) => showExtensionGuidance(hostDocument, event.currentTarget)}
-          />
-        ) : null}
-        {offerDesktop ? (
-          <DesktopGuideButton
-            onOpen={(event) =>
-              showDesktopAppGuidance(hostDocument, ctx?.platformHints, event.currentTarget)
-            }
-            description={t("view.fail.deskDescLimits")}
-          />
-        ) : null}
-      </div>
-    </details>
+    <div className="dz-outcome-recovery">
+      {offerExtension ? <ExtensionGuideButton onOpen={openExtensionGuide} /> : null}
+      {offerDesktop ? (
+        <DesktopGuideButton
+          onOpen={(event) =>
+            showDesktopAppGuidance(hostDocument, ctx?.platformHints, event.currentTarget)
+          }
+          description={t("view.fail.deskDescLimits")}
+        />
+      ) : null}
+    </div>
   );
 }
 
@@ -899,11 +945,10 @@ function SharedView({
         {diagnostics}
       </>
     );
+  const extensionPanel = ctx?.product === "extension" ? " dz-view--panel" : "";
+  const outcome = phase === "failed" || phase === "completed" ? " dz-outcome-card" : "";
   return (
-    <div
-      className={ctx?.product === "extension" ? "dz-card dz-view--panel" : "dz-card"}
-      data-view-phase={phase}
-    >
+    <div className={`dz-card${extensionPanel}${outcome}`} data-view-phase={phase}>
       {phase === "idle" ? <IdleView callbacks={callbacks} ctx={ctx} options={options} /> : null}
       {phase === "job" ? (
         <JobView

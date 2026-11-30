@@ -17,6 +17,7 @@ import {
   showDesktopAppGuidance,
   showExtensionGuidance,
   suggestedNameFor,
+  type ViewPhase,
 } from "@dezoomify/shared-ui";
 import { localizeWebsite } from "./copy.ts";
 import { buildHash, parseHash } from "./hash.ts";
@@ -47,6 +48,7 @@ const platformHints = {
   userAgent: navigator.userAgent,
   platform: navigator.platform,
 };
+let previousPhase: ViewPhase | undefined;
 
 const helpNavigation = document.getElementById("dz-help-navigation");
 if (helpNavigation) mountHelpNavigation(helpNavigation, "website");
@@ -92,6 +94,10 @@ const app = root
       },
       onStatus(presentation, url) {
         document.title = presentation.phase === "job" ? jobPageTitle(url) : "Dezoomify";
+        if (presentation.phase === "completed" && previousPhase !== "completed") {
+          preview.resetTransform(document);
+        }
+        previousPhase = presentation.phase;
       },
       capabilities(context) {
         const hooks = {

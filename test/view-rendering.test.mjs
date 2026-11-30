@@ -265,6 +265,25 @@ test("access refusals explain the failed connection without recommending the ext
   }
 });
 
+test("the failed view copies the full source address", async () => {
+  const el = container();
+  const sourceUrl = "https://museum.test/image/info.json?signature=exact%2Bvalue";
+  let copied;
+  render(
+    el,
+    failurePresentation({ kind: "http-error", status: 403, transport: "direct" }),
+    {
+      ...callbacks,
+      onCopyText(text) {
+        copied = text;
+      },
+    },
+    { sourceUrl },
+  );
+  await act(async () => click(el.querySelector('button[aria-label="Copy address"]')));
+  assert.equal(copied, sourceUrl);
+});
+
 test("extension discovery failure offers a diagnostic issue draft and the hosted URL guide", () => {
   const el = container();
   const input = "https://museum.example/viewer?item=123";
@@ -520,7 +539,11 @@ test("resolution notice has one desktop action during the job and after output a
   assert.ok(el.querySelector("#dz-resolution-notice"), "the offer survives completion");
   assert.equal(el.querySelector("#dz-btn-resolution-stop"), null, "stop is gone once done");
   assert.equal(el.querySelector("#dz-btn-try-maximum"), null);
-  assert.ok(el.querySelector(".dz-actions-row + #dz-resolution-notice"));
+  const order = Array.from(
+    el.querySelectorAll("#dz-btn-another, #dz-resolution-notice"),
+    (node) => node.id,
+  );
+  assert.deepEqual(order, ["dz-btn-another", "dz-resolution-notice"]);
 });
 
 test("desktop handoff shows and copies the discovered URL, handles failure and unavailable sources", async () => {

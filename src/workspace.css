@@ -94,8 +94,18 @@
   flex-direction: column;
 }
 
-body:has(.dz-workspace [data-view-phase="idle"]) {
+body:has(.dz-workspace :is([data-view-phase="idle"], .dz-outcome-card)) {
   min-block-size: 100svh;
+}
+
+.dz-workspace:has(.dz-outcome-card) {
+  justify-content: center;
+  margin-block: var(--dz-outcome-gap);
+}
+
+.dz-workspace:has(.dz-completed-section) .dz-canvas-container {
+  margin-block-start: var(--dz-space-3);
+  max-block-size: clamp(9rem, calc(100svh - 27rem), 32rem);
 }
 
 #preview-region {

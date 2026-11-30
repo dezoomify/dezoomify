@@ -2,6 +2,7 @@
 @import "./diagnostics.css";
 @import "./history.css";
 @import "./motion.css";
+@import "./outcomes.css";
 
 :root {
   color-scheme: light dark;
@@ -971,23 +972,20 @@ abbr[title] {
   --dz-feedback-text: var(--dz-text-primary);
 }
 
-.dz-notice-header,
-.dz-completed-header {
+.dz-notice-header {
   display: grid;
   grid-template-columns: 1.5rem minmax(0, 1fr);
   align-items: start;
   gap: var(--dz-space-3);
 }
 
-.dz-notice-icon,
-.dz-completed-icon {
+.dz-notice-icon {
   inline-size: 1.5rem;
   block-size: 1.5rem;
   color: var(--dz-feedback-accent, var(--dz-notice-accent));
 }
 
-.dz-notice-title,
-.dz-completed-title {
+.dz-notice-title {
   margin: 0 0 var(--dz-space-1);
   font-size: 1.125rem;
   font-weight: 650;
@@ -995,8 +993,7 @@ abbr[title] {
   color: var(--dz-feedback-text, var(--dz-notice-text));
 }
 
-.dz-notice-message,
-.dz-completed-summary {
+.dz-notice-message {
   margin: 0;
   line-height: 1.5;
 }
@@ -1011,44 +1008,8 @@ abbr[title] {
   margin: 0;
 }
 
-.dz-failure-report,
-.dz-failure-help,
-.dz-failure-options {
-  align-self: flex-start;
-  margin: 0.75rem 0 0;
-  font-size: 0.88rem;
-}
-
-.dz-failure-source {
-  display: block;
-  color: var(--dz-text-muted);
-  font-size: 0.8rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.dz-failure-options summary {
-  color: var(--dz-text-secondary);
-  cursor: pointer;
-}
-
-.dz-failure-options .dz-guidance-grid {
-  padding: 1rem 0.65rem;
-}
-
 .dz-resolution-notice {
   margin-block-start: var(--dz-space-2);
-}
-
-.dz-completed-section {
-  --dz-feedback-accent: var(--dz-success-accent);
-  --dz-feedback-text: var(--dz-success-text);
-}
-
-.dz-completed-guidance {
-  margin: 0;
-  color: var(--dz-text-secondary);
 }
 
 .dz-card[data-view-phase="idle"] {
