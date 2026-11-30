@@ -567,12 +567,25 @@ async function startFirefoxFixture(driver, runOptions) {
 async function grantFirefoxJobAccess(driver) {
   const jobTab = await findFirefoxTab(driver, "/job.html#sourceTabId=");
   assert.ok(jobTab, "Firefox job opens in its own tab");
-  const grant = await driver.wait(async () => {
-    const [button] = await driver.findElements(webdriver.By.css("[data-dz-allow-access=true]"));
-    return button;
-  }, 30000);
-  assert.equal((await driver.findElements(webdriver.By.css(".dz-error-section"))).length, 0);
-  await grant.click();
+  const { By, error } = webdriver;
+  await driver.wait(
+    async () => {
+      const [button] = await driver.findElements(By.css("[data-dz-allow-access=true]"));
+      if (!button) return false;
+      assert.equal((await driver.findElements(By.css(".dz-error-section"))).length, 0);
+      try {
+        await button.click();
+        return true;
+      } catch (cause) {
+        // Firefox can find the button before it can dispatch a click.
+        if (cause instanceof error.ElementNotInteractableError) return false;
+        throw cause;
+      }
+    },
+    30000,
+    "Firefox permission button can be clicked",
+    50,
+  );
 }
 
 async function runFirefoxJob(base, work, { logFile = fixtureServer.logFile, ...runOptions } = {}) {

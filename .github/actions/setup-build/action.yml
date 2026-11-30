@@ -6,7 +6,7 @@ inputs:
     required: false
     default: xtask
   desktop:
-    description: Also install desktop webview, headless-display and bundling tools
+    description: Also install Linux desktop build and test prerequisites
     required: false
     default: "false"
   release:
@@ -51,8 +51,6 @@ runs:
         choco install nasm --no-progress -y
         if ($LASTEXITCODE -ne 0) { throw 'NASM installation failed' }
         "$env:ProgramFiles\NASM" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
-    - uses: ./.github/actions/setup-windows-bundlers
-      if: inputs.desktop == 'true' && runner.os == 'Windows'
     - name: Use only the repository toolchain
       shell: bash
       run: |
