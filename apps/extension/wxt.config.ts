@@ -73,7 +73,7 @@ export default defineConfig({
     name: "Dezoomify",
     optional_host_permissions: ["http://*/*", "https://*/*"],
     permissions: ["activeTab", "downloads", "downloads.open", "scripting"],
-    // Structured-clone messaging carries viewer tile bytes as ArrayBuffers;
+    // Structured-clone messaging carries source bytes as ArrayBuffers;
     // Chrome gained it in 148 and Firefox always structured-clones messages.
     message_serialization: browser === "chrome" ? "structured_clone" : undefined,
     minimum_chrome_version: browser === "chrome" ? "148" : undefined,

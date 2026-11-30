@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cancelSourceFetch, fetchSource } from "../../src/job/source-operations.ts";
+import { fetchSource as readSource } from "../../src/job/source-operations.ts";
 import {
   collectCandidates as collectSnapshot,
   sourceSnapshotLimits,
@@ -8,27 +8,12 @@ import {
 
 const collectCandidates = () => collectSnapshot(sourceSnapshotLimits);
 
-// Test-only polyfill: the pinned Node toolchain predates
-// Uint8Array.prototype.toBase64 (Baseline 2025), while the extension
-// manifest requires browsers that ship it. This exercises fetchSource's
-// logic on old Node without touching shipped code.
-if (typeof Uint8Array.prototype.toBase64 !== "function") {
-  Uint8Array.prototype.toBase64 = function () {
-    return Buffer.from(this.buffer, this.byteOffset, this.byteLength).toString("base64");
-  };
-}
-
-const documentToken = "source-document";
-test.beforeEach(() => {
-  globalThis.__dezoomifyDocumentToken = documentToken;
-});
+const fetchSource = (request, signal = new AbortController().signal) => readSource(request, signal);
 function sourceRequest(overrides = {}) {
   return {
     url: "https://gallery.example/info.json",
     headers: [],
-    operationId: crypto.randomUUID(),
     deadlineAt: Date.now() + 30000,
-    documentToken,
     ...overrides,
   };
 }
@@ -182,31 +167,21 @@ test("candidate snapshot retains late image resources after a busy page's assets
   }
 });
 
-test("a queued source request cannot start after cancellation or its deadline", async (t) => {
-  t.mock.timers.enable({ apis: ["setTimeout"] });
+test("a queued source request cannot start after cancellation or its deadline", async () => {
   const oldFetch = globalThis.fetch;
   globalThis.fetch = async () => assert.fail("cancelled or expired work cannot fetch");
   try {
-    const request = sourceRequest({
-      operationId: "queued",
-    });
-    await cancelSourceFetch(request.operationId, request.deadlineAt, documentToken);
-    assert.equal((await fetchSource(request)).error.kind, "cancelled");
+    assert.equal((await fetchSource(sourceRequest(), AbortSignal.abort())).error.kind, "cancelled");
     assert.equal(
-      (await fetchSource({ ...request, operationId: "expired", deadlineAt: Date.now() - 1 })).error
-        .kind,
+      (await fetchSource(sourceRequest({ deadlineAt: Date.now() - 1 }))).error.kind,
       "timeout",
     );
-    await cancelSourceFetch("never-started", Date.now() + 10, documentToken);
-    assert.equal(globalThis.__dezoomifySourceFetches.has("never-started"), true);
-    t.mock.timers.tick(10);
-    assert.equal(globalThis.__dezoomifySourceFetches.has("never-started"), false);
   } finally {
     globalThis.fetch = oldFetch;
   }
 });
 
-test("source cancellation acknowledges only after its fetch settles", async () => {
+test("source cancellation aborts its fetch", async () => {
   const oldFetch = globalThis.fetch;
   let rejectFetch, signal;
   globalThis.fetch = (_url, init) =>
@@ -215,25 +190,18 @@ test("source cancellation acknowledges only after its fetch settles", async () =
       rejectFetch = reject;
     });
   try {
-    const deadlineAt = Date.now() + 30000;
-    const pending = fetchSource(sourceRequest({ operationId: "running", deadlineAt }));
-    let acknowledged = false;
-    const cancellation = cancelSourceFetch("running", deadlineAt, documentToken).then(() => {
-      acknowledged = true;
-    });
-    await new Promise((resolve) => setImmediate(resolve));
+    const controller = new AbortController();
+    const pending = fetchSource(sourceRequest(), controller.signal);
+    controller.abort();
     assert.equal(signal.aborted, true);
-    assert.equal(acknowledged, false);
     rejectFetch(new DOMException("Cancelled", "AbortError"));
     assert.equal((await pending).error.kind, "cancelled");
-    await cancellation;
-    assert.equal(acknowledged, true);
   } finally {
     globalThis.fetch = oldFetch;
   }
 });
 
-test("source fetch returns one bounded base64 payload", async () => {
+test("source fetch returns one bounded binary payload", async () => {
   const oldFetch = globalThis.fetch;
   const calls = [];
   globalThis.fetch = async (url, init) => {
@@ -261,8 +229,7 @@ test("source fetch returns one bounded base64 payload", async () => {
     const result = await fetchSource(
       sourceRequest({ headers: [{ name: "Accept", value: "application/json" }] }),
     );
-    assert.deepEqual([...Buffer.from(result.data, "base64")], [1, 2, 3]);
-    assert.equal(result.bytes, 3);
+    assert.deepEqual([...new Uint8Array(result.buffer)], [1, 2, 3]);
     assert.equal(result.status, 200);
     assert.equal(result.contentType, "text/html", "HTML served as info.json remains diagnosable");
     // Credentials stay unset so the default same-origin policy applies: a
@@ -271,29 +238,6 @@ test("source fetch returns one bounded base64 payload", async () => {
     assert.equal(calls[0].init.credentials, undefined);
   } finally {
     globalThis.fetch = oldFetch;
-  }
-});
-
-test("missing or stale document tokens prevent fetches and cancellation markers", async () => {
-  const oldFetch = globalThis.fetch;
-  const oldToken = globalThis.__dezoomifyDocumentToken;
-  const oldRequests = globalThis.__dezoomifySourceFetches;
-  globalThis.__dezoomifyDocumentToken = "replacement";
-  globalThis.__dezoomifySourceFetches = new Map();
-  globalThis.fetch = () => assert.fail("a replacement document must not fetch");
-  try {
-    for (const token of [undefined, "", "original"]) {
-      assert.equal(
-        (await fetchSource(sourceRequest({ documentToken: token }))).error.blocked_reason,
-        "source-document-lost",
-      );
-      await cancelSourceFetch("never-started", Date.now() + 30000, token);
-    }
-    assert.equal(globalThis.__dezoomifySourceFetches.size, 0);
-  } finally {
-    globalThis.fetch = oldFetch;
-    globalThis.__dezoomifyDocumentToken = oldToken;
-    globalThis.__dezoomifySourceFetches = oldRequests;
   }
 });
 
@@ -352,7 +296,7 @@ test("source range fetch rejects ignored ranges before reading and bounds partia
     const result = await fetchSource(request);
     assert.equal(result.ok, true);
     assert.equal(result.contentRange, "bytes 10-13/100");
-    assert.equal(result.bytes, 4);
+    assert.equal(result.buffer.byteLength, 4);
     globalThis.fetch = async () => new Response("oversized", { status: 206 });
     assert.deepEqual((await fetchSource(request)).error, { kind: "size-limit", max_bytes: 4 });
   } finally {

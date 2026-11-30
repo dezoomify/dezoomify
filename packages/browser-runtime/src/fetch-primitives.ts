@@ -116,35 +116,6 @@ export function forwardCoreHeaders(
 }
 
 /**
- * Decode one base64 source payload within a byte cap, null when malformed
- * or over budget. Prefers the native codec; the atob loop covers runtimes
- * older than the extension's minimum browsers, including the pinned Node toolchain.
- * @param {unknown} data
- */
-export function decodeBase64Payload(data: unknown, maxBytes: number): Uint8Array | null {
-  if (typeof data !== "string" || data.length === 0 || !/^[A-Za-z0-9+/]*={0,2}$/.test(data))
-    return null;
-  let bytes: Uint8Array;
-  try {
-    bytes =
-      typeof Uint8Array.fromBase64 === "function"
-        ? Uint8Array.fromBase64(data)
-        : decodeBase64Legacy(data);
-  } catch {
-    return null;
-  }
-  return bytes.length > maxBytes ? null : bytes;
-}
-
-/** @param {string} data */
-function decodeBase64Legacy(data: string): Uint8Array {
-  const binary = atob(data);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-  return bytes;
-}
-
-/**
  * Normalize an HTTP error body into a bounded server signal: strip markup,
  * collapse to one line, truncate. Never throws; "" when nothing usable
  * remains. Binary bodies (NUL bytes) yield "".

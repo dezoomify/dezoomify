@@ -4,13 +4,8 @@ import test from "node:test";
 import { errorPayload, HttpError } from "@dezoomify/browser-runtime";
 import { findLoadedImage } from "../../src/job/loaded-image.ts";
 import { createSourceAccess } from "../../src/job/source-access.ts";
-import {
-  cancelSourceFetch,
-  fetchSource,
-  inspectSourceDocument,
-} from "../../src/job/source-operations.ts";
-import { collectCandidates } from "../../src/job/source-snapshot.ts";
-import { installViewerBridge } from "../../src/job/viewer-channel.ts";
+import { inspectSourceDocument } from "../../src/job/source-operations.ts";
+import { installSourceReader } from "../../src/job/source-reader.ts";
 
 const SOURCE_URL = "https://gallery.example/page?view=1";
 
@@ -50,6 +45,7 @@ function fakeBrowser(execute) {
   let url = SOURCE_URL;
   let frames = () => [{ frameId: 0, documentUrl: SOURCE_URL, token: "root", frames: [] }];
   let portReply = () => assert.fail("unexpected viewer channel request");
+  let reader = (frame) => frame;
   const ports = [];
   return {
     listeners,
@@ -57,6 +53,9 @@ function fakeBrowser(execute) {
     ports,
     setPortReply(fn) {
       portReply = fn;
+    },
+    setReader(fn) {
+      reader = fn;
     },
     setFrames(value) {
       frames = typeof value === "function" ? value : () => value;
@@ -88,8 +87,22 @@ function fakeBrowser(execute) {
             onDisconnect,
             postMessage(message) {
               if (disconnected) throw new Error("Disconnected port");
+              if (message.type === "cancel") {
+                portReply(message, frame);
+                return;
+              }
+              if (message.query.kind === "open-viewer") {
+                queueMicrotask(() =>
+                  emit({
+                    type: "result",
+                    id: message.id,
+                    result: { documentUrl: frame.documentUrl },
+                  }),
+                );
+                return;
+              }
               void Promise.resolve()
-                .then(() => portReply(message, options))
+                .then(() => portReply(message, frame))
                 .then((result) => emit({ type: "result", id: message.id, result }));
             },
             disconnect() {
@@ -126,10 +139,12 @@ function fakeBrowser(execute) {
           }
           if (documents.length === 0) throw new Error("The targeted document no longer exists");
           calls.push(injection);
-          const { frameId, documentId } = documents[0];
-          return [
-            { frameId, ...(documentId ? { documentId } : {}), result: await execute(injection) },
-          ];
+          const frame = documents[0];
+          const { frameId, documentId } = frame;
+          const result = injection.files?.includes("/source-reader.js")
+            ? await reader(frame)
+            : await execute(injection);
+          return [{ frameId, ...(documentId ? { documentId } : {}), result }];
         },
       },
     },
@@ -143,22 +158,21 @@ test("nested frames use existing grants first, then one deferred permission and 
   const fake = fakeBrowser(async (injection) => {
     const frameId = injection.target.frameIds[0];
     const documentUrl = frameId === 8 ? foreign : nested;
-    if (injection.func === fetchSource) {
-      calls.push(["fetch", frameId]);
-      return {
-        ok: true,
-        documentUrl,
-        status: 200,
-        url: injection.args[0].url,
-        bytes: 1,
-        data: "AQ==",
-      };
-    }
     if (injection.files) return { ok: true, documentUrl, inputs: [] };
     calls.push(["scan", frameId]);
     return {
       ...snapshot(documentUrl),
       inputs: [{ url: documentUrl, kind: "source", contents: "<html></html>" }],
+    };
+  });
+  fake.setPortReply(({ query }, { frameId, documentUrl }) => {
+    calls.push(["fetch", frameId]);
+    return {
+      ok: true,
+      documentUrl,
+      status: 200,
+      url: query.request.url,
+      buffer: Uint8Array.of(1).buffer,
     };
   });
   const granted = new Set();
@@ -280,7 +294,6 @@ test("live tile capabilities stay bound to their exact viewer frame and are rele
         handles: frameId === 9 ? [handle] : [],
         inputs: frameId === 9 ? [observed] : [],
       };
-    if (injection.func === installViewerBridge) return { documentUrl };
     return snapshot(documentUrl);
   });
   fake.setFrames([
@@ -342,7 +355,8 @@ test("live tile capabilities stay bound to their exact viewer frame and are rele
     // Cancellation stops waiting without clearing the page viewer's own queue.
     const requested = Promise.withResolvers();
     const late = Promise.withResolvers();
-    fake.setPortReply(() => {
+    fake.setPortReply(({ type }) => {
+      if (type === "cancel") return;
       requested.resolve();
       return late.promise;
     });
@@ -382,11 +396,11 @@ test("a rescan can still read the first viewer's pixels", async (t) => {
     }
     return snapshot();
   });
-  fake.setPortReply((_message, { name }) => ({
+  fake.setPortReply(({ query }) => ({
     ok: true,
     width: 1,
     height: 1,
-    buffer: new Uint8Array([Number(name.split("-").at(-1)), 0, 0, 255]).buffer,
+    buffer: new Uint8Array([Number(query.viewer.split("-").at(-1)), 0, 0, 255]).buffer,
   }));
   const source = createSourceAccess(fake.api, { tabId: 9, documentUrl: SOURCE_URL });
   t.after(() => source.dispose());
@@ -409,20 +423,29 @@ test("a rescan can still read the first viewer's pixels", async (t) => {
   }
 });
 
-test("a same-document navigation drops an in-flight viewer tile reply", async (t) => {
+test("viewer navigation discards a tile reply without interrupting an HTTP read", {
+  timeout: 5000,
+}, async (t) => {
   const original = {
-    browser: globalThis.browser,
+    fetch: globalThis.fetch,
     location: globalThis.location,
     window: globalThis.window,
+    __dezoomifySourceReaderInstalled: globalThis.__dezoomifySourceReaderInstalled,
+    __dezoomifyDocumentToken: globalThis.__dezoomifyDocumentToken,
   };
   const onConnect = browserEvent();
-  const received = Promise.withResolvers();
+  const tile = Promise.withResolvers();
+  const http = Promise.withResolvers();
+  const response = Promise.withResolvers();
+  globalThis.fetch = () => response.promise;
   const port = {
-    name: "dezoomify-viewer:scan",
     onMessage: browserEvent(),
     onDisconnect: browserEvent(),
-    postMessage: received.resolve,
-    disconnect: () => received.resolve("disconnected"),
+    postMessage: (message) => {
+      if (message.id === 2) tile.resolve(message.result);
+      if (message.id === 3) http.resolve(message.result);
+    },
+    disconnect: () => assert.fail("a fragment change must not close the HTTP connection"),
   };
   let viewer;
   t.after(() => {
@@ -431,24 +454,44 @@ test("a same-document navigation drops an in-flight viewer tile reply", async (t
     Object.assign(globalThis, original);
   });
   globalThis.location = new URL(SOURCE_URL);
-  globalThis.browser = { runtime: { onConnect } };
   globalThis.window = {
     postMessage(_id, _origin, [port]) {
       viewer = port;
     },
   };
-  installViewerBridge("scan");
+  const { token } = installSourceReader({ onConnect });
+  port.name = `dezoomify-source:${token}`;
   onConnect.emit(port);
+  port.onMessage.emit({ type: "read", id: 1, query: { kind: "open-viewer", viewer: "scan" } });
   const requested = once(viewer, "message");
-  port.onMessage.emit({ type: "read-tile", id: 1 });
+  port.onMessage.emit({ type: "read", id: 2, query: { kind: "tile", viewer: "scan" } });
+  port.onMessage.emit({
+    type: "read",
+    id: 3,
+    query: {
+      kind: "http",
+      request: {
+        url: "https://gallery.example/info.json",
+        headers: [],
+        deadlineAt: Date.now() + 5000,
+      },
+    },
+  });
   await requested;
+  viewer.postMessage({
+    type: "result",
+    id: 3,
+    result: { ok: true, url: "https://images.example/other.png" },
+  });
   globalThis.location.hash = "next-page";
   viewer.postMessage({
     type: "result",
-    id: 1,
+    id: 2,
     result: { ok: true, url: "https://images.example/other.png" },
   });
-  assert.equal(await received.promise, "disconnected");
+  assert.equal((await tile.promise).error.blocked_reason, "source-document-lost");
+  response.resolve(new Response(new Uint8Array([1, 2, 255])));
+  assert.deepEqual([...new Uint8Array((await http.promise).buffer)], [1, 2, 255]);
 });
 
 test("a grant acquired between observation batches reveals the existing viewer", async () => {
@@ -644,8 +687,7 @@ test("a delayed scan keeps the document and ordered choices from its current vie
 });
 
 test("losing the viewer channel keeps links and detached images from the same book", async (t) => {
-  const fake = fakeBrowser(async ({ files, func }) => {
-    if (func === installViewerBridge) throw new Error("viewer bridge unavailable");
+  const fake = fakeBrowser(async ({ files }) => {
     if (!files) return snapshot();
     return {
       ...snapshot(),
@@ -653,6 +695,9 @@ test("losing the viewer channel keeps links and detached images from the same bo
       handles: ["lost"],
       inputs: [catalog(SOURCE_URL, link, loader("lost"), plate, link)],
     };
+  });
+  fake.setReader(() => {
+    throw new Error("viewer bridge unavailable");
   });
   const source = createSourceAccess(fake.api, { tabId: 9, documentUrl: SOURCE_URL });
   t.after(() => source.dispose());
@@ -727,19 +772,17 @@ test("single-image recovery validates viewer originals and rejects replaced fram
 });
 
 test("source-page reads preserve response bytes and HTTP metadata", async () => {
-  const fake = fakeBrowser(async ({ func }) => {
-    if (!func) return { ...snapshot(), inputs: [] };
-    if (func === collectCandidates) return snapshot();
-    return {
-      ok: true,
-      status: 200,
-      url: "https://gallery.example/info.json",
-      bytes: 3,
-      data: "AQID",
-      contentType: "text/html",
-      documentUrl: SOURCE_URL,
-    };
-  });
+  const fake = fakeBrowser(async ({ files }) =>
+    files ? { ...snapshot(), inputs: [] } : snapshot(),
+  );
+  fake.setPortReply(() => ({
+    ok: true,
+    status: 200,
+    url: "https://gallery.example/info.json",
+    buffer: Uint8Array.of(1, 2, 3).buffer,
+    contentType: "text/html",
+    documentUrl: SOURCE_URL,
+  }));
   const source = createSourceAccess(fake.api, { tabId: 9, documentUrl: SOURCE_URL });
   try {
     assert.deepEqual(await source.scan(), snapshot());
@@ -818,20 +861,17 @@ test("source access validates partial response range headers and exact payload l
     documentUrl: SOURCE_URL,
     status: 206,
     url: "https://gallery.example/image.zif",
-    bytes: 4,
-    data: "ZGF0YQ==",
+    buffer: new TextEncoder().encode("data").buffer,
     contentRange: "bytes 10-13/100",
     contentLength: "4",
   };
   for (const [changes, error] of [
     [{}, undefined],
     [{ contentRange: undefined }, "bad-url"],
-    [{ bytes: 3, data: "YWJj" }, "bad-url"],
+    [{ buffer: Uint8Array.of(1, 2, 3).buffer }, "bad-url"],
   ]) {
-    const fake = fakeBrowser(async (injection) => {
-      assert.equal(injection.args[0].rangeBytes, 4);
-      return { ...valid, ...changes };
-    });
+    const fake = fakeBrowser(async () => snapshot());
+    fake.setPortReply(() => ({ ...valid, ...changes }));
     const source = createSourceAccess(fake.api, { tabId: 9, documentUrl: SOURCE_URL });
     try {
       const pending = source.fetch(
@@ -866,7 +906,8 @@ test("navigation invalidates access and discards an in-flight scan result", asyn
 });
 
 test("source fetch treats HTTP refusals as definitive and leaves fallback decisions typed", async () => {
-  const fake = fakeBrowser(async () => ({
+  const fake = fakeBrowser(async () => snapshot());
+  fake.setPortReply(() => ({
     ok: false,
     error: {
       kind: "http-error",
@@ -918,7 +959,8 @@ test("generated failure facts survive source validation unchanged", async () => 
     preview: "Try later",
     detail: "original diagnostic",
   };
-  const fake = fakeBrowser(async () => ({ ok: false, error, documentUrl: SOURCE_URL }));
+  const fake = fakeBrowser(async () => snapshot());
+  fake.setPortReply(() => ({ ok: false, error, documentUrl: SOURCE_URL }));
   const source = createSourceAccess(fake.api, { tabId: 9, documentUrl: SOURCE_URL });
   try {
     await assert.rejects(
@@ -940,6 +982,7 @@ test("generated failure facts survive source validation unchanged", async () => 
 test("a lost browser reply is bounded and returns a typed timeout", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const fake = fakeBrowser(() => new Promise(() => {}));
+  fake.setPortReply(() => new Promise(() => {}));
   const source = createSourceAccess(
     fake.api,
     { tabId: 9, documentUrl: SOURCE_URL },
@@ -957,42 +1000,14 @@ test("a lost browser reply is bounded and returns a typed timeout", async (t) =>
 });
 
 test("source cancellation waits for acknowledgement that the page fetch has stopped", async () => {
-  let acknowledge;
-  const fake = fakeBrowser(
-    ({ func }) =>
-      new Promise((resolve) => {
-        if (func === cancelSourceFetch) acknowledge = resolve;
-      }),
-  );
-  const source = createSourceAccess(fake.api, { tabId: 9, documentUrl: SOURCE_URL });
-  const controller = new AbortController();
-  let settled = false;
-  const checked = assert
-    .rejects(
-      source.fetch({ uri: "https://gallery.example/tile.jpg", headers: [] }, controller.signal),
-      { kind: "cancelled" },
-    )
-    .then(() => {
-      settled = true;
-    });
-  await new Promise((resolve) => setImmediate(resolve));
-  controller.abort();
-  await new Promise((resolve) => setImmediate(resolve));
-  assert.equal(settled, false);
-  const request = fake.calls[0].args[0];
-  assert.deepEqual(fake.calls[1].args, [request.operationId, request.deadlineAt, "root"]);
-  acknowledge();
-  await checked;
-  source.dispose();
-});
-
-test("a rejected cancellation injection still waits for the original source operation", async () => {
-  let complete;
-  const fake = fakeBrowser(({ func }) => {
-    if (func === cancelSourceFetch) return Promise.reject(new Error("Injection failed"));
-    return new Promise((resolve) => {
-      complete = resolve;
-    });
+  const started = Promise.withResolvers();
+  const stopped = Promise.withResolvers();
+  const cancelled = Promise.withResolvers();
+  const fake = fakeBrowser(async () => snapshot());
+  fake.setPortReply(({ type }) => {
+    if (type === "cancel") return cancelled.resolve();
+    started.resolve();
+    return stopped.promise;
   });
   const source = createSourceAccess(fake.api, { tabId: 9, documentUrl: SOURCE_URL });
   const controller = new AbortController();
@@ -1005,16 +1020,16 @@ test("a rejected cancellation injection still waits for the original source oper
     .then(() => {
       settled = true;
     });
-  await new Promise((resolve) => setImmediate(resolve));
+  await started.promise;
   controller.abort();
-  await new Promise((resolve) => setImmediate(resolve));
+  await cancelled.promise;
   assert.equal(settled, false);
-  complete({ documentUrl: SOURCE_URL });
+  stopped.resolve({ documentUrl: SOURCE_URL, ok: false, error: { kind: "cancelled" } });
   await checked;
   source.dispose();
 });
 
-test("cancellation before source injection creates no page work or cancellation marker", async () => {
+test("cancellation during connection setup never starts an HTTP read", async () => {
   let checkedTab;
   const fake = fakeBrowser(() => assert.fail("No source script should execute"));
   fake.api.tabs.get = () =>
@@ -1031,7 +1046,6 @@ test("cancellation before source injection creates no page work or cancellation 
   await checked;
   checkedTab({ id: 9, url: SOURCE_URL });
   await new Promise((resolve) => setImmediate(resolve));
-  assert.equal(fake.calls.length, 0);
   source.dispose();
 });
 
@@ -1039,6 +1053,7 @@ test("cancellation and disposal remain bounded when source and cancellation repl
   t.mock.timers.enable({ apis: ["setTimeout"] });
   for (const action of ["cancel", "dispose", "navigate"]) {
     const fake = fakeBrowser(() => new Promise(() => {}));
+    fake.setPortReply(() => new Promise(() => {}));
     const source = createSourceAccess(
       fake.api,
       { tabId: 9, documentUrl: SOURCE_URL },

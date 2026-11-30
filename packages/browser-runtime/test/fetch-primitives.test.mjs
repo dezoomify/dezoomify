@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  decodeBase64Payload,
   forwardCoreHeaders,
   isPublicHttpUrl,
   normalizeErrorPreviewText,
@@ -62,29 +61,6 @@ test("core header forwarding keeps the allowlist and drops credentials", () => {
     accept: "application/xml",
     range: "bytes=0-4",
   });
-});
-
-test("base64 payload decoding round-trips and enforces bounds", () => {
-  const bytes = new Uint8Array([1, 2, 3, 250]);
-  const data = Buffer.from(bytes).toString("base64");
-  assert.deepEqual(decodeBase64Payload(data, 8), bytes);
-  assert.equal(decodeBase64Payload(data, 3), null);
-  for (const bad of ["", null, 42, "!!!", `${"A".repeat(10)}!`, `${data.slice(0, -1)}%`]) {
-    assert.equal(decodeBase64Payload(bad, 1024), null, String(bad)?.slice(0, 20));
-  }
-});
-
-test("base64 decoding falls back without the native codec", () => {
-  const native = Uint8Array.fromBase64;
-  Uint8Array.fromBase64 = undefined;
-  try {
-    const bytes = new Uint8Array([1, 2, 3, 250]);
-    const data = Buffer.from(bytes).toString("base64");
-    assert.deepEqual(decodeBase64Payload(data, 8), bytes);
-    assert.equal(decodeBase64Payload("!!!", 8), null);
-  } finally {
-    Uint8Array.fromBase64 = native;
-  }
 });
 
 test("error preview text strips markup, collapses, truncates, and rejects binary", () => {

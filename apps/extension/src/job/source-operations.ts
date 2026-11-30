@@ -1,24 +1,15 @@
 /**
- * Source-page functions passed to scripting.executeScript() by the job page.
- *
- * These functions have no runtime imports or closures. Firefox and Chromium receive the same operation and the
- * complete structured-cloneable result is returned before the invocation
- * ends, while fetch returns a single bounded payload to the privileged job
- * page that invoked it.
+ * Source document inspection and bounded HTTP reads.
  */
 
 import type { Error as JobError } from "@dezoomify/wasm-bindings";
 
-type SourceRequest = {
+export type SourceRequest = {
   url: string;
   headers: Array<{ name: string; value: string }>;
-  operationId: string;
   deadlineAt: number;
-  documentToken: string;
   rangeBytes?: number;
 };
-
-type SourceFetch = { controller: AbortController; finished: Promise<void> };
 
 /** A finite permission-filtered probe, also used to bind Firefox 133 documents. */
 export function inspectSourceDocument(includeFrames = false) {
@@ -98,20 +89,19 @@ export function inspectSourceDocument(includeFrames = false) {
  * Credentials default to
  * same-origin: the page's session applies to its own origin, while public
  * cross-origin metadata uses ordinary CORS instead of credentialed CORS.
- * The body travels as one base64 payload via the native codec (the
- * extension minimums guarantee it): execution results must stay
- * JSON-serializable in Chrome, so typed arrays are not used. The
- * job page retries an eligible source failure through the extension-origin
- * transport. Cookies/session credentials are never part of this result.
+ * The source port returns the body as an ArrayBuffer. Cookies/session
+ * credentials are never part of the reply.
  */
-export async function fetchSource(request: SourceRequest): Promise<
+export async function fetchSource(
+  request: SourceRequest,
+  signal: AbortSignal,
+): Promise<
   | { ok: false; error: JobError; documentUrl: string }
   | {
       ok: true;
       status: number;
       url: string;
-      bytes: number;
-      data: string;
+      buffer: ArrayBuffer;
       documentUrl: string;
       contentType?: string;
       contentRange?: string;
@@ -121,46 +111,19 @@ export async function fetchSource(request: SourceRequest): Promise<
   const MAX_SOURCE_FETCH_BYTES = 8 * 1024 * 1024;
   const maxBytes = Math.min(MAX_SOURCE_FETCH_BYTES, request.rangeBytes ?? MAX_SOURCE_FETCH_BYTES);
   const documentUrl = String(globalThis.location?.href ?? "");
-  const world = globalThis as typeof globalThis & {
-    __dezoomifySourceFetches?: Map<string, SourceFetch | null>;
-    __dezoomifyDocumentToken?: string;
-  };
-  if (!request.documentToken || world.__dezoomifyDocumentToken !== request.documentToken)
-    return {
-      ok: false,
-      documentUrl,
-      error: {
-        kind: "policy-denied",
-        blocked_reason: "source-document-lost",
-        transport: "browser-session",
-        detail: "source document changed before fetching",
-      },
-    };
-  let controllers = world.__dezoomifySourceFetches;
-  if (!controllers) {
-    controllers = new Map();
-    world.__dezoomifySourceFetches = controllers;
-  }
   const fail = (error: JobError) => ({ ok: false as const, error, documentUrl });
 
   const headers = Object.fromEntries(request.headers.map(({ name, value }) => [name, value]));
 
-  const { deadlineAt, operationId } = request;
+  const { deadlineAt } = request;
   if (Date.now() >= deadlineAt)
     return fail({
       kind: "timeout",
       transport: "browser-session",
       detail: "the source request timed out",
     });
-  if (controllers.get(operationId) === null) {
-    controllers.delete(operationId);
-    return fail({ kind: "cancelled" });
-  }
+  if (signal.aborted) return fail({ kind: "cancelled" });
   const controller = new AbortController();
-  let finish = () => {};
-  const finished = new Promise<void>((resolve) => {
-    finish = resolve;
-  });
   let timedOut = false;
   const timer = setTimeout(
     () => {
@@ -169,12 +132,11 @@ export async function fetchSource(request: SourceRequest): Promise<
     },
     Math.max(0, deadlineAt - Date.now()),
   );
-  controllers.set(operationId, { controller, finished });
   try {
     const response = await fetch(request.url, {
       method: "GET",
       headers,
-      signal: controller.signal,
+      signal: AbortSignal.any([signal, controller.signal]),
     });
     if (!validResponse(response))
       return fail({
@@ -189,11 +151,8 @@ export async function fetchSource(request: SourceRequest): Promise<
   } finally {
     controller.abort();
     clearTimeout(timer);
-    controllers.delete(operationId);
-    finish();
   }
 
-  // These helpers must remain inside the serialized executeScript function.
   function validResponse(response: Response): boolean {
     return Boolean(response) && typeof response.status === "number";
   }
@@ -254,8 +213,8 @@ export async function fetchSource(request: SourceRequest): Promise<
     const responseUrl =
       typeof response.url === "string" && response.url !== "" ? response.url : request.url;
 
-    // This function is injected without module closures. The job page validates
-    // exact Content-Range facts; reject an ignored range before reading any body.
+    // The job page validates exact Content-Range facts; reject an ignored
+    // range before reading any body.
     if (request.rangeBytes !== undefined && response.status !== 206)
       return fail({
         kind: "bad-url",
@@ -288,8 +247,7 @@ export async function fetchSource(request: SourceRequest): Promise<
       contentType: String(response.headers?.get?.("content-type") ?? "").slice(0, 256),
       ...rangeResponseFacts(response),
       url: responseUrl,
-      bytes: total,
-      data: bytes.toBase64(),
+      buffer: bytes.buffer,
       documentUrl,
     };
     async function readBody(): Promise<void> {
@@ -335,34 +293,5 @@ export async function fetchSource(request: SourceRequest): Promise<
           transport: "browser-session",
           detail: error instanceof Error ? error.message.slice(0, 4096) : "the source fetch failed",
         });
-  }
-}
-
-/** Cancel a live fetch in this extension's isolated world for this document. */
-export async function cancelSourceFetch(
-  operationId: string,
-  deadlineAt: number,
-  documentToken: string,
-): Promise<void> {
-  const world = globalThis as typeof globalThis & {
-    __dezoomifySourceFetches?: Map<string, SourceFetch | null>;
-    __dezoomifyDocumentToken?: string;
-  };
-  if (!documentToken || world.__dezoomifyDocumentToken !== documentToken) return;
-  world.__dezoomifySourceFetches ??= new Map();
-  const requests = world.__dezoomifySourceFetches;
-  const running = requests.get(operationId);
-  if (running) {
-    running.controller.abort();
-    await running.finished;
-  } else if (running === undefined && Date.now() < deadlineAt) {
-    // executeScript may deliver cancellation before the original fetch starts.
-    requests.set(operationId, null);
-    setTimeout(
-      () => {
-        if (requests.get(operationId) === null) requests.delete(operationId);
-      },
-      Math.max(0, deadlineAt - Date.now()),
-    );
   }
 }
