@@ -3,7 +3,7 @@
 import type { Error as JobError } from "@dezoomify/wasm-bindings";
 import type { CSSProperties, ReactElement, ReactNode } from "react";
 import { useEffect, useId, useRef, useState } from "react";
-import { flushSync } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import type { JobActivity } from "./activity.ts";
@@ -233,11 +233,11 @@ interface JobDerived {
   timeText: string;
   countsText: string;
   determinate: boolean;
+  tiles: boolean;
   current: number;
   total: number;
   active: number;
   donePct: number;
-  activePct: number;
 }
 
 function jobProgress(presentation: Presentation, ctx?: ViewContext) {
@@ -245,13 +245,11 @@ function jobProgress(presentation: Presentation, ctx?: ViewContext) {
   const total = presentation.progress?.total ?? 0;
   const pixels = presentation.progress?.unit === "pixels";
   const determinate = total > 0;
+  const tiles = determinate && !pixels;
   const donePct = determinate ? Math.max(0, Math.min(100, (current / total) * 100)) : 0;
-  const active =
-    determinate && !pixels
-      ? Math.max(0, Math.min(ctx?.currentProgress?.active ?? 0, Math.max(0, total - current)))
-      : 0;
-  const activePct = determinate ? (active / total) * 100 : 0;
-  return { current, total, pixels, determinate, donePct, active, activePct };
+  const activeTiles = presentation.progress?.activeTiles ?? ctx?.currentProgress?.active ?? 0;
+  const active = tiles ? Math.max(0, Math.min(activeTiles, Math.max(0, total - current))) : 0;
+  return { current, total, pixels, determinate, tiles, donePct, active };
 }
 
 function jobTiming(
@@ -313,7 +311,7 @@ function deriveJob(presentation: Presentation, ctx?: ViewContext): JobDerived {
   // Clock readings are host-injected; hosts without timing get the zero epoch.
   const activity: JobActivity = ctx?.jobActivity ?? { now: 0 };
   const progress = jobProgress(presentation, ctx);
-  const { current, total, active, determinate, donePct, activePct } = progress;
+  const { current, total, active, determinate, tiles, donePct } = progress;
   const retrying = Math.max(0, Math.min(ctx?.currentProgress?.retrying ?? 0, active));
   const preparing = presentation.headlineKey === "view.step.saving";
   const paused = !preparing && (presentation.paused || activity.paused === true);
@@ -335,11 +333,11 @@ function deriveJob(presentation: Presentation, ctx?: ViewContext): JobDerived {
     timeText,
     countsText: jobCounts(progress),
     determinate,
+    tiles,
     current,
     total,
     active,
     donePct,
-    activePct,
   };
 }
 
@@ -351,6 +349,39 @@ function progressValueText(d: JobDerived, presentation: Presentation): string {
     active: d.active,
     remaining: Math.max(0, d.total - d.current - d.active),
   });
+}
+
+function JobProgressTrack({ job, text }: { job: JobDerived; text: string }) {
+  const variant = job.tiles ? " dz-progress-tiles" : job.determinate ? "" : " dz-indeterminate";
+  const tileStyle = job.tiles
+    ? ({
+        "--dz-tile-count": job.total,
+        "--dz-tiles-done": `${job.donePct}%`,
+        "--dz-tiles-active-end": `${((job.current + job.active) / job.total) * 100}%`,
+      } as CSSProperties)
+    : undefined;
+  return (
+    <div
+      className={`dz-progress-track${variant}`}
+      id="dz-job-track"
+      role="progressbar"
+      aria-valuenow={job.determinate ? job.current : undefined}
+      aria-valuemin={0}
+      aria-valuemax={job.total || 100}
+      aria-label={job.step}
+      aria-valuetext={text}
+      title={text}
+      style={tileStyle}
+    >
+      {job.tiles ? null : (
+        <div
+          className="dz-progress-done"
+          id="dz-job-bar"
+          style={{ width: job.determinate ? `${job.donePct}%` : "35%" }}
+        />
+      )}
+    </div>
+  );
 }
 
 function SourceUrl({ url }: { url: string }) {
@@ -470,31 +501,7 @@ function JobView({
             </svg>
           </button>
         </div>
-        <div
-          className={`dz-progress-track${d.determinate ? "" : " dz-indeterminate"}`}
-          id="dz-job-track"
-          role="progressbar"
-          aria-valuenow={d.current}
-          aria-valuemin={0}
-          aria-valuemax={d.total || 100}
-          aria-label={d.step}
-          aria-valuetext={progressText}
-          title={progressText}
-        >
-          <div
-            className="dz-progress-done"
-            id="dz-job-bar"
-            style={{ width: d.determinate ? `${d.donePct}%` : "35%" }}
-          />
-          <div
-            className="dz-progress-active"
-            id="dz-job-active"
-            style={{
-              left: d.determinate ? `${d.donePct}%` : "0%",
-              width: d.determinate ? `${d.activePct}%` : "0%",
-            }}
-          />
-        </div>
+        <JobProgressTrack job={d} text={progressText} />
       </div>
       {resolutionNoticeOf(presentation, callbacks, ctx, hostDocument)}
     </div>
@@ -930,14 +937,17 @@ function SharedView({
   hostDocument: Document;
 }) {
   const phase = presentation.phase;
-  const diagnostics = ctx?.diagnosticReport ? (
-    <DiagnosticDetails
-      key={ctx.diagnosticReport.id}
-      report={ctx.diagnosticReport}
-      error={presentation.error ?? ctx?.discoveryFallback}
-      callbacks={callbacks}
-    />
-  ) : null;
+  const report =
+    ctx?.diagnosticReport && (phase !== "idle" || options?.replace) ? (
+      <DiagnosticDetails
+        key={ctx.diagnosticReport.id}
+        report={ctx.diagnosticReport}
+        error={presentation.error ?? ctx?.discoveryFallback}
+        callbacks={callbacks}
+      />
+    ) : null;
+  const diagnostics =
+    report && options?.diagnosticsRoot ? createPortal(report, options.diagnosticsRoot) : report;
   if (options?.replace)
     return (
       <>
@@ -946,7 +956,7 @@ function SharedView({
       </>
     );
   const extensionPanel = ctx?.product === "extension" ? " dz-view--panel" : "";
-  const outcome = phase === "failed" || phase === "completed" ? " dz-outcome-card" : "";
+  const outcome = ["failed", "completed"].includes(phase) ? " dz-outcome-card" : "";
   return (
     <div className={`dz-card${extensionPanel}${outcome}`} data-view-phase={phase}>
       {phase === "idle" ? <IdleView callbacks={callbacks} ctx={ctx} options={options} /> : null}
@@ -980,7 +990,7 @@ function SharedView({
       ) : null}
       {phase === "cancelled" ? <CancelledView callbacks={callbacks} /> : null}
       {options?.after}
-      {phase !== "idle" ? diagnostics : null}
+      {diagnostics}
     </div>
   );
 }

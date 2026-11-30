@@ -31,7 +31,7 @@ export interface Presentation {
   headlineVars?: Record<string, string | number>;
   detailKey?: I18nKey;
   detailVars?: Record<string, string | number>;
-  progress: { current: number; total: number | null; unit?: "pixels" } | null;
+  progress: { current: number; total: number | null; unit?: "pixels"; activeTiles?: number } | null;
   paused: boolean;
   error?: JobError;
   output?: Completion;
@@ -85,7 +85,11 @@ export function presentProgress(progress: Progress, opts?: { paused?: boolean })
           unit: "pixels",
         }
       : progress.phase !== "output" && (progress.total != null || progress.completed > 0)
-        ? { current: progress.completed, total: progress.total ?? null }
+        ? {
+            current: progress.completed,
+            total: progress.total ?? null,
+            ...(progress.active_tiles != null ? { activeTiles: progress.active_tiles } : {}),
+          }
         : null,
     paused: opts?.paused === true && progress.phase !== "output",
     ...(preparation

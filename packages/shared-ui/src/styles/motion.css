@@ -85,11 +85,8 @@
     transition: clip-path var(--dz-motion-enter) var(--dz-motion-ease);
   }
 
-  :where(.dz-progress-track:not(.dz-indeterminate)) > .dz-progress-done,
-  .dz-progress-active {
-    transition:
-      width var(--dz-motion-fast) linear,
-      left var(--dz-motion-fast) linear;
+  :where(.dz-progress-track:not(.dz-indeterminate)) > .dz-progress-done {
+    transition: width var(--dz-motion-fast) linear;
   }
 
   :where(button, .dz-help-links a, .dz-history-row) {

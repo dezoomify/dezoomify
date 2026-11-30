@@ -48,15 +48,18 @@ test("progress updates preserve open diagnostics", () => {
   render(el, presentProgress({ phase: "acquisition", completed: 15, total: 60 }), callbacks);
   assert.equal(el.querySelector("#dz-job-step-text").textContent, "Downloading tiles…");
   assert.equal(el.querySelector("#dz-job-counts").textContent, "15 of 60 tiles");
-  assert.equal(el.querySelector("#dz-job-bar").style.width, "25%");
+  assert.equal(el.querySelector('[role="progressbar"]').getAttribute("aria-valuenow"), "15");
   assert.equal(el.querySelector(".dz-details").open, true);
 });
 
 test("active downloads update the bar detail while the completed count stays steady", () => {
   const el = container();
-  const progress = presentProgress({ phase: "acquisition", completed: 44, total: 352 });
   for (const active of [0, 8, 0]) {
-    render(el, progress, callbacks, { currentProgress: { active } });
+    render(
+      el,
+      presentProgress({ phase: "acquisition", completed: 44, total: 352, active_tiles: active }),
+      callbacks,
+    );
     assert.equal(el.querySelector("#dz-job-counts").textContent, "44 of 352 tiles");
     const track = el.querySelector('[role="progressbar"]');
     const detail = `44 done, ${active} in progress, ${308 - active} remaining`;

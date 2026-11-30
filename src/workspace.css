@@ -99,8 +99,25 @@ body:has(.dz-workspace :is([data-view-phase="idle"], .dz-outcome-card)) {
 }
 
 .dz-workspace:has(.dz-outcome-card) {
-  justify-content: center;
   margin-block: var(--dz-outcome-gap);
+}
+
+.dz-workspace-content {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+}
+
+.dz-workspace-content:has(.dz-outcome-card) {
+  justify-content: center;
+}
+
+#workspace-diagnostics:empty {
+  display: none;
+}
+
+.dz-workspace:has(.dz-outcome-card) #workspace-diagnostics > .dz-details {
+  margin-block-start: var(--dz-outcome-gap);
 }
 
 .dz-workspace:has(.dz-completed-section) .dz-canvas-container {

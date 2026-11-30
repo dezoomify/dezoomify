@@ -614,25 +614,44 @@ abbr[title] {
   border-radius: var(--dz-radius);
 }
 
-.dz-progress-done,
-.dz-progress-active {
+.dz-progress-done {
   position: absolute;
   top: calc(50% - 2px);
   height: 4px;
   border-radius: var(--dz-radius);
-}
-
-.dz-progress-done {
   left: 0;
   background: var(--dz-progress-bar);
 }
 
-.dz-progress-active {
-  background: repeating-linear-gradient(
-    135deg,
-    rgba(146, 117, 44, 0.88) 0 4px,
-    rgba(181, 146, 57, 0.88) 4px 8px
+.dz-progress-tiles::before {
+  --dz-tile-width: calc(100% / var(--dz-tile-count));
+  --dz-tile-fill: calc(var(--dz-tile-width) - min(2px, var(--dz-tile-width) * 0.25));
+  --dz-tile-done: light-dark(var(--dz-success-accent), var(--dz-notice-accent));
+  --dz-tile-active: light-dark(var(--dz-notice-accent), #e4a95c);
+  --dz-tile-waiting: color-mix(in srgb, var(--dz-text-muted) 26%, var(--dz-page-bg));
+  inset-block-start: calc(50% - 4px);
+  block-size: 8px;
+  border-radius: 1px;
+  background: linear-gradient(
+    to right,
+    var(--dz-tile-done) var(--dz-tiles-done),
+    var(--dz-tile-active) var(--dz-tiles-done) var(--dz-tiles-active-end),
+    var(--dz-tile-waiting) var(--dz-tiles-active-end)
   );
+  mask-image: repeating-linear-gradient(
+    to right,
+    #000 0 var(--dz-tile-fill),
+    transparent var(--dz-tile-fill) var(--dz-tile-width)
+  );
+}
+
+@media (forced-colors: active) {
+  .dz-progress-tiles::before {
+    --dz-tile-done: Highlight;
+    --dz-tile-active: CanvasText;
+    --dz-tile-waiting: GrayText;
+    forced-color-adjust: none;
+  }
 }
 
 /* Live job view */

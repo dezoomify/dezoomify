@@ -303,6 +303,9 @@ test("direct acquisition shows its preview while tile responses are held", async
 
     const canvas = page.locator("#rendering-canvas");
     await expect(canvas).toBeVisible({ timeout: 30000 });
+    const progress = page.getByRole("progressbar");
+    await expect(progress).toHaveAttribute("aria-valuemax", "4");
+    await expect(progress).toHaveAttribute("aria-valuetext", /0 done, [1-4] in progress, [0-3] remaining/);
     await expect(page.locator(".dz-completed-section")).toHaveCount(0);
     assert.deepEqual(
       await canvas.evaluate((el) => ({ width: el.width, height: el.height })),
@@ -314,6 +317,9 @@ test("direct acquisition shows its preview while tile responses are held", async
     // Completion must follow the held responses, independently of machine speed.
     await expect(page.locator(".dz-completed-section")).toBeVisible({ timeout: 60000 });
     await expect(page.locator(".dz-completed-section")).toContainText(/512/);
+    const diagnostics = page.locator(".dz-details > summary");
+    const previewBottom = await page.locator("#canvas-wrapper").evaluate((el) => el.getBoundingClientRect().bottom);
+    expect(await diagnostics.evaluate((el) => el.getBoundingClientRect().top)).toBeGreaterThan(previewBottom);
     for (const control of ["#preview-zoom-fit", "#preview-zoom-100"]) {
       await page.locator(control).click();
       const preview = await page.locator("#canvas-wrapper").boundingBox();

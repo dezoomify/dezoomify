@@ -77,6 +77,7 @@ enhanceGuideLink("dz-nav-btn-desktop", (link) =>
 const app = root
   ? createBrowserApplication({
       root,
+      diagnosticsRoot: document.getElementById("workspace-diagnostics") ?? undefined,
       product: "website",
       platformHints,
       wasm: () => wasm,

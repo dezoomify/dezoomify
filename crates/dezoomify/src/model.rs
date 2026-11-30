@@ -1378,6 +1378,9 @@ pub struct Progress {
     pub maximum: Option<Size>,
     pub completed: u64,
     pub total: Option<u64>,
+    /// Tiles admitted at least once and still being acquired, including retry waits.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub active_tiles: Option<u32>,
     /// Native pixel preparation, separate from acquired tile counts.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub preparation: Option<OutputPreparation>,
@@ -1401,6 +1404,7 @@ impl Default for Progress {
             maximum: None,
             completed: 0,
             total: Some(0),
+            active_tiles: None,
             preparation: None,
         }
     }

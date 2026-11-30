@@ -15,6 +15,18 @@
   justify-content: center;
 }
 
+.dz-main > :has(> .dz-view--panel > .dz-details),
+.dz-view--panel:has(> .dz-details),
+.dz-outcome-card:has(> .dz-details) {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+}
+
+.dz-view--panel:has(> .dz-details) > :first-child {
+  margin-block-end: auto;
+}
+
 .dz-outcome {
   --dz-outcome-ink: var(--dz-error-text);
   --dz-outcome-tile: var(--dz-error-accent);
@@ -22,6 +34,10 @@
   gap: var(--dz-outcome-gap);
   min-inline-size: 0;
   overflow-wrap: anywhere;
+}
+
+.dz-outcome-card:has(> .dz-details) > .dz-outcome {
+  margin-block: auto;
 }
 
 .dz-completed-section {
