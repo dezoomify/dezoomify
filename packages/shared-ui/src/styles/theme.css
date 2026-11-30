@@ -2,6 +2,7 @@
 @import "./diagnostics.css";
 @import "./history.css";
 @import "./motion.css";
+@import "./tile-lens.css";
 @import "./outcomes.css";
 
 :root {
@@ -484,15 +485,8 @@ abbr[title] {
   margin-inline: auto;
 }
 
-.dz-entry-mark {
-  display: block;
-  width: clamp(3rem, min(17vw, 13svh), 7rem);
-  height: auto;
-  margin: 0 auto var(--dz-space-3);
-}
-
 .dz-entry-intro {
-  margin: 0 0 var(--dz-space-4);
+  margin: 0;
   color: var(--dz-text-primary);
   font-size: clamp(1.0625rem, 1.75vw, 1.375rem);
   line-height: 1.45;
@@ -846,21 +840,6 @@ abbr[title] {
   color: var(--dz-text-muted);
 }
 
-#dz-job-change-hint {
-  margin: 0.35rem 0 0;
-  padding: 0.5rem 0.75rem;
-  background: rgba(0, 0, 0, 0.03);
-  border-left: 2px solid var(--dz-link-color);
-  border-radius: 0 var(--dz-radius) var(--dz-radius) 0;
-  color: var(--dz-text-secondary);
-}
-
-@media (prefers-color-scheme: dark) {
-  #dz-job-change-hint {
-    background: rgba(255, 255, 255, 0.03);
-  }
-}
-
 /* Transport Indicator Tag (Architectural, Not a Pill) */
 .dz-transport-badge {
   display: inline-flex;
@@ -886,7 +865,7 @@ abbr[title] {
   }
 }
 
-/* Suggested Alternatives (Open, Breathable Layout - No Nested Cards) */
+/* Suggested routes for opening the image. */
 .dz-guidance-section {
   margin: 1.75rem 0 1.25rem;
 }
@@ -907,56 +886,50 @@ abbr[title] {
 }
 
 .dz-guidance-item {
-  display: flex;
-  flex-direction: column;
-  text-align: left;
-  background: transparent;
-  border: none;
-  padding: var(--dz-space-2);
-  border-radius: var(--dz-radius);
+  display: grid;
+  grid-template:
+    "icon title arrow" auto
+    "icon detail arrow" 1fr / 1.75rem minmax(0, 1fr) 0.625rem;
+  gap: var(--dz-space-1) var(--dz-space-3);
+  align-items: start;
+  text-align: start;
+  padding: var(--dz-space-3);
+  border: 1px solid var(--dz-divider);
+  background: var(--dz-btn-secondary-bg);
   cursor: pointer;
   color: inherit;
-  text-decoration: none;
   font-family: inherit;
-  box-shadow: none;
-  transition: background-color var(--dz-motion-fast) ease;
+  transition:
+    background-color var(--dz-motion-fast) ease,
+    border-color var(--dz-motion-fast) ease;
 }
 
 .dz-guidance-item:hover {
-  background: rgba(0, 0, 0, 0.03);
-  text-decoration: none;
-  box-shadow: none;
-  transform: none;
+  border-color: var(--dz-link-color);
+  background: var(--dz-btn-secondary-hover-bg);
 }
 
-@media (prefers-color-scheme: dark) {
-  .dz-guidance-item:hover {
-    background: rgba(255, 255, 255, 0.04);
-  }
+.dz-guidance-item::after {
+  content: "";
+  grid-area: arrow;
+  align-self: center;
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  border-block-start: 1.5px solid currentColor;
+  border-inline-end: 1.5px solid currentColor;
+  rotate: 45deg;
+  color: var(--dz-link-color);
 }
 
-.dz-guidance-item:visited {
-  color: inherit;
+.dz-guidance-item:dir(rtl)::after {
+  rotate: -45deg;
 }
 
-.dz-guidance-item-header {
-  font-weight: 600;
+.dz-guidance-item-title {
+  grid-area: title;
   font-size: 0.98rem;
-  color: var(--dz-link-color);
-  margin-bottom: 0.4rem;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  transition: color var(--dz-motion-fast) ease;
-}
-
-.dz-guidance-item:visited .dz-guidance-item-title {
-  color: var(--dz-link-color);
-}
-
-.dz-guidance-item:focus-visible {
-  outline: none;
-  box-shadow: var(--dz-focus-ring);
+  font-weight: 650;
+  line-height: 1.3;
 }
 
 .dz-guidance-item:hover .dz-guidance-item-title {
@@ -965,12 +938,8 @@ abbr[title] {
   text-underline-offset: 3px;
 }
 
-.dz-guidance-icon {
-  flex-shrink: 0;
-  color: var(--dz-link-color);
-}
-
 .dz-guidance-item-desc {
+  grid-area: detail;
   font-size: 0.9rem;
   color: var(--dz-text-secondary);
   line-height: 1.55;
@@ -1039,7 +1008,7 @@ abbr[title] {
   min-height: min-content;
 }
 
-.dz-entry-controls:has(.dz-entry-mark) {
+.dz-entry-controls:has(.dz-entry-welcome) {
   margin-block-start: auto;
 }
 

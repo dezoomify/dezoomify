@@ -14,6 +14,7 @@ import { HistorySection } from "./history-view.tsx";
 import type { Presentation, ResolutionChoice } from "./presentation.ts";
 import { ProductGuide } from "./product-guide.tsx";
 import { captureScreen, setDialogOrigin } from "./screen-motion.ts";
+import { TileLens } from "./tile-lens.tsx";
 import { formatPixelCount, hostFromUrl } from "./view-helpers.ts";
 import type { PlatformHints, ViewCallbacks, ViewContext, ViewRenderOptions } from "./view-types.ts";
 
@@ -35,6 +36,32 @@ import { UrlInput } from "./url-input.tsx";
 
 const logoUrl = new URL("../../../favicon.svg?no-inline", import.meta.url).href;
 
+function GuideButton({
+  product,
+  onOpen,
+  title,
+  description,
+}: {
+  product: "extension" | "desktop";
+  onOpen: React.MouseEventHandler<HTMLButtonElement>;
+  title: string;
+  description: string;
+}) {
+  return (
+    <button
+      type="button"
+      className="dz-guidance-item"
+      id={`dz-card-${product}`}
+      data-guide={product}
+      onClick={onOpen}
+    >
+      <span className="dz-guidance-item-icon" aria-hidden="true" />
+      <span className="dz-guidance-item-title">{title}</span>
+      <span className="dz-guidance-item-desc">{description}</span>
+    </button>
+  );
+}
+
 function ExtensionGuideButton({
   onOpen,
   product,
@@ -44,26 +71,12 @@ function ExtensionGuideButton({
 }) {
   if (product === "extension") return null;
   return (
-    <button type="button" className="dz-guidance-item" id="dz-card-extension" onClick={onOpen}>
-      <div className="dz-guidance-item-header">
-        <svg
-          className="dz-guidance-icon"
-          width="18"
-          height="18"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.8"
-          aria-hidden="true"
-        >
-          <rect x="3" y="3" width="18" height="18" rx="2" />
-          <line x1="3" y1="9" x2="21" y2="9" />
-          <line x1="9" y1="21" x2="9" y2="9" />
-        </svg>
-        <span className="dz-guidance-item-title">{t("view.display.extTitle")}</span>
-      </div>
-      <span className="dz-guidance-item-desc">{t("view.display.extDesc")}</span>
-    </button>
+    <GuideButton
+      product="extension"
+      onOpen={onOpen}
+      title={t("view.display.extTitle")}
+      description={t("view.display.extDesc")}
+    />
   );
 }
 
@@ -75,26 +88,12 @@ function DesktopGuideButton({
   description: string;
 }) {
   return (
-    <button type="button" className="dz-guidance-item" id="dz-card-desktop" onClick={onOpen}>
-      <div className="dz-guidance-item-header">
-        <svg
-          className="dz-guidance-icon"
-          width="18"
-          height="18"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.8"
-          aria-hidden="true"
-        >
-          <rect x="2" y="3" width="20" height="14" rx="2" />
-          <line x1="8" y1="21" x2="16" y2="21" />
-          <line x1="12" y1="17" x2="12" y2="21" />
-        </svg>
-        <span className="dz-guidance-item-title">{t("view.display.deskTitle")}</span>
-      </div>
-      <span className="dz-guidance-item-desc">{description}</span>
-    </button>
+    <GuideButton
+      product="desktop"
+      onOpen={onOpen}
+      title={t("view.display.deskTitle")}
+      description={description}
+    />
   );
 }
 
@@ -197,10 +196,10 @@ function IdleView({
       <div className="dz-entry-controls">
         <div className="dz-entry-source">
           {showWelcome && (
-            <>
-              <img className="dz-entry-mark" src={logoUrl} width={128} height={128} alt="" />
+            <div className="dz-entry-welcome">
+              <TileLens state="entry" />
               <p className="dz-entry-intro">{t("view.welcome.tiles")}</p>
-            </>
+            </div>
           )}
           <UrlInput
             initialUrl={ctx?.initialUrl}
@@ -510,55 +509,6 @@ function JobView({
 
 // Display-only, completed, failed, cancelled, generic.
 
-const statusDigits = [
-  "111101101101111",
-  "010110010010111",
-  "111001111100111",
-  "111001011001111",
-  "101101111001001",
-  "111100111001111",
-  "111100111101111",
-  "111001001010010",
-  "111101111101111",
-  "111101111001111",
-];
-
-function OutcomeMark({ failed, status }: { failed: boolean; status?: number }) {
-  const digits =
-    status && status >= 100 && status <= 599 && Number.isInteger(status)
-      ? String(status).split("")
-      : null;
-  return (
-    <div className="dz-outcome-mark">
-      {digits ? (
-        <svg className="dz-outcome-code" viewBox="0 0 87 39" fill="currentColor" aria-hidden="true">
-          {digits.flatMap((digit, column) =>
-            Array.from(statusDigits[Number(digit)], (tile, cell) => {
-              if (tile === "0") return null;
-              const x = column * 32 + (cell % 3) * 8;
-              const y = Math.floor(cell / 3) * 8;
-              return <rect key={`${x}-${y}`} x={x} y={y} width="7" height="7" rx="0.75" />;
-            }),
-          )}
-        </svg>
-      ) : (
-        <svg
-          className="dz-outcome-symbol"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.6"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          {failed ? <path d="M12 6v7m0 4h.01" /> : <path d="m6 12 4 4 8-8" />}
-        </svg>
-      )}
-    </div>
-  );
-}
-
 function DisplayOnlyView({
   callbacks,
   hostDocument,
@@ -663,7 +613,7 @@ function CompletedView({
   return (
     <section className="dz-outcome dz-completed-section" aria-labelledby="dz-completed-title">
       <div className="dz-outcome-main">
-        <OutcomeMark failed={false} />
+        <TileLens state="completed" />
         <div className="dz-outcome-copy">
           <h2
             className="dz-outcome-title dz-completed-title"
@@ -792,7 +742,7 @@ function FailedView({
       aria-labelledby="dz-failure-title"
     >
       <div className="dz-outcome-main">
-        <OutcomeMark failed status={httpStatusOf(error)} />
+        <TileLens state="failed" status={httpStatusOf(error)} />
         <div className="dz-outcome-copy">
           <div role="alert" aria-atomic="true">
             <h2 id="dz-failure-title" className="dz-outcome-title" data-dz-anchor="heading">

@@ -1,0 +1,212 @@
+.dz-tile-lens {
+  --dz-lens-unit: 0.5rem;
+  --dz-lens-ink: light-dark(#236477, #77bfcb);
+  --dz-lens-rule: color-mix(in srgb, var(--dz-lens-ink) 24%, transparent);
+  --dz-lens-dot: color-mix(in srgb, var(--dz-lens-ink) 32%, transparent);
+  --dz-lens-field: color-mix(in srgb, var(--dz-lens-ink) 6%, var(--dz-page-bg));
+  --dz-lens-panes-size: calc(4 * var(--dz-lens-unit));
+  --dz-lens-axis: 50%;
+  position: relative;
+  display: grid;
+  place-items: center;
+  inline-size: calc(8 * var(--dz-lens-unit));
+  block-size: calc(5 * var(--dz-lens-unit));
+  margin: 0;
+  isolation: isolate;
+  color: var(--dz-lens-ink);
+  background:
+    linear-gradient(var(--dz-lens-rule), var(--dz-lens-rule)) center / 100% 1px no-repeat,
+    radial-gradient(circle, var(--dz-lens-dot) 0.75px, transparent 1px) center / var(--dz-lens-unit)
+    var(--dz-lens-unit),
+    var(--dz-lens-field);
+}
+
+.dz-tile-lens::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset-block: 0;
+  inset-inline-start: var(--dz-lens-axis);
+  inline-size: 1px;
+  background: var(--dz-lens-rule);
+}
+
+.dz-tile-lens::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline: 0;
+  block-size: 5px;
+  border-inline: 1px solid var(--dz-lens-dot);
+  translate: 0 -50%;
+}
+
+.dz-tile-lens[data-state="failed"] {
+  --dz-lens-ink: var(--dz-error-accent);
+}
+
+.dz-tile-lens[data-state="completed"] {
+  --dz-lens-ink: light-dark(var(--dz-success-accent), var(--dz-notice-accent));
+}
+
+.dz-tile-lens:has(.dz-lens-status) {
+  --dz-lens-inset: var(--dz-lens-unit);
+  --dz-lens-axis: calc(var(--dz-lens-inset) + var(--dz-lens-panes-size) / 2);
+  justify-items: start;
+  padding-inline-start: var(--dz-lens-inset);
+  inline-size: calc(13 * var(--dz-lens-unit));
+}
+
+.dz-lens-panes {
+  --dz-pane-gap: max(1px, calc(var(--dz-lens-unit) / 5));
+  --dz-pane-curve: 100%;
+  display: grid;
+  grid-template: repeat(2, 1fr) / repeat(2, 1fr);
+  gap: var(--dz-pane-gap);
+  inline-size: var(--dz-lens-panes-size);
+  aspect-ratio: 1;
+  direction: ltr;
+}
+
+.dz-lens-panes > span {
+  position: relative;
+}
+
+.dz-lens-panes > :nth-child(1) {
+  border-start-start-radius: var(--dz-pane-curve);
+  background: color-mix(in srgb, currentColor 50%, var(--dz-lens-field));
+}
+
+.dz-lens-panes > :nth-child(2) {
+  border-start-end-radius: var(--dz-pane-curve);
+  background: color-mix(in srgb, currentColor 73%, var(--dz-lens-field));
+}
+
+.dz-lens-panes > :nth-child(3) {
+  border-end-start-radius: var(--dz-pane-curve);
+  background: color-mix(in srgb, currentColor 88%, var(--dz-lens-field));
+}
+
+.dz-lens-panes > :nth-child(4),
+.dz-lens-panes > :nth-child(4)::after {
+  border-end-end-radius: var(--dz-pane-curve);
+}
+
+.dz-lens-panes > :nth-child(4) {
+  border: 1px dashed var(--dz-lens-dot);
+}
+
+.dz-lens-panes > :nth-child(4)::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  translate: calc(var(--dz-lens-unit) * 0.58) calc(var(--dz-lens-unit) * 0.58);
+  background: currentColor;
+}
+
+[data-state="failed"] .dz-lens-panes > :nth-child(4)::after {
+  border: 1px solid currentColor;
+  background: var(--dz-lens-field);
+}
+
+[data-state="completed"] .dz-lens-panes > :nth-child(4) {
+  border: 0;
+  background: currentColor;
+}
+
+[data-state="completed"] .dz-lens-panes > :nth-child(4)::after {
+  inset: 14% 22% 26% 12%;
+  translate: none;
+  background: var(--dz-lens-field);
+  clip-path: polygon(0 46%, 16% 30%, 39% 54%, 84% 8%, 100% 23%, 39% 86%);
+}
+
+.dz-lens-status {
+  position: absolute;
+  inset-inline-end: calc(1.25 * var(--dz-lens-unit));
+  inset-block-end: 50%;
+  background: var(--dz-lens-field);
+  padding-inline: 0.25em;
+  translate: 0 50%;
+  color: var(--dz-outcome-ink);
+  direction: ltr;
+  font: 600 clamp(0.75rem, calc(1.35 * var(--dz-lens-unit)), 1.5rem) / 1.15 var(--dz-font-mono);
+  letter-spacing: -0.035em;
+}
+
+.dz-entry-welcome {
+  display: grid;
+  align-items: center;
+  gap: var(--dz-space-3);
+  margin-block-end: var(--dz-space-4);
+}
+
+.dz-entry-welcome .dz-tile-lens {
+  inline-size: calc(11 * var(--dz-lens-unit));
+  block-size: calc(7 * var(--dz-lens-unit));
+}
+
+.dz-guidance-item-icon {
+  grid-area: icon;
+  display: grid;
+  place-items: center;
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
+  border: 1px solid currentColor;
+  direction: ltr;
+  color: var(--dz-link-color);
+}
+
+.dz-guidance-item-icon::before {
+  --dz-guide-tile: linear-gradient(currentColor, currentColor);
+  content: "";
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+
+[data-guide="extension"] .dz-guidance-item-icon::before {
+  background:
+    var(--dz-guide-tile) top / 100% 2px,
+    var(--dz-guide-tile) left 4px / 5px 5px,
+    var(--dz-guide-tile) right 3px / 5px 5px,
+    var(--dz-guide-tile) bottom left / 5px 5px,
+    var(--dz-guide-tile) bottom right 2px / 5px 5px;
+  background-repeat: no-repeat;
+}
+
+[data-guide="desktop"] .dz-guidance-item-icon::before {
+  border: 1px solid currentColor;
+  border-block-end-width: 3px;
+  background:
+    var(--dz-guide-tile) left 2px top 2px / 4px 3px,
+    var(--dz-guide-tile) right 2px top 2px / 4px 3px,
+    var(--dz-guide-tile) left 2px bottom 2px / 4px 3px,
+    var(--dz-guide-tile) right 2px bottom 2px / 4px 3px;
+  background-repeat: no-repeat;
+}
+
+@media (min-width: 38rem) {
+  .dz-entry-welcome {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: clamp(var(--dz-space-3), 4vw, var(--dz-space-5));
+  }
+
+  .dz-entry-welcome .dz-tile-lens {
+    --dz-lens-unit: clamp(0.5rem, 1.45svh, 0.9rem);
+  }
+}
+
+@media (forced-colors: active) {
+  .dz-tile-lens {
+    display: none;
+  }
+
+  .dz-entry-welcome {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dz-guidance-item-icon::before {
+    color: ButtonText;
+    forced-color-adjust: none;
+  }
+}
