@@ -212,7 +212,7 @@
   }
 }
 
-@media (max-height: 38rem) {
+@media (max-height: 44rem) {
   @container outcome (max-width: 22rem) {
     .dz-outcome-main {
       gap: var(--dz-space-2);
@@ -229,7 +229,7 @@
   }
 }
 
-@media (max-width: 22rem) and (max-height: 38rem) {
+@media (max-width: 22rem) and (max-height: 44rem) {
   :root {
     --dz-outcome-gap: 0.625rem;
   }
