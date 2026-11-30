@@ -18,6 +18,7 @@ import type { JobInput, ResourceInput, ResourceRead } from "@dezoomify/wasm-bind
 import { browser as api } from "wxt/browser";
 import { createExtensionFetcher } from "../runtime/fetch.ts";
 import { saveExtensionBlob, saveExtensionUrl } from "./download.ts";
+import { installJobHeaders, removeJobHeaders } from "./request-headers.ts";
 import { createSourceAccess } from "./source-access.ts";
 import { createResourceFetcher } from "./transport.ts";
 
@@ -41,6 +42,7 @@ const IDLE_ICON = {
 const ACTIVE_ICON = { 16: "icons/icon16.png", 48: "icons/icon48.png", 128: "icons/icon128.png" };
 const testGrantedOrigins = new Set<string>();
 let source: ReturnType<typeof createSourceAccess> | undefined;
+let jobHeaderRuleId: number | undefined;
 let indicator = "";
 export const EXTENSION_JOB_BASE_TITLE = "Dezoomify job";
 
@@ -180,6 +182,11 @@ const app = createBrowserApplication({
             kind: "no-image-found",
             detail: "no image references were found on this page",
           });
+        try {
+          jobHeaderRuleId = await installJobHeaders(api);
+        } catch (error) {
+          context.diagnostics.record("warn", "request-headers-unavailable", { error });
+        }
         return scan.inputs;
       },
       fetchResource: (request, signal, interaction) => {
@@ -213,6 +220,9 @@ const app = createBrowserApplication({
       dispose() {
         manual.dispose();
         source?.releaseTiles();
+        const ruleId = jobHeaderRuleId;
+        jobHeaderRuleId = undefined;
+        void removeJobHeaders(api, ruleId).catch(() => {});
       },
       loadViewerTile: (request, extent, signal) => {
         if (!source)
