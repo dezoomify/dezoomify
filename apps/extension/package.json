@@ -6,7 +6,7 @@
   "scripts": {
     "test": "node --test-reporter=dot --test \"tests/unit/!(manifest-policy).test.mjs\"",
     "test:unit": "node --test-reporter=dot --test \"tests/unit/!(manifest-policy).test.mjs\"",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "wxt prepare && tsc --noEmit",
     "postinstall": "wxt prepare",
     "build": "wxt build --browser chrome && wxt build --browser firefox",
     "package": "wxt zip",
