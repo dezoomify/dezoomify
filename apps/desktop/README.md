@@ -18,9 +18,10 @@ cargo xtask test desktop
 cargo xtask test desktop --e2e-window
 ```
 
-The real-window lane needs a display (headless Linux: `xvfb-run -a`) and the
-platform webview packages below. Its WebDriver is embedded; no driver installation
-is needed. CI lanes live in the [desktop workflow](../../.github/workflows/desktop.yml).
+The real-window tests use the app's embedded WebDriver and need a display
+(headless Linux: `xvfb-run -a`) and the platform webview packages below. CI also
+starts `cargo xtask dev desktop` with `DEZOOMIFY_CHECK_DEV_WINDOW=1`, which exits
+once the development window shows a focused image address field.
 
 ## Bundles
 

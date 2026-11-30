@@ -33,8 +33,7 @@ const DESKTOP_PKG: &str = "dezoomify-desktop";
 const DESKTOP_DEV_HOST: &str = "localhost";
 const DESKTOP_DEV_PORT: u16 = 1420;
 const DESKTOP_DEV_STARTUP_TIMEOUT: Duration = Duration::from_secs(30);
-const WEBKIT_SYSTEM_PACKAGES: &str =
-    "libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev librsvg2-dev libayatana-appindicator3-dev build-essential";
+const WEBKIT_SYSTEM_PACKAGES: &str = "libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev librsvg2-dev libayatana-appindicator3-dev build-essential";
 
 pub fn build_desktop(args: &[String]) -> Result<(), String> {
     build_desktop_with_bundle_features(args, &[])
@@ -105,24 +104,17 @@ pub fn test_desktop(args: &[String]) -> Result<(), String> {
             args.join(" ")
         ));
     }
-    // Lean shell unit tests: job execution, registration, commands, updater
-    // (workspace member, always builds offline).
-    super::command::cargo_test(&["-p", DESKTOP_PKG])?;
-    run_node(&["apps/desktop/tests/*.test.mjs"])?;
-    Ok(())
+    std::thread::scope(|scope| {
+        let ui = scope.spawn(|| run_node(&["apps/desktop/tests/*.test.mjs"]));
+        let native = super::command::cargo_test(&["-p", DESKTOP_PKG]);
+        let ui = ui
+            .join()
+            .map_err(|_| "desktop UI test runner panicked".to_string())?;
+        native.and(ui)
+    })
 }
 
-/// Real-window E2E: selenium-webdriver drives the shipped window shell through
-/// the embedded W3C WebDriver server against hermetic loopback fixtures, then
-/// verifies byte-exact saved output.
-///
-/// The embedded server runs inside the app (`tauri-plugin-wdio-webdriver`,
-/// compiled behind the test-only `testing-webdriver` cargo feature), so the
-/// lane needs no external tauri-driver or platform driver and runs on Linux,
-/// macOS, and Windows. `specs/desktop.e2e.mjs` owns the full lifecycle:
-/// fixture server, isolated profile, app launch, and teardown.
-/// Opt-in only: bare `test desktop` (plus `test`, `test all`, and `ci`) stays
-/// lean and display-free.
+/// Exercise the packaged frontend and native operations in a real window.
 fn test_desktop_e2e_window() -> Result<(), String> {
     // Display: Linux needs Xvfb (the lane fails closed without DISPLAY);
     // macOS and Windows CI runners provide a GUI session, so no DISPLAY
@@ -134,10 +126,6 @@ fn test_desktop_e2e_window() -> Result<(), String> {
         );
     }
     ensure_window_e2e_deps()?;
-    // The harness launches this exact binary, so build it first: frontend,
-    // and window shell with the embedded WebDriver server.
-    // Skip the lean `build_desktop` path: the spec binary needs
-    // `testing-webdriver`.
     if !tauri_system_ready() {
         return Err(format!(
             "test desktop --e2e-window needs the webview system packages ({WEBKIT_SYSTEM_PACKAGES})"
@@ -151,17 +139,13 @@ fn test_desktop_e2e_window() -> Result<(), String> {
         "--lib",
         "output_tests",
     ])?;
-    // The test feature embeds the frontend, matching the packaged app.
-    // The harness starts this binary from Cargo's target directory. Always
-    // ask Cargo to build it so source changes are rebuilt and no lane relies
-    // on a binary left by an unrelated command.
     build_frontend()?;
     super::command::cargo(&[
         "build",
         "-p",
         DESKTOP_PKG,
         "--features",
-        "tauri,testing-webdriver",
+        "testing-webdriver",
         "--bin",
         "dezoomify-desktop",
     ])?;
@@ -179,12 +163,11 @@ fn test_desktop_e2e_window() -> Result<(), String> {
         "dezoomify-desktop"
     };
     let app_copy = stage_e2e_artifact(&app_src, &e2e_dir.join(app_dst_name))?;
-    // Bound a leaked app without inflating normal runs.
     run_node_with_deadline(
-        std::time::Duration::from_secs(20 * 60),
+        Duration::from_secs(90),
         &[
             "--test",
-            "--test-reporter=dot",
+            "--test-reporter=spec",
             "apps/desktop/tests/window-e2e/specs/desktop.e2e.mjs",
         ],
         &[(
@@ -192,8 +175,7 @@ fn test_desktop_e2e_window() -> Result<(), String> {
             app_copy.to_str().unwrap_or(""),
         )],
         "desktop.e2e.mjs",
-    )?;
-    Ok(())
+    )
 }
 
 /// Copy one build output (file or directory) into the lane-private tree,

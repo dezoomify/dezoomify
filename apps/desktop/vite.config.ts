@@ -9,6 +9,7 @@ import { defineConfig } from "vite";
 // small; only the TypeScript bundles map back to sources.
 export default defineConfig({
   plugins: [react()],
+  resolve: { dedupe: ["react", "react-dom"] },
   define: {
     __DEZOOMIFY_VERSION__: JSON.stringify(process.env.DEZOOMIFY_VERSION ?? "0.0.0"),
   },
@@ -16,6 +17,8 @@ export default defineConfig({
   server: {
     port: 1420,
     strictPort: true,
+    // React Fast Refresh requires an inline preamble that the desktop CSP blocks.
+    hmr: false,
   },
   build: {
     sourcemap: true,
