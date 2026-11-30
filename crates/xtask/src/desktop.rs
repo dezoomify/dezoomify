@@ -164,7 +164,7 @@ fn run_window_spec(bin: &std::path::Path, spec: &str) -> Result<(), String> {
         .ok_or_else(|| format!("desktop binary path is not UTF-8: {}", app.display()))?;
     let spec_path = format!("apps/desktop/tests/window-e2e/specs/{spec}");
     run_node_with_deadline(
-        Duration::from_secs(90),
+        Duration::from_secs(120),
         &["--test", "--test-reporter=spec", &spec_path],
         &[("DEZOOMIFY_WINDOW_E2E_APP_BIN", app)],
         spec,

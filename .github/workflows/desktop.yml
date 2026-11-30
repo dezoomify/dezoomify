@@ -64,7 +64,7 @@ jobs:
       - name: Real-window E2E (Linux, Xvfb)
         if: runner.os == 'Linux'
         shell: bash
-        run: xvfb-run -a cargo xtask test desktop --e2e-window
+        run: xvfb-run -a dbus-run-session -- cargo xtask test desktop --e2e-window
       - name: Real-window E2E (macOS/Windows)
         if: runner.os != 'Linux'
         run: cargo xtask test desktop --e2e-window

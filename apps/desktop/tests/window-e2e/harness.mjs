@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { rm } from "node:fs/promises";
 import net from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -75,18 +76,27 @@ function profileEnv(home) {
   return env;
 }
 
-async function waitForDriver(url, startedApp) {
-  const deadline = performance.now() + 15_000;
-  while (!startedApp() && performance.now() < deadline) {
+async function waitForDriver(url, appFailure) {
+  const deadline = performance.now() + 60_000;
+  let status = "no response";
+  while (!appFailure() && performance.now() < deadline) {
     try {
-      const response = await fetch(`${url}/status`, { signal: AbortSignal.timeout(500) });
-      if (response.ok && (await response.json()).value?.ready) return;
-    } catch {
-      // The window process may still be starting its WebDriver listener.
+      const response = await fetch(`${url}/status`, { signal: AbortSignal.timeout(2_000) });
+      if (response.ok) {
+        const { value } = await response.json();
+        if (value?.ready) return;
+        status = value?.message ?? "waiting for the window";
+      } else {
+        status = `HTTP ${response.status}`;
+      }
+    } catch (error) {
+      status = error.cause?.message ?? error.message;
     }
-    await delay(25);
+    await delay(250);
   }
-  throw new Error(startedApp() ?? "The desktop window did not start WebDriver within 15 seconds");
+  throw new Error(
+    appFailure() ?? `WebDriver at ${url} was not ready within 60 seconds (${status})`,
+  );
 }
 
 export async function openDesktopWindow(test) {
@@ -112,7 +122,8 @@ export async function openDesktopWindow(test) {
       }
       await closed;
       if (logs) test.diagnostic(logs.trim());
-      rmSync(home, { recursive: true, force: true });
+      // WebView2 subprocesses can still hold profile files after the app exits.
+      await rm(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
   });
   mkdirSync(downloads);
