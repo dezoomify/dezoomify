@@ -1,350 +1,153 @@
-// Hermetic fixture plumbing and app lifecycle for the real-window desktop E2E.
-//
-// The app embeds a W3C WebDriver server (tauri-plugin-wdio-webdriver, built via
-// the `testing-webdriver` cargo feature) and a `selenium-webdriver` client drives
-// it. This module owns the hermetic environment and the app lifecycle: an
-// ephemeral Node fixture server, an embedded frontend, an isolated per-run
-// profile, WebDriver port
-// allocation, app launch/readiness/teardown, and output
-// helpers. Inputs are fixed, there is no public network, and reports carry
-// origins, hashes, and stable codes only.
-import { spawn, spawnSync } from "node:child_process";
-import {
-  appendFileSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  writeFileSync,
-} from "node:fs";
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { rm } from "node:fs/promises";
 import net from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { replayUrl } from "../../../../test/fixture-files.mjs";
+import { setTimeout as delay } from "node:timers/promises";
+import { Builder } from "selenium-webdriver";
 
-const HERE = path.dirname(fileURLToPath(import.meta.url));
-export const REPO_ROOT = path.resolve(HERE, "../../../..");
-export const SCENARIOS_DIR = path.join(REPO_ROOT, "testdata/scenarios");
-const CARGO_TARGET_DIR = JSON.parse(
-  spawnSync("cargo", ["metadata", "--format-version", "1", "--no-deps"], {
-    cwd: REPO_ROOT,
-    encoding: "utf8",
-  }).stdout,
-).target_directory;
+export const WAIT_MS = 15_000;
 
-// Windows builds `dezoomify-desktop.exe`; accept the extensionless lane value
-// when the suffixed binary is the one on disk.
-function withExe(candidate) {
-  if (process.platform === "win32" && !existsSync(candidate) && existsSync(`${candidate}.exe`)) {
-    return `${candidate}.exe`;
-  }
-  return candidate;
-}
-
-// The xtask lane stages lane-private copies and points these env vars at them,
-// so a concurrent lean/frontend rebuild cannot swap the binaries mid-run.
-export const APP_BIN = withExe(
-  process.env.DEZOOMIFY_WINDOW_E2E_APP_BIN ||
-    path.join(CARGO_TARGET_DIR, "debug/dezoomify-desktop"),
-);
-const FIXTURE_SERVER_SCRIPT = path.join(REPO_ROOT, "test/fixture-server.mjs");
-
-// Linux needs a display; macOS and Windows runners provide a GUI session.
-// The xtask lane wraps the run in `xvfb-run` so this stays an explicit,
-// fail-closed precondition.
-export function assertDisplay() {
-  if (process.platform !== "linux") return;
-  if (process.env.DISPLAY) return;
-  throw new Error(
-    "window E2E: no display (DISPLAY is unset); rerun under `xvfb-run -a` " +
-      "or start Xvfb and export DISPLAY first",
+export async function waitForReadyWindow(driver, matchesUrl) {
+  await driver.wait(
+    async () => matchesUrl(new URL(await driver.getCurrentUrl())),
+    WAIT_MS,
+    "The window never loaded the expected frontend",
+    25,
   );
-}
-
-export function ensureWindowShell() {
-  if (!existsSync(APP_BIN)) {
-    throw new Error(
-      `window E2E: ${APP_BIN} is missing; run \`cargo xtask test desktop --e2e-window\` (it builds the window shell first)`,
-    );
-  }
-}
-
-function sleep(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-// Set by `startWindowApp` before the app is launched; live binding so the spec
-// can read it after startup. Never a fixed shared port: the embedded server
-// gets an ephemeral loopback port the kernel hands out.
-export let WEBDRIVER_URL = null;
-
-// Allocate a free loopback port by binding port 0 and closing the probe. The
-// app then binds that port; the tiny close-to-bind race is covered by the
-// readiness poll below.
-async function allocateWebDriverPort() {
-  return await new Promise((resolve, reject) => {
-    const probe = net.createServer();
-    probe.unref();
-    probe.once("error", reject);
-    probe.listen(0, "127.0.0.1", () => {
-      const address = probe.address();
-      const port = typeof address === "object" && address ? address.port : null;
-      probe.close((err) => {
-        if (err) reject(err);
-        else if (!port) reject(new Error("could not allocate a WebDriver port"));
-        else resolve(port);
-      });
-    });
-  });
-}
-
-// Launch the window shell with the embedded WebDriver server on an ephemeral
-// port. Output is teed to the run directory and captured for fail-closed
-// errors. Readiness is the plugin's `GET /status` contract
-// (`{value:{ready:true}}`); a premature exit or missed deadline fails with the
-// captured log as evidence.
-export async function startWindowApp(home) {
-  assertDisplay();
-  ensureWindowShell();
-  const port = await allocateWebDriverPort();
-  const logPath = path.join(path.dirname(home), "app.log");
-  const chunks = [];
-  const capture = (chunk) => {
-    chunks.push(chunk.toString());
-    if (chunks.length > 500) chunks.shift();
-    try {
-      appendFileSync(logPath, chunk);
-    } catch {
-      // Teardown may already have removed the run directory.
-    }
-  };
-  const env = {
-    ...process.env,
-    ...laneAppEnv(home),
-    TAURI_WEBDRIVER_PORT: String(port),
-  };
-  const proc = spawn(APP_BIN, [], { env, stdio: ["ignore", "pipe", "pipe"] });
-  proc.stdout.on("data", capture);
-  proc.stderr.on("data", capture);
-  WEBDRIVER_URL = `http://127.0.0.1:${port}`;
-  const url = WEBDRIVER_URL;
-  const app = { proc, port, logPath, logs: () => chunks.join("") };
-
-  let exited = null;
-  proc.once("exit", (code, signal) => {
-    exited = { code, signal };
-  });
-  const deadline = Date.now() + 180000;
-  for (;;) {
-    if (exited) {
-      throw new Error(
-        `window E2E: app exited before the WebDriver server became ready ` +
-          `(${JSON.stringify(exited)}):\n${app.logs()}`,
-      );
-    }
-    try {
-      const response = await fetch(`${url}/status`, {
-        signal: AbortSignal.timeout(2000),
-      });
-      if (response.ok) {
-        const body = await response.json();
-        if (body?.value?.ready === true) return app;
-      }
-    } catch {
-      // Not listening yet.
-    }
-    if (Date.now() >= deadline) {
-      await stopWindowApp(app);
-      throw new Error(
-        `window E2E: WebDriver server at ${url} was not ready within 180 s:\n${app.logs()}`,
-      );
-    }
-    await sleep(250);
-  }
-}
-
-// Stop the app and wait for exit and stdio close: `exit` can arrive while the
-// pipes still hold buffered output. `run_node_with_deadline` owns the process
-// tree, so a leaked app is still killed on a lane deadline; this makes normal
-// teardown deterministic instead of relying on that backstop.
-export async function stopWindowApp(app) {
-  if (!app?.proc) return;
-  const { proc } = app;
-  const closed = Promise.all(
-    [proc.stdout, proc.stderr].filter(Boolean).map(
-      (stream) =>
-        new Promise((resolve) => {
-          if (stream.closed) resolve();
-          else stream.once("close", resolve);
-        }),
-    ),
+  await driver.wait(
+    () =>
+      driver.executeScript(() => {
+        const input = document.querySelector("#dz-url-input");
+        return (
+          input &&
+          input.getBoundingClientRect().width > 0 &&
+          document.querySelector("#dz-desktop-settings .dz-quick-button")?.textContent.trim() ===
+            "Downloads"
+        );
+      }),
+    WAIT_MS,
+    "The image address field and default Downloads folder never appeared",
+    25,
   );
-  if (proc.exitCode === null && proc.signalCode === null) {
-    const exited = new Promise((resolve) => proc.once("exit", resolve));
-    try {
-      proc.kill("SIGTERM");
-    } catch {
-      // Already gone.
-    }
-    const timeout = new Promise((resolve) => setTimeout(() => resolve("timeout"), 5000));
-    if ((await Promise.race([exited, timeout])) === "timeout") {
-      try {
-        proc.kill("SIGKILL");
-      } catch {
-        // Already gone.
-      }
-      await exited;
-    }
-  }
-  await Promise.race([closed, sleep(5000)]);
+  assert.equal(await driver.executeScript(() => document.activeElement?.id), "dz-url-input");
 }
 
-// Same Node server and flags the `cargo xtask fixtures serve --port 0` path spawns:
-// loopback only, kernel-allocated port, address readiness file.
-export async function startFixtureServer(workDir) {
-  const addrFile = path.join(workDir, "server.addr");
-  const requestLog = path.join(workDir, "requests.log");
-  const proc = spawn(process.execPath, [
-    FIXTURE_SERVER_SCRIPT,
-    "--parent-stdio",
-    "--port",
-    "0",
-    "--write-address",
-    addrFile,
-    "--scenarios-dir",
-    SCENARIOS_DIR,
-    "--request-log",
-    requestLog,
-  ]);
-  const chunks = [];
-  proc.stdout.on("data", (chunk) => chunks.push(chunk.toString()));
-  proc.stderr.on("data", (chunk) => chunks.push(chunk.toString()));
-  let base = null;
-  for (let i = 0; i < 100 && !base; i += 1) {
-    const bound = existsSync(addrFile) ? readFileSync(addrFile, "utf8").trim() : null;
-    if (bound) base = `http://${bound}`;
-    else await new Promise((r) => setTimeout(r, 100));
-  }
-  if (!base) {
-    proc.kill();
-    throw new Error("fixture server did not report its address");
-  }
-  if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(base)) {
-    proc.kill();
-    throw new Error("fixture server address is not loopback");
-  }
-  const fixture = { proc, base, requestLog, logs: () => chunks.join("") };
-  // Fail closed before the app launches if the harness itself cannot read the
-  // gateway; otherwise an app-side discovery failure is hard to attribute.
-  try {
-    const response = await fetch(replayUrl(base, "https://fixtures.test/cli/pyramid.dzi"), {
-      signal: AbortSignal.timeout(10000),
-    });
-    if (!response.ok) {
-      throw new Error(`fixture gateway returned ${response.status}: ${await response.text()}`);
-    }
-  } catch (error) {
-    stopFixtureServer(fixture);
-    const log = existsSync(requestLog) ? readFileSync(requestLog, "utf8") : "";
-    throw new Error(
-      `window E2E: fixture gateway unreachable at ${base}: ${error.message}\n` +
-        `${fixture.logs()}\n${log}`,
-      { cause: error },
-    );
-  }
-  return fixture;
+async function webdriverPort() {
+  const probe = net.createServer().listen(0, "127.0.0.1");
+  await once(probe, "listening");
+  const { port } = probe.address();
+  await new Promise((resolve, reject) => {
+    probe.close((error) => (error ? reject(error) : resolve()));
+  });
+  return port;
 }
 
-export function stopFixtureServer(fixture) {
-  if (!fixture) return;
-  try {
-    fixture.proc.kill();
-  } catch {
-    // Already gone.
-  }
-}
-
-// One isolated run profile: a temp root, an isolated HOME, and an empty output
-// directory. The service inherits `HOME`/XDG from the process environment, so
-// the app never touches a real user profile.
-export function createRunDirs() {
-  const root = mkdtempSync(path.join(tmpdir(), "dezoomify-window-e2e-"));
-  const home = path.join(root, "home");
-  // First-run Tauri settings select the platform Downloads folder. Point the
-  // isolated profile at an empty one so the E2E takes the exact user path,
-  // without rewriting the shipped page or preloading localStorage.
-  const output = path.join(home, "Downloads");
-  mkdirSync(home, { recursive: true });
-  mkdirSync(output, { recursive: true });
-  // Tauri's Linux `downloadDir()` resolves the XDG user-dirs setting rather
-  // than assuming `~/Downloads`. Seed the isolated *OS profile* so every
-  // platform has a real first-run default without touching app persistence.
-  if (process.platform === "linux") {
-    const config = path.join(home, ".config");
-    mkdirSync(config, { recursive: true });
-    writeFileSync(path.join(config, "user-dirs.dirs"), 'XDG_DOWNLOAD_DIR="$HOME/Downloads"\n');
-  }
-  return { root, home, output };
-}
-
-// Isolated app environment: temp HOME plus XDG dirs (no shared caches). Mesa
-// shader-cache writes are disabled so teardown never races a late cache flush.
-// On Windows the POSIX HOME/XDG pair is irrelevant, so the profile roots move
-// under the temp home too, including the WebView2 user-data override.
-export function laneAppEnv(home) {
+function profileEnv(home) {
   const env = {
     HOME: home,
     XDG_CONFIG_HOME: path.join(home, ".config"),
     XDG_DATA_HOME: path.join(home, ".local/share"),
     XDG_CACHE_HOME: path.join(home, ".cache"),
     MESA_SHADER_CACHE_DISABLE: "1",
-    MESA_SHADER_CACHE_DIR: path.join(home, ".cache", "mesa_shader_cache"),
   };
-  if (process.platform === "win32") {
-    const localAppData = path.join(home, "AppData", "Local");
-    const roamingAppData = path.join(home, "AppData", "Roaming");
-    const tempDir = path.join(home, "Temp");
-    mkdirSync(localAppData, { recursive: true });
-    mkdirSync(roamingAppData, { recursive: true });
-    mkdirSync(tempDir, { recursive: true });
-    env.USERPROFILE = home;
-    env.APPDATA = roamingAppData;
-    env.LOCALAPPDATA = localAppData;
-    env.TEMP = tempDir;
-    env.TMP = tempDir;
-    env.WEBVIEW2_USER_DATA_FOLDER = path.join(localAppData, "WebView2");
+  if (process.platform === "linux") {
+    mkdirSync(env.XDG_CONFIG_HOME);
+    writeFileSync(
+      path.join(env.XDG_CONFIG_HOME, "user-dirs.dirs"),
+      'XDG_DOWNLOAD_DIR="$HOME/Downloads"\n',
+    );
+  } else if (process.platform === "win32") {
+    Object.assign(env, {
+      USERPROFILE: home,
+      APPDATA: path.join(home, "AppData", "Roaming"),
+      LOCALAPPDATA: path.join(home, "AppData", "Local"),
+      TEMP: path.join(home, "Temp"),
+      WEBVIEW2_USER_DATA_FOLDER: path.join(home, "AppData", "Local", "WebView2"),
+    });
+    env.TMP = env.TEMP;
+    for (const dir of [env.APPDATA, env.LOCALAPPDATA, env.TEMP]) {
+      mkdirSync(dir, { recursive: true });
+    }
   }
   return env;
 }
 
-function requireEnv(name) {
-  const value = process.env[name];
-  if (!value) {
-    throw new Error(
-      `window E2E: ${name} is unset; run through \`cargo xtask test desktop --e2e-window\``,
-    );
+async function waitForDriver(url, appFailure) {
+  const deadline = performance.now() + 60_000;
+  let status = "no response";
+  while (!appFailure() && performance.now() < deadline) {
+    try {
+      const response = await fetch(`${url}/status`, { signal: AbortSignal.timeout(2_000) });
+      if (response.ok) {
+        const { value } = await response.json();
+        if (value?.ready) return;
+        status = value?.message ?? "waiting for the window";
+      } else {
+        status = `HTTP ${response.status}`;
+      }
+    } catch (error) {
+      status = error.cause?.message ?? error.message;
+    }
+    await delay(250);
   }
-  return value;
+  throw new Error(
+    appFailure() ?? `WebDriver at ${url} was not ready within 60 seconds (${status})`,
+  );
 }
 
-export function runOutputDir() {
-  return requireEnv("DEZOOMIFY_WINDOW_E2E_OUTPUT");
-}
+export async function openDesktopWindow(test) {
+  const binary = process.env.DEZOOMIFY_WINDOW_E2E_APP_BIN;
+  if (!binary)
+    throw new Error("Run cargo xtask test desktop --e2e-window to build the test window");
+  const port = await webdriverPort();
+  const home = mkdtempSync(path.join(tmpdir(), "dezoomify-window-"));
+  const downloads = path.join(home, "Downloads");
+  let driver;
+  let app;
+  let closed;
+  let logs = "";
+  test.after(async () => {
+    try {
+      await driver?.quit();
+    } finally {
+      if (app && app.exitCode === null && app.signalCode === null) {
+        app.kill();
+        if (!(await Promise.race([closed, delay(2000, false, { ref: false })]))) {
+          app.kill("SIGKILL");
+        }
+      }
+      await closed;
+      if (logs) test.diagnostic(logs.trim());
+      // WebView2 subprocesses can still hold profile files after the app exits.
+      await rm(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    }
+  });
+  mkdirSync(downloads);
+  app = spawn(binary, [], {
+    env: { ...process.env, ...profileEnv(home), TAURI_WEBDRIVER_PORT: String(port) },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  let startupFailure;
+  closed = new Promise((resolve) => app.once("close", () => resolve(true)));
+  app.once("error", (error) => {
+    startupFailure = error.message;
+  });
+  app.once("exit", (code, signal) => {
+    startupFailure = `The desktop app exited before WebDriver was ready (${code ?? signal})`;
+  });
+  for (const stream of [app.stdout, app.stderr]) {
+    stream.on("data", (data) => {
+      logs = (logs + data).slice(-4000);
+    });
+  }
 
-export function fixtureBase() {
-  return requireEnv("DEZOOMIFY_WINDOW_E2E_BASE");
-}
-
-export function gatewayInput(innerUrl) {
-  return replayUrl(fixtureBase(), innerUrl);
-}
-
-// Automatic desktop saves derive their filename from the fixture catalog title,
-// so the resulting file is located by extension in the empty per-run directory.
-export function outputFiles(outputDir, extension = ".png") {
-  return readdirSync(outputDir, { withFileTypes: true })
-    .filter((entry) => entry.isFile() && entry.name.toLowerCase().endsWith(extension))
-    .map((entry) => path.join(outputDir, entry.name));
+  const url = `http://127.0.0.1:${port}`;
+  await waitForDriver(url, () => startupFailure);
+  driver = await new Builder().usingServer(url).withCapabilities({ browserName: "wry" }).build();
+  await driver.manage().setTimeouts({ script: 20_000, pageLoad: 20_000, implicit: 0 });
+  return { driver, downloads };
 }

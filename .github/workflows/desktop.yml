@@ -61,15 +61,14 @@ jobs:
           key: window-e2e
           desktop: true
       - run: cargo xtask test desktop
-      - run: cargo xtask build desktop --unsigned-test
-      - run: cargo clippy -p dezoomify-desktop --all-targets --features tauri,testing-webdriver -- -D warnings
       - name: Real-window E2E (Linux, Xvfb)
         if: runner.os == 'Linux'
         shell: bash
-        run: xvfb-run -a cargo xtask test desktop --e2e-window
+        run: xvfb-run -a dbus-run-session -- cargo xtask test desktop --e2e-window
       - name: Real-window E2E (macOS/Windows)
         if: runner.os != 'Linux'
         run: cargo xtask test desktop --e2e-window
+      - run: cargo clippy -p dezoomify-desktop --all-targets --features testing-webdriver,tauri/custom-protocol -- -D warnings
   # Every supported release target builds and installs its real bundle, then
   # verifies that the window stays alive. Missing host tools fail the job.
   bundle-install-launch:
