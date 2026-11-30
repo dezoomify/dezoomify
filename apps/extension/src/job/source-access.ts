@@ -1,5 +1,4 @@
 import {
-  decodeBase64Payload,
   errorFromPayload,
   InternalError,
   isJobError,
@@ -35,9 +34,10 @@ import {
   validSnapshotInputs,
   viewerCatalogs,
 } from "./scan-inputs.ts";
-import { cancelSourceFetch, fetchSource, inspectSourceDocument } from "./source-operations.ts";
+import { createSourceChannel } from "./source-channel.ts";
+import { type fetchSource, inspectSourceDocument } from "./source-operations.ts";
+import { sourcePortName } from "./source-protocol.ts";
 import { collectCandidates, type SourceSnapshot, sourceSnapshotLimits } from "./source-snapshot.ts";
-import { createViewerChannel, installViewerBridge } from "./viewer-channel.ts";
 
 type SourceApi = Pick<WxtBrowser, "tabs" | "scripting">;
 type SourceFrame = { frameId: number; documentUrl: string; token?: string; documentId?: string };
@@ -46,7 +46,6 @@ type MemoryDiagnostics = Record<string, DiagnosticValue>;
 interface CandidateSnapshot extends SourceSnapshot<JobInput> {
   memory?: MemoryDiagnostics;
 }
-type SourceRequest = Parameters<typeof fetchSource>[0];
 type InspectionReply = {
   frameId: number;
   documentId?: string;
@@ -56,14 +55,13 @@ type FetchResult = Awaited<ReturnType<typeof fetchSource>>;
 type SourceScript<Args extends unknown[], Result> =
   | {
       func: (...args: Args) => Result;
-      args: Args | ((token: string) => Args);
+      args: Args;
       world?: "ISOLATED" | "MAIN";
     }
-  | { files: Extract<PublicPath, `${string}.js`>[]; world: "MAIN" };
+  | { files: Extract<PublicPath, `${string}.js`>[]; world: "ISOLATED" | "MAIN" };
 
 const MAX_URL_LENGTH = sourceSnapshotLimits.urlLength;
 const MAX_DOM_BYTES = sourceSnapshotLimits.documentBytes;
-const MAX_BASE64_CHARS = Math.ceil((SOURCE_FETCH_BYTE_LIMIT + 2) / 3) * 4;
 
 /** Page replies may name only an ordinary image GET. Credentials and arbitrary
  * headers stay with page loaders; transports still enforce origin permissions. */
@@ -145,12 +143,8 @@ function validFetchResult(value: unknown, expectedUrl: string): value is FetchRe
       (typeof value.contentRange === "string" && value.contentRange.length <= 256)) &&
     (value.contentLength === undefined ||
       (typeof value.contentLength === "string" && value.contentLength.length <= 256)) &&
-    typeof value.data === "string" &&
-    value.data.length <= MAX_BASE64_CHARS &&
-    typeof value.bytes === "number" &&
-    Number.isSafeInteger(value.bytes) &&
-    value.bytes >= 0 &&
-    value.bytes <= SOURCE_FETCH_BYTE_LIMIT &&
+    value.buffer instanceof ArrayBuffer &&
+    value.buffer.byteLength <= SOURCE_FETCH_BYTE_LIMIT &&
     typeof value.status === "number" &&
     Number.isInteger(value.status) &&
     value.status >= 200 &&
@@ -171,12 +165,14 @@ function readSourcePayload(
   if (!result.ok) throw errorFromPayload(result.error);
   if (range) {
     validateByteRangeResponse(range, result.status, result.contentRange, result.contentLength);
-    validateByteRangeLength(range, result.bytes);
+    validateByteRangeLength(range, result.buffer.byteLength);
   }
-  const bytes = decodeBase64Payload(result.data, SOURCE_FETCH_BYTE_LIMIT);
-  if (!bytes || bytes.byteLength !== result.bytes)
-    throw transportError("bad-url", "invalid source payload");
-  return { bytes, finalUri: result.url, http: result.status, contentType: result.contentType };
+  return {
+    bytes: new Uint8Array(result.buffer),
+    finalUri: result.url,
+    http: result.status,
+    contentType: result.contentType,
+  };
 }
 
 function validMemoryValue(value: unknown): value is DiagnosticValue {
@@ -273,10 +269,10 @@ export function createSourceAccess(
   const sourceOrigin = originOfUrl(documentUrl);
   const rootFrame: SourceFrame = { frameId: 0, documentUrl };
   const sessionFrames = new Map<string, SourceFrame>([[sourceOrigin, rootFrame]]);
-  type ViewerChannel = ReturnType<typeof createViewerChannel>;
-  // Handles route to their own channel, so concurrent scans of one frame can
-  // never answer for each other's viewers.
-  const tileChannels = new Map<string, ViewerChannel>();
+  type Channel = ReturnType<typeof createSourceChannel>;
+  type Connection = { frame: SourceFrame; stop: AbortController; ready: Promise<Channel> };
+  const connections = new Map<number, Connection>();
+  const tiles = new Map<string, { viewer: string; documentUrl: string; channel: Channel }>();
   const singleImageFrames = new Map<number, { frame: SourceFrame; images: LoadedImage[] }>();
   const timeoutMs = options.timeoutMs ?? 30_000;
   const lifetime = new AbortController();
@@ -294,6 +290,7 @@ export function createSourceAccess(
   };
   function invalidate() {
     lifetime.abort(transportError("source-lost", "source document changed"));
+    releaseTiles();
   }
   browserApi.tabs.onUpdated.addListener(onUpdated);
   browserApi.tabs.onRemoved.addListener(onRemoved);
@@ -361,7 +358,6 @@ export function createSourceAccess(
   async function injectUnchecked<Args extends unknown[], Result>(
     script: SourceScript<Args, Result>,
     signal: AbortSignal,
-    onLaunch?: () => void,
     frame = rootFrame,
   ): Promise<Awaited<Result>> {
     assertLive();
@@ -371,18 +367,10 @@ export function createSourceAccess(
     // Firefox uses isolated-world tokens, checked again before accepting data.
     if (!frame.documentId) await inspect(frame, signal);
     signal.throwIfAborted();
-    onLaunch?.();
-    const executable =
-      "files" in script
-        ? script
-        : {
-            ...script,
-            args: typeof script.args === "function" ? script.args(frame.token ?? "") : script.args,
-          };
     const results = await browserApi.scripting
       .executeScript<Args, Result>({
         target: target(frame),
-        ...executable,
+        ...script,
       })
       .catch((cause: unknown) => {
         assertLive();
@@ -402,9 +390,8 @@ export function createSourceAccess(
 
   /** Bound the whole browser operation, including a lost executeScript reply. */
   async function bounded<Result>(
-    run: (signal: AbortSignal, onLaunch: () => void) => Promise<Result>,
+    run: (signal: AbortSignal) => Promise<Result>,
     signal?: AbortSignal,
-    onAbort?: () => Promise<void>,
     deadlineAt = Date.now() + timeoutMs,
   ): Promise<Result> {
     assertLive();
@@ -413,17 +400,7 @@ export function createSourceAccess(
       transport: "browser-session",
     });
     if (Date.now() >= deadlineAt) throw timeout;
-    let reachDeadline = () => {};
-    const deadlineReached = new Promise<void>((resolve) => {
-      reachDeadline = resolve;
-    });
-    const timer = setTimeout(
-      () => {
-        deadline.abort(timeout);
-        reachDeadline();
-      },
-      Math.max(0, deadlineAt - Date.now()),
-    );
+    const timer = setTimeout(() => deadline.abort(timeout), Math.max(0, deadlineAt - Date.now()));
     const combined = AbortSignal.any([
       lifetime.signal,
       deadline.signal,
@@ -433,20 +410,12 @@ export function createSourceAccess(
     const aborted = new Promise<never>((_, reject) => {
       rejectAbort = reject;
     });
-    let launched = false;
-    let operationDone = Promise.resolve();
     const abort = () => {
-      const reason = signal?.aborted
-        ? transportError("cancelled", "source fetch cancelled")
-        : combined.reason;
-      if (onAbort && launched) {
-        const cleanup = Promise.resolve()
-          .then(onAbort)
-          .catch(() => operationDone);
-        void Promise.race([cleanup, operationDone, deadlineReached]).then(() =>
-          rejectAbort(reason),
-        );
-      } else rejectAbort(reason);
+      rejectAbort(
+        signal?.aborted
+          ? transportError("cancelled", "source operation cancelled")
+          : combined.reason,
+      );
     };
     combined.addEventListener("abort", abort, { once: true });
     try {
@@ -454,14 +423,7 @@ export function createSourceAccess(
         void abort();
         return await aborted;
       }
-      const operation = run(combined, () => {
-        launched = true;
-      });
-      operationDone = operation.then(
-        () => {},
-        () => {},
-      );
-      return await Promise.race([operation, aborted]);
+      return await Promise.race([run(combined), aborted]);
     } catch (error) {
       if (combined.aborted) return await aborted;
       throw error;
@@ -474,65 +436,86 @@ export function createSourceAccess(
   function inject<Args extends unknown[] = [], Result = unknown>(
     script: SourceScript<Args, Result>,
     signal?: AbortSignal,
-    onAbort?: () => Promise<void>,
     deadlineAt = Date.now() + timeoutMs,
     frame = rootFrame,
   ) {
-    return bounded(
-      (owned, launched) => injectUnchecked(script, owned, launched, frame),
-      signal,
-      onAbort,
-      deadlineAt,
-    );
+    return bounded((owned) => injectUnchecked(script, owned, frame), signal, deadlineAt);
   }
 
-  /** Establish the frame's one Port only if a scan found live viewer handles.
-   * The initial scanner and bridge installations still use their existing
-   * document checks, and the Port handshake confirms the receiving document. */
-  async function connectFrameViewerChannel(
+  /** Share setup across reads without tying the connection to any one caller. */
+  function connect(frame: SourceFrame): Promise<Channel> {
+    const previous = connections.get(frame.frameId);
+    if (previous) {
+      if (
+        previous.frame === frame ||
+        (previous.frame.token === frame.token &&
+          sameDocumentUrl(previous.frame.documentUrl, frame.documentUrl))
+      )
+        return previous.ready;
+      previous.stop.abort();
+    }
+    const stop = new AbortController();
+    const ready = bounded(async (owned) => {
+      const installed = await injectUnchecked(
+        { files: ["/source-reader.js"], world: "ISOLATED" },
+        owned,
+        frame,
+      );
+      if (!isRecord(installed) || !frame.token || installed.token !== frame.token)
+        throw lostFrame(frame);
+      const port = browserApi.tabs.connect(tabId, {
+        ...(frame.documentId ? { documentId: frame.documentId } : { frameId: frame.frameId }),
+        name: sourcePortName(frame.token),
+      });
+      const connected = createSourceChannel(port);
+      const abort = () => connected.dispose();
+      owned.addEventListener("abort", abort, { once: true });
+      try {
+        const hello = await connected.ready;
+        if (
+          !isRecord(hello) ||
+          typeof hello.documentUrl !== "string" ||
+          !sameDocumentUrl(hello.documentUrl, frame.documentUrl)
+        )
+          throw lostFrame(frame);
+        owned.throwIfAborted();
+        stop.signal.addEventListener("abort", abort, { once: true });
+        return connected;
+      } catch (error) {
+        connected.dispose();
+        throw error;
+      } finally {
+        owned.removeEventListener("abort", abort);
+      }
+    }, stop.signal);
+    connections.set(frame.frameId, { frame, stop, ready });
+    void ready.catch(() => {
+      if (connections.get(frame.frameId)?.ready === ready) connections.delete(frame.frameId);
+    });
+    return ready;
+  }
+
+  function bindViewer(
     frame: SourceFrame,
-    pageUrl: string,
-    channelId: unknown,
+    documentUrl: string,
+    viewer: unknown,
     handles: string[],
     signal: AbortSignal | undefined,
     deadlineAt: number,
-  ): Promise<void> {
-    if (!isHandle(channelId)) throw new InternalError("Invalid viewer channel ID");
-    const channel = await bounded(
+  ) {
+    if (!isHandle(viewer)) throw new InternalError("Invalid viewer channel ID");
+    return bounded(
       async (owned) => {
-        await injectUnchecked(
-          { func: installViewerBridge, args: [channelId], world: "ISOLATED" },
-          owned,
-          undefined,
-          frame,
-        );
-        const port = browserApi.tabs.connect(tabId, {
-          ...(frame.documentId ? { documentId: frame.documentId } : { frameId: frame.frameId }),
-          name: `dezoomify-viewer:${channelId}`,
-        });
-        const connected = createViewerChannel(port, pageUrl);
-        const abort = () => connected.dispose();
-        owned.addEventListener("abort", abort, { once: true });
-        try {
-          const ready = await connected.ready;
-          if (!isRecord(ready) || ready.documentUrl !== pageUrl) throw lostFrame(frame);
-          return connected;
-        } catch (error) {
-          connected.dispose();
-          throw error;
-        } finally {
-          owned.removeEventListener("abort", abort);
-        }
+        const channel = await connect(frame);
+        const ready = await channel.read({ kind: "open-viewer", viewer }, owned);
+        if (!isRecord(ready) || ready.documentUrl !== documentUrl) throw lostFrame(frame);
+        if (handles.some((handle) => tiles.has(handle)))
+          throw new InternalError("Viewer handle is already bound to another scan");
+        for (const handle of handles) tiles.set(handle, { viewer, documentUrl, channel });
       },
       signal,
-      undefined,
       deadlineAt,
     );
-    if (handles.some((handle) => tileChannels.has(handle))) {
-      channel.dispose();
-      throw new InternalError("Viewer handle is already bound to another scan");
-    }
-    for (const handle of handles) tileChannels.set(handle, channel);
   }
 
   async function scan(signal?: AbortSignal, frame = rootFrame): Promise<CandidateSnapshot> {
@@ -545,7 +528,6 @@ export function createSourceAccess(
       reply = await inject(
         { files: ["/viewer-scanner.js"], world: "MAIN" },
         signal,
-        undefined,
         scanDeadline,
         frame,
       );
@@ -555,7 +537,6 @@ export function createSourceAccess(
     const snapshot = await inject(
       { func: collectCandidates, args: [sourceSnapshotLimits] },
       signal,
-      undefined,
       scanDeadline,
       frame,
     );
@@ -566,7 +547,7 @@ export function createSourceAccess(
         ({ observed, images, memory } = memoryScanReply(reply, snapshot.documentUrl));
         const handles = observed.flatMap(loaderHandles);
         if (handles.length)
-          await connectFrameViewerChannel(
+          await bindViewer(
             frame,
             snapshot.documentUrl,
             reply.channelId,
@@ -815,38 +796,28 @@ export function createSourceAccess(
     if (range && range.length > SOURCE_FETCH_BYTE_LIMIT)
       throw new SizeLimitError(SOURCE_FETCH_BYTE_LIMIT);
 
-    const operationId = crypto.randomUUID();
     const frame = sessionFrames.get(originOfUrl(request.uri)) ?? rootFrame;
     const deadlineAt = Date.now() + timeoutMs;
     const sourceRequest = {
       url: request.uri,
       headers,
-      operationId,
       deadlineAt,
       ...(range ? { rangeBytes: range.length } : {}),
     };
-    const cancel = () => {
-      return browserApi.scripting
-        .executeScript({
-          target: target(frame),
-          func: cancelSourceFetch,
-          args: [operationId, deadlineAt, frame.token ?? ""],
-        })
-        .then(() => undefined);
-    };
-    const result = await inject(
-      {
-        func: fetchSource,
-        args: (documentToken): [SourceRequest] => [{ ...sourceRequest, documentToken }],
-      },
-      signal,
-      cancel,
-      deadlineAt,
-      frame,
-    );
-    if (signal.aborted) throw transportError("cancelled", "source fetch cancelled");
-    assertLive();
-    return readSourcePayload(result, frame.documentUrl, range);
+    try {
+      const channel = await bounded(() => connect(frame), signal, deadlineAt);
+      const result = await bounded(
+        (owned) => channel.read({ kind: "http", request: sourceRequest }, owned, signal),
+        undefined,
+        deadlineAt,
+      );
+      signal.throwIfAborted();
+      assertLive();
+      return readSourcePayload(result, frame.documentUrl, range);
+    } catch (error) {
+      if (signal.aborted) throw transportError("cancelled", "source fetch cancelled");
+      throw error;
+    }
   }
 
   /** Resolve a job-owned handle in its exact live frame; cancellation stops
@@ -858,12 +829,13 @@ export function createSourceAccess(
   ): Promise<TilePixels | ResourceRequest> {
     assertLive();
     signal.throwIfAborted();
-    const channel = tileChannels.get(request.handle);
-    if (!channel || request.source_url !== channel.documentUrl)
+    const tile = tiles.get(request.handle);
+    if (!tile || request.source_url !== tile.documentUrl)
       throw transportError("source-lost", "viewer source is no longer available");
-    // One Port per scanned session, with bounded and independently cancellable
-    // request/reply calls; the page's loader is not aborted when a caller stops waiting.
-    const result = await bounded((owned) => channel.readTile(request, extent, owned), signal);
+    const result = await bounded(
+      (owned) => tile.channel.read({ kind: "tile", viewer: tile.viewer, request, extent }, owned),
+      signal,
+    );
     if (!isRecord(result)) throw new InternalError("Invalid viewer tile response");
     if (result.ok === false && isJobError(result.error)) throw errorFromPayload(result.error);
     if (result.ok === true && "url" in result) return viewerResource(result.url);
@@ -871,18 +843,17 @@ export function createSourceAccess(
   }
 
   function dispose() {
-    releaseTiles();
     invalidate();
     browserApi.tabs.onUpdated.removeListener(onUpdated);
     browserApi.tabs.onRemoved.removeListener(onRemoved);
   }
 
-  /** Retire page tile handles and single-image candidates before the next job scans. */
+  /** Retire document connections and scan results before the next job. */
   function releaseTiles() {
     singleImageFrames.clear();
-    const channels = new Set(tileChannels.values());
-    tileChannels.clear();
-    for (const channel of channels) channel.dispose();
+    tiles.clear();
+    for (const { stop } of connections.values()) stop.abort();
+    connections.clear();
   }
 
   return {
