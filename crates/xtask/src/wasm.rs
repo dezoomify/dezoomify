@@ -69,10 +69,30 @@ pub(crate) fn run_wasm_bindgen(input: &Path, bindgen: &Bindgen<'_>) -> Result<()
         .ok_or_else(|| "wasm-bindgen failed".to_string())
 }
 
-pub fn build_wasm(_args: &[String]) -> Result<(), String> {
-    build_wasm_artifact(false)?;
-    println!("build wasm: ok (target/wasm32-unknown-unknown/debug)");
-    Ok(())
+/// Regenerate the release glue imported by Vite and WXT.
+pub(crate) fn build_web_glue() -> Result<(), String> {
+    let input = build_wasm_artifact(true)?;
+    run_wasm_bindgen(
+        &input,
+        &Bindgen {
+            target: "web",
+            out_dir: &super::repo_root().join("wasm"),
+            out_name: "dezoomify-wasm",
+            typescript: false,
+        },
+    )
+}
+
+pub fn build_wasm(args: &[String]) -> Result<(), String> {
+    match args {
+        [] => {
+            let artifact = build_wasm_artifact(false)?;
+            println!("build wasm: ok ({})", artifact.display());
+            Ok(())
+        }
+        [arg] if arg == "--web" => build_web_glue(),
+        _ => Err("usage: cargo xtask build wasm [--web]".to_string()),
+    }
 }
 
 pub fn run(args: &[String]) -> Result<(), String> {
