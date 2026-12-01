@@ -1,4 +1,4 @@
-// Local development server for `cargo xtask dev web` / `dev ui`.
+// Local development server for `cargo xtask dev web`.
 //
 // Serves the assembled dist/ tree (static files, exactly as deployed) and
 // routes /api/proxy to the same pure metadata relay that Cloudflare runs via
