@@ -110,7 +110,6 @@ export interface BrowserApplicationOptions {
   onReset?(): void;
   onStatus?(presentation: Presentation, url: string): void;
   onComplete?(output: Completion): void;
-  openSource?(): void;
 }
 
 export function createBrowserApplication(options: BrowserApplicationOptions) {
@@ -529,12 +528,8 @@ export function createBrowserApplication(options: BrowserApplicationOptions) {
       onSave: a?.capabilities?.saveOutput,
       onOpenOutput: outputCapabilities?.openOutput,
       onRevealOutput: outputCapabilities?.revealOutput,
-      onOpenSource: options.openSource,
       onCopyText: copyDiagnosticText,
       onSaveDiagnostics: saveDiagnosticReport,
-      onOpenExternalLink: (url: string) => {
-        location.href = url;
-      },
       onClearHistory: () => {
         history.clear();
         update();

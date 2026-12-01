@@ -8,7 +8,6 @@ import type { Presentation } from "./presentation.ts";
 export interface ViewCallbacks {
   onSubmitUrl(url: string): void;
   onCancel(): void;
-  onOpenSource?(): void;
   onReset?(): void;
   onRetrySameUrl?(): void;
   onRetryChoice?(choice: RetryChoice): void;

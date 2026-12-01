@@ -152,6 +152,3 @@ if (app) {
   window.addEventListener("beforeunload", app.dispose);
   openHash();
 }
-
-export const currentPresentation = () => app?.presentation();
-export const update = () => app?.update();
