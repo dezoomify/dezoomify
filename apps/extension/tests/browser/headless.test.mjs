@@ -23,6 +23,7 @@ import { fileURLToPath } from "node:url";
 import { chromium, firefox as playwrightFirefox } from "playwright";
 import webdriver from "selenium-webdriver";
 import firefox from "selenium-webdriver/firefox.js";
+import { unzip } from "selenium-webdriver/io/zip.js";
 import sharp from "sharp";
 import { formats } from "../../../../test/support/formats.cjs";
 import { chooseFixtureImages } from "../../../../test/support/image-choice.mjs";
@@ -265,7 +266,8 @@ async function chromiumJobContext(base, work, options) {
     mkdirSync(sessionWork, { recursive: true });
     const zip = stagePackage("chromium", sessionWork, base, options);
     const pkgDir = path.join(sessionWork, "pkg");
-    spawnSync("python3", ["-m", "zipfile", "-e", zip, pkgDir], { encoding: "utf8" });
+    mkdirSync(pkgDir, { recursive: true });
+    await unzip(zip, pkgDir);
     context = await chromium.launchPersistentContext(path.join(sessionWork, "profile"), {
       channel: "chromium",
       headless: true,

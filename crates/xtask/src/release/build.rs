@@ -190,8 +190,8 @@ fn build_desktop_artifact(target: &str, target_os: &str, out: &Path) -> Result<(
     }
     if target_os == "macos" {
         run_cmd(&[
-            "bash",
-            "scripts/notarize-macos-release.sh",
+            "node",
+            "scripts/notarize-macos-release.mjs",
             destination.to_str().ok_or("non-UTF-8 release directory")?,
         ])?;
     }
