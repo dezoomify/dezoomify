@@ -4,6 +4,7 @@
 //! Firefox; requires browsers, see apps/extension/tests/browser).
 
 use super::content::{EXT_ZIP_FAIL_BYTES, WASM_FAIL_BYTES};
+use std::path::Path;
 use std::process::Command;
 
 /// Glue-JS size budget (bytes): the wasm glue has no `check` equivalent
@@ -26,36 +27,62 @@ fn check_size_budget(path: &std::path::Path, budget: u64, label: &str) -> Result
     Ok(())
 }
 
-pub fn build_extension(_args: &[String]) -> Result<(), String> {
+#[derive(Clone, Copy)]
+pub(crate) enum StoreBrowser {
+    Chromium,
+    Firefox,
+}
+
+impl StoreBrowser {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Chromium => "chromium",
+            Self::Firefox => "firefox",
+        }
+    }
+
+    fn wxt_name(self) -> &'static str {
+        match self {
+            Self::Chromium => "chrome",
+            Self::Firefox => "firefox",
+        }
+    }
+}
+
+pub fn build_extension(args: &[String]) -> Result<(), String> {
+    use StoreBrowser::*;
+    let browsers: &[StoreBrowser] = match args {
+        [] => &[Chromium, Firefox],
+        [arg] if arg == "chromium" => &[Chromium],
+        [arg] if arg == "firefox" => &[Firefox],
+        _ => return Err("usage: cargo xtask build extension [chromium|firefox]".to_string()),
+    };
     build_wasm_glue()?;
-    // WXT owns both the extension build and ZIP creation.
     let out_dir = super::repo_root().join("target/extension");
     std::fs::create_dir_all(&out_dir).map_err(|e| format!("create target/extension: {e}"))?;
-    for (browser, wxt_browser) in [("chromium", "chrome"), ("firefox", "firefox")] {
-        let source_zip = package_wxt(wxt_browser)?;
-        let zip = out_dir.join(format!("dezoomify-{browser}.zip"));
-        std::fs::copy(&source_zip, &zip).map_err(|e| {
-            format!(
-                "copy WXT package {} to {}: {e}",
-                source_zip.display(),
-                zip.display()
-            )
-        })?;
-        let size = std::fs::metadata(&zip)
-            .map_err(|e| format!("missing package {}: {e}", zip.display()))?
-            .len();
-        if size > EXT_ZIP_FAIL_BYTES {
-            return Err(format!(
-                "store package {} is {size} bytes, over the {EXT_ZIP_FAIL_BYTES}-byte budget; review vendored bytes before shipping",
-                zip.display()
-            ));
-        }
-        println!(
-            "build extension: packaged {} ({} bytes)",
-            zip.display(),
-            size
-        );
+    for &browser in browsers {
+        let zip = out_dir.join(format!("dezoomify-{}.zip", browser.name()));
+        package_store(browser, &zip)?;
+        println!("build extension: packaged {}", zip.display());
     }
+    Ok(())
+}
+
+pub(crate) fn build_store_artifact(browser: StoreBrowser, out: &Path) -> Result<(), String> {
+    build_wasm_glue()?;
+    package_store(browser, out)
+}
+
+fn package_store(browser: StoreBrowser, out: &Path) -> Result<(), String> {
+    let source = package_wxt(browser.wxt_name())?;
+    check_size_budget(&source, EXT_ZIP_FAIL_BYTES, "store package")?;
+    std::fs::copy(&source, out).map_err(|e| {
+        format!(
+            "copy WXT package {} to {}: {e}",
+            source.display(),
+            out.display()
+        )
+    })?;
     Ok(())
 }
 
