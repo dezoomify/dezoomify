@@ -1045,22 +1045,16 @@ export function renderView(
 // Overlays (guidance modal, choosers, consent).
 
 function ModalCard({
-  id,
   title,
   subtitle,
   body,
-  actions,
   hostDocument,
-  showClose = true,
   onClose,
 }: {
-  id?: string;
   title: string;
   subtitle?: string;
   body: ReactNode;
-  actions?: ReactNode;
   hostDocument: Document;
-  showClose?: boolean;
   onClose(): void;
 }) {
   const dialog = useRef<HTMLDivElement>(null);
@@ -1083,7 +1077,6 @@ function ModalCard({
   }, [hostDocument, onClose]);
   return (
     <div
-      id={id}
       ref={dialog}
       tabIndex={-1}
       className="dz-modal-backdrop"
@@ -1096,22 +1089,19 @@ function ModalCard({
           <h2 id="dz-modal-title" className="dz-modal-title">
             {title}
           </h2>
-          {showClose ? (
-            <button
-              type="button"
-              className="dz-btn-ghost dz-btn-icon dz-modal-close"
-              aria-label={t("view.modal.closeDialog")}
-              title={t("view.modal.closeTitle")}
-              onClick={onClose}
-            >
-              <CloseIcon />
-            </button>
-          ) : null}
+          <button
+            type="button"
+            className="dz-btn-ghost dz-btn-icon dz-modal-close"
+            aria-label={t("view.modal.closeDialog")}
+            title={t("view.modal.closeTitle")}
+            onClick={onClose}
+          >
+            <CloseIcon />
+          </button>
         </div>
         <div className="dz-modal-content">
           {subtitle ? <p className="dz-modal-subtitle">{subtitle}</p> : null}
           <div className="dz-modal-body">{body}</div>
-          {actions ? <div className="dz-modal-actions">{actions}</div> : null}
         </div>
       </div>
     </div>
@@ -1183,33 +1173,6 @@ function mountOverlay(
   };
   removeOverlay = remove;
   flushSync(() => root.render(render(close)));
-}
-
-export function openModal(
-  hostDocument: Document,
-  title: string,
-  subtitle: string,
-  content: ReactNode,
-): void {
-  mountOverlay(hostDocument, undefined, (close) => (
-    <ModalCard
-      title={title}
-      subtitle={subtitle}
-      hostDocument={hostDocument}
-      onClose={close}
-      body={<div>{content}</div>}
-      actions={
-        <button
-          type="button"
-          className="dz-btn-tactile dz-modal-ok"
-          style={{ minWidth: "100px" }}
-          onClick={close}
-        >
-          {t("view.modal.ok")}
-        </button>
-      }
-    />
-  ));
 }
 
 // Guidance dialogs.

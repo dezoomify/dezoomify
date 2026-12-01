@@ -79,8 +79,6 @@ export const it = {
   "desktop.batch.cancelled": "Non scaricata",
   "desktop.batch.openNamed": "Apri {title} (immagine {number})",
   "desktop.batch.revealNamed": "Mostra {title} nella cartella (immagine {number})",
-  // Modal chrome (shared view.ts openModal).
-  "view.modal.ok": "Capito",
   "view.modal.closeDialog": "Chiudi la finestra",
   "view.modal.closeTitle": "Chiudi",
   // Desktop-app guidance modal.

@@ -1199,16 +1199,6 @@ abbr[title] {
   place-content: center;
 }
 
-.dz-modal-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 0.75rem;
-  margin-top: 1.75rem;
-  padding-top: 1.25rem;
-  border-top: 1px solid var(--dz-surface-border);
-}
-
 /* Modal Store & Download Buttons */
 .dz-modal-stores {
   display: grid;
@@ -1515,7 +1505,6 @@ abbr[title] {
   }
 }
 
-/* Modal dialog body (shared-ui openModal/confirm). */
 .dz-modal-body {
   display: flex;
   flex-direction: column;
