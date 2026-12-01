@@ -14,10 +14,6 @@
   <body>
     <header class="dz-nav dz-workspace-nav">
       <nav class="dz-site-nav" aria-label="Main navigation">
-        <a href="./index.html" class="dz-brand" aria-label="Dezoomify" title="Online zoomable image save">
-          <img src="./favicon.svg" width="24" height="24" alt="" />
-          <span>Dezoomify</span>
-        </a>
         <div class="dz-product-links">
           <a class="dz-btn-ghost" id="dz-nav-btn-extension" href="./help/browser-extension.html" aria-labelledby="dz-extension-name">
             <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 8h5V6a2 2 0 0 1 4 0v2h5v4h2a2 2 0 0 1 0 4h-2v4h-5v-2a2 2 0 0 0-4 0v2H4z"/></svg>
@@ -42,8 +38,12 @@
       </nav>
     </header>
 
-    <main class="dz-workspace">
+    <main class="dz-workspace" id="workspace" data-loading>
       <div class="dz-workspace-content">
+        <h1 class="dz-entry-brand">
+          <img src="./favicon.svg" width="128" height="128" alt="" />
+          <span class="dz-entry-brand-name"><span>Dezoomify</span></span>
+        </h1>
         <div id="app" role="region" aria-live="polite"></div>
         <div id="preview-region" hidden inert>
           <div class="dz-preview-clip">

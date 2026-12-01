@@ -102,6 +102,7 @@ export interface BrowserApplicationOptions {
   product: "website" | "extension";
   version?: string;
   wasm(): Promise<WasmModule>;
+  idleFocusReady?: Promise<void>;
   capabilities(context: BrowserApplicationContext): BrowserCapabilities;
   history?: { store: HistoryStore; key: string };
   resetToIdle?: boolean;
@@ -476,6 +477,7 @@ export function createBrowserApplication(options: BrowserApplicationOptions) {
       },
       {
         diagnosticsRoot: options.diagnosticsRoot,
+        idleFocusReady: options.idleFocusReady,
         ...(a?.imageChoice
           ? {
               replace: createElement(ImagePicker, {

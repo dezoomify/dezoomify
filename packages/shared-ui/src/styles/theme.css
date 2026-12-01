@@ -9,6 +9,7 @@
   color-scheme: light dark;
   --dz-page-gutter: clamp(0.875rem, 3vw, 2rem);
   --dz-workspace-inset: max(var(--dz-page-gutter), (100% - 58rem) / 2);
+  --dz-entry-max-width: 46rem;
   --dz-divider: color-mix(in srgb, var(--dz-text-secondary) 22%, transparent);
   --dz-workspace-top: clamp(0.875rem, (100dvh - 28rem) * 0.28, 13rem);
   --dz-font-sans: system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -481,7 +482,7 @@ abbr[title] {
 }
 
 .dz-entry-source {
-  width: min(100%, 46rem);
+  inline-size: min(100%, var(--dz-entry-max-width));
   margin-inline: auto;
 }
 

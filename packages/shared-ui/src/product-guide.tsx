@@ -47,6 +47,7 @@ export function ProductGuide({ desktop }: { desktop: boolean }) {
   const id = useId();
   return (
     <section className="dz-welcome" aria-label={t("view.welcome.title")}>
+      {!desktop && <p className="dz-entry-intro">{t("view.welcome.tiles")}</p>}
       <ul>
         {products.map(({ page, name, description, illustration }) => (
           <li key={page}>
