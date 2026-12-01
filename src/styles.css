@@ -22,3 +22,7 @@
 .dz-legacy-notice p {
   margin: 0;
 }
+
+body:has(.dz-workspace [data-view-phase="failed"]) .dz-legacy-notice {
+  inset-block-end: calc(var(--dz-workspace-gap) + var(--dz-control-size) + var(--dz-space-3));
+}

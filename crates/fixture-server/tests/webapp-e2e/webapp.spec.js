@@ -420,7 +420,9 @@ test("mobile discovery failure suggests the extension before offering a diagnost
   const notice = page.getByRole("complementary", { name: "Looking for the old Dezoomify?" });
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   const diagnostics = await toggle.boundingBox();
-  expect((await notice.boundingBox()).y).toBeGreaterThanOrEqual(diagnostics.y + diagnostics.height);
+  expect(diagnostics.y + diagnostics.height).toBeGreaterThan(600);
+  const popup = await notice.boundingBox();
+  expect(popup.y + popup.height).toBeLessThan(diagnostics.y);
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await expect(page.locator("#dz-job-diagnostics")).toBeHidden();
   await expect(save).toBeVisible();

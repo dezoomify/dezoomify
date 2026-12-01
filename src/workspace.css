@@ -67,10 +67,6 @@
   .dz-site-nav a.dz-btn-ghost {
     padding-inline: var(--dz-space-1);
   }
-
-  .dz-workspace-content:has([data-view-phase="failed"]) {
-    flex: none;
-  }
 }
 
 .dz-workspace {
@@ -103,11 +99,6 @@ body:has(.dz-workspace :is([data-view-phase="idle"], .dz-centered-card)) {
   margin-block: var(--dz-workspace-gap);
 }
 
-/* Leave room to scroll past the fixed legacy notice. */
-.dz-workspace:has([data-view-phase="failed"]) {
-  margin-block-end: 7rem;
-}
-
 .dz-workspace-content {
   display: flex;
   flex: 1 0 auto;
@@ -116,6 +107,12 @@ body:has(.dz-workspace :is([data-view-phase="idle"], .dz-centered-card)) {
 
 .dz-workspace-content:has(.dz-centered-card) {
   justify-content: center;
+
+  @media (max-width: 36rem) {
+    &:has([data-view-phase="failed"]) {
+      justify-content: start;
+    }
+  }
 }
 
 .dz-workspace:has(.dz-centered-card) #workspace-diagnostics > .dz-details {
