@@ -206,6 +206,13 @@ export const it = {
     "Salva immagini più grandi direttamente dal sito di origine con la tua connessione internet.",
   "view.fail.helpTitle": "Aiuto per trovare un’immagine",
   "view.fail.reportBug": "Segnala un problema su GitHub",
+  "view.fail.tryExtension": "Prova l’estensione del browser",
+  "view.fail.extensionLivePage":
+    "L’estensione può trovare immagini che compaiono solo dopo il caricamento della pagina. Apri la pagina originale e avvia Dezoomify da lì.",
+  "view.fail.reportAfterExtension":
+    "Se anche l’estensione non trova l’immagine, inviaci l’indirizzo della pagina e la diagnostica.",
+  "view.fail.reportPageDesc":
+    "Inviaci l’indirizzo della pagina e la diagnostica per aiutarci a capire il problema.",
   "view.fail.retry": "Riprova",
   "view.fail.canvasAllocation":
     "Questa immagine è troppo grande per questa scheda del browser. Prova l’applicazione desktop per salvare un’immagine più grande.",
@@ -298,10 +305,8 @@ export const it = {
     "L’elaborazione di questa immagine ha superato il limite di memoria. Prova una dimensione più piccola e scaricala di nuovo.",
   "desktop.tile.failed":
     "Impossibile recuperare un tassello da {host}. Controlla l’immagine originale e riprova.",
-  "view.discovery.none":
-    "Nessuna immagine zoomabile trovata a questo indirizzo. Prova una pagina con un visualizzatore o l’estensione del browser.",
-  "view.discovery.noneExtension":
-    "Nessuna immagine zoomabile trovata su questa pagina. Segnala un problema con la diagnostica o segui la guida per trovare l’indirizzo dell’immagine.",
+  "view.discovery.none": "Nessuna immagine zoomabile trovata a questo indirizzo.",
+  "view.discovery.noneExtension": "Nessuna immagine zoomabile trovata su questa pagina.",
   "desktop.plan.none":
     "Questa immagine non ha dimensioni utili da salvare da {host}. Prova un’altra immagine o una Larghezza max minore.",
   "desktop.transport.stalled":

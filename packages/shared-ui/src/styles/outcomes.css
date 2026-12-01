@@ -69,7 +69,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  .dz-outcome-actions .dz-btn-tactile {
+  :is(.dz-outcome-actions, .dz-error-section) .dz-btn-tactile {
     --dz-btn-gradient: var(--dz-text-primary);
     --dz-btn-hover-gradient: #fff9f2;
     --dz-btn-text: var(--dz-page-bg);
@@ -150,9 +150,82 @@
 }
 
 .dz-failure-help {
-  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--dz-control-size);
   margin: 0;
   font-size: 0.875rem;
+}
+
+.dz-error-section {
+  gap: var(--dz-space-4);
+}
+
+.dz-failure-intro,
+.dz-discovery-recovery,
+.dz-recovery-step {
+  display: grid;
+  gap: var(--dz-space-3);
+}
+
+.dz-failure-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--dz-space-3);
+}
+
+.dz-failure-heading .dz-outcome-title {
+  margin: 0;
+  font-size: clamp(1.5rem, 5cqi, 2.5rem);
+}
+
+.dz-failure-heading .dz-outcome-mark {
+  --dz-tile-size: 0.5rem;
+  flex: none;
+  inline-size: auto;
+  min-inline-size: 2.5rem;
+  min-block-size: 2.5rem;
+  padding: var(--dz-space-1);
+}
+
+.dz-failure-heading .dz-outcome-symbol {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+}
+
+.dz-failure-heading .dz-outcome-code {
+  inline-size: 2.75rem;
+}
+
+.dz-discovery-recovery {
+  padding: var(--dz-space-3);
+  border: 1px solid var(--dz-divider);
+  border-radius: var(--dz-radius);
+  background: var(--dz-btn-secondary-bg);
+}
+
+.dz-recovery-step p {
+  margin: 0;
+  color: var(--dz-text-secondary);
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+
+.dz-recovery-step + .dz-recovery-step {
+  padding-block-start: var(--dz-space-3);
+  border-block-start: 1px solid var(--dz-divider);
+}
+
+.dz-failure-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--dz-space-1) var(--dz-space-3);
+}
+
+.dz-failure-links:empty {
+  display: none;
 }
 
 .dz-outcome-recovery {
@@ -175,6 +248,16 @@
 }
 
 @container outcome (min-width: 34rem) {
+  .dz-discovery-recovery {
+    padding: var(--dz-space-4);
+  }
+
+  .dz-recovery-step {
+    grid-template-columns: minmax(0, 1fr) 42%;
+    align-items: center;
+    gap: var(--dz-space-4);
+  }
+
   .dz-outcome-main {
     grid-template-columns: clamp(8.5rem, 27cqi, 15rem) minmax(0, 1fr);
   }

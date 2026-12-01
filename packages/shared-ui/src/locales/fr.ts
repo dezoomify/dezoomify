@@ -204,6 +204,13 @@ export const fr = {
     "Enregistrez de plus grandes images directement depuis le site d’origine avec votre propre connexion internet.",
   "view.fail.helpTitle": "Aide pour trouver une image",
   "view.fail.reportBug": "Signaler un bogue sur GitHub",
+  "view.fail.tryExtension": "Essayer l’extension de navigateur",
+  "view.fail.extensionLivePage":
+    "L’extension peut trouver des images qui n’apparaissent qu’après le chargement de la page. Ouvrez la page d’origine et lancez Dezoomify sur celle-ci.",
+  "view.fail.reportAfterExtension":
+    "Si l’extension ne trouve pas l’image, envoyez-nous l’adresse de la page et les diagnostics.",
+  "view.fail.reportPageDesc":
+    "Envoyez-nous l’adresse de la page et les diagnostics pour que nous puissions examiner le problème.",
   "view.fail.retry": "Réessayer",
   "view.fail.canvasAllocation":
     "Cette image est trop grande pour cet onglet. Essayez l’application de bureau pour enregistrer une image plus grande.",
@@ -297,10 +304,8 @@ export const fr = {
     "Le traitement de cette image a dépassé la limite de mémoire. Essayez une taille d’image plus petite et relancez le téléchargement.",
   "desktop.tile.failed":
     "Impossible de récupérer une tuile depuis {host}. Vérifiez l’image source et réessayez.",
-  "view.discovery.none":
-    "Aucune image zoomable trouvée à cette adresse. Essayez une page avec un visualiseur, ou essayez l’extension.",
-  "view.discovery.noneExtension":
-    "Aucune image zoomable trouvée sur cette page. Signalez un bogue avec les diagnostics, ou suivez le guide pour trouver l’adresse de l’image.",
+  "view.discovery.none": "Aucune image zoomable trouvée à cette adresse.",
+  "view.discovery.noneExtension": "Aucune image zoomable trouvée sur cette page.",
   "desktop.plan.none":
     "Cette image n’a aucune taille utilisable à enregistrer depuis {host}. Essayez une autre image ou une Largeur max plus petite.",
   "desktop.transport.stalled":
