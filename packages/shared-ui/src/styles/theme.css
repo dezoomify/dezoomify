@@ -1,6 +1,7 @@
 @import "./controls.css";
 @import "./diagnostics.css";
 @import "./history.css";
+@import "./image-picker.css";
 @import "./motion.css";
 @import "./workspace-layout.css";
 @import "./outcomes.css";
@@ -21,7 +22,6 @@
     radial-gradient(circle, rgb(96 70 48 / 9%) 0.5px, transparent 0.8px) 0 0 / 4px 4px,
     linear-gradient(165deg, #fbf7f1, var(--dz-page-bg) 78%, #ece3d8) no-repeat;
   --dz-surface-gradient: linear-gradient(180deg, #fcf4f4, #f7eded);
-  --dz-list-row-gradient: linear-gradient(180deg, #fcf8f8, #f8f0f0);
   --dz-surface-border: #a19797;
   --dz-top-highlight: inset 0 1px rgba(255, 255, 255, 0.65);
   --dz-recess-bg: #f8f2eb;
@@ -87,7 +87,6 @@
     --dz-page-bg: #181615;
     --dz-page-finish: none;
     --dz-surface-gradient: linear-gradient(180deg, #292623, #201d1b);
-    --dz-list-row-gradient: var(--dz-surface-gradient);
     --dz-surface-border: #3f3935;
     --dz-top-highlight: inset 0 1px rgba(255, 255, 255, 0.075);
     --dz-recess-bg: #151312;
@@ -1453,96 +1452,6 @@ abbr[title] {
   gap: var(--dz-space-3);
   width: 100%;
   min-width: 0;
-}
-
-/* Image catalog selection. */
-.dz-image-picker {
-  text-align: left;
-  min-width: 0;
-}
-
-/* The heading receives focus to announce a new catalog, without a control outline. */
-#dz-image-picker-title:focus {
-  outline: none;
-  box-shadow: none;
-}
-
-.dz-image-catalog-count {
-  color: var(--dz-text-secondary);
-  font-size: 0.85rem;
-}
-
-.dz-image-list {
-  list-style: none;
-  padding: 0;
-  margin: 1.5rem 0;
-}
-
-.dz-image-row {
-  display: flex;
-  gap: 1.25rem;
-  padding: 1.25rem;
-  border: 1px solid var(--dz-divider);
-  border-radius: var(--dz-radius-large);
-  background: var(--dz-list-row-gradient);
-  box-shadow: var(--dz-top-highlight);
-}
-
-.dz-image-row + .dz-image-row {
-  margin-block-start: var(--dz-space-2);
-}
-
-.dz-image-thumbnail {
-  width: 160px;
-  height: 160px;
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--dz-text-muted);
-  font-size: 0.85rem;
-  text-align: center;
-  background: var(--dz-recess-bg);
-  border: 1px solid var(--dz-surface-border);
-  border-radius: var(--dz-radius);
-  padding: var(--dz-space-1);
-  box-shadow: var(--dz-recess-shadow);
-}
-
-.dz-image-thumbnail img {
-  max-width: 100%;
-  max-height: 100%;
-  object-fit: contain;
-}
-
-.dz-image-description {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.65rem;
-}
-
-.dz-image-description h3 {
-  margin: 0;
-}
-
-.dz-image-url {
-  overflow-wrap: anywhere;
-  font-family: var(--dz-font-mono);
-  font-size: 0.8rem;
-  user-select: text;
-}
-
-.dz-image-size {
-  color: var(--dz-text-secondary);
-  font-size: 0.9rem;
-}
-
-@media (max-width: 480px) {
-  .dz-image-row {
-    flex-direction: column;
-  }
 }
 
 /* Modal dialog body (shared-ui openModal/confirm). */
