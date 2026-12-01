@@ -203,16 +203,15 @@ const app = createBrowserApplication({
           !["discovery-failed", "malformed-metadata", "no-image-found"].includes(error.kind)
         )
           return undefined;
-        const image = await source?.loadedImage(context.signal);
-        const url = image?.url ?? (await source?.imageDownloadLink(context.signal));
-        if (!url) return undefined;
+        const image = await source?.originalImage(context.signal);
+        if (!image) return undefined;
         context.diagnostics.record("warn", "discovery-fallback", error);
-        context.diagnostics.record("info", "source-image", { url, ...image });
-        downloadId = await saveExtensionUrl(downloads, url, undefined, context.signal);
+        context.diagnostics.record("info", "source-image", { ...image });
+        downloadId = await saveExtensionUrl(downloads, image.url, undefined, context.signal);
         context.view.outputKey = String(downloadId);
         context.view.discoveryFallback = error;
         return {
-          canvas: image ? { width: image.width, height: image.height } : undefined,
+          canvas: "width" in image ? { width: image.width, height: image.height } : undefined,
           disposition: "browser-save-initiated",
         };
       },

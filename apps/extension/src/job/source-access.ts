@@ -24,7 +24,7 @@ import type {
 } from "@dezoomify/wasm-bindings";
 import type { PublicPath, WxtBrowser } from "wxt/browser";
 import { transportError } from "../runtime/fetch.ts";
-import { findImageDownloadLink, findLoadedImage, type LoadedImage } from "./loaded-image.ts";
+import { findOriginalImage, type LoadedImage } from "./loaded-image.ts";
 import {
   isHandle,
   isRecord,
@@ -129,6 +129,14 @@ function validImage(value: unknown): value is LoadedImage | undefined {
       Number.isSafeInteger(value.height) &&
       value.height > 0)
   );
+}
+
+function originalFromReply({ image, url }: { image?: unknown; url?: unknown }) {
+  if (!validImage(image)) throw transportError("bad-url", "invalid loaded image result");
+  if (image || url === undefined) return image;
+  if (typeof url !== "string" || url.length > MAX_URL_LENGTH || !isPublicHttpUrl(url))
+    throw transportError("bad-url", "invalid image download link");
+  return { url };
 }
 
 function validFetchResult(value: unknown, expectedUrl: string): value is FetchResult {
@@ -858,18 +866,7 @@ export function createSourceAccess(
 
   return {
     scan,
-    loadedImage,
-    async imageDownloadLink(signal: AbortSignal) {
-      const reply = await inject({ func: findImageDownloadLink, args: [] }, signal);
-      if (
-        reply.url !== undefined &&
-        (typeof reply.url !== "string" ||
-          reply.url.length > MAX_URL_LENGTH ||
-          !isPublicHttpUrl(reply.url))
-      )
-        throw transportError("bad-url", "invalid image download link");
-      return reply.url;
-    },
+    originalImage,
     observations,
     fetch,
     loadViewerTile,
@@ -886,18 +883,16 @@ export function createSourceAccess(
     },
   };
 
-  /** Revalidate contributing documents before selecting a viewer original or
-   * the source page's current large DOM image. Never use a navigated frame's URL. */
-  function loadedImage(signal: AbortSignal) {
+  /** Revalidate contributing frames before using their viewer originals. */
+  function originalImage(signal: AbortSignal) {
     return bounded(async (owned) => {
       const images: LoadedImage[] = [];
       for (const { frame, images: candidates } of singleImageFrames.values()) {
         if (!candidates.length) continue;
         images.push(...(await liveImages(frame, candidates, owned)));
       }
-      const reply = await injectUnchecked({ func: findLoadedImage, args: [images] }, owned);
-      if (!validImage(reply.image)) throw transportError("bad-url", "invalid loaded image result");
-      return reply.image;
+      const reply = await injectUnchecked({ func: findOriginalImage, args: [images] }, owned);
+      return originalFromReply(reply);
     }, signal);
   }
 
