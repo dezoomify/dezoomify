@@ -1,9 +1,7 @@
 name: website-deploy
-# GitHub Actions builds the entire website into dist/ via scripts/
-# build-site.mjs: the legacy site (vendored under legacy/) at /legacy/ and the
-# Vite+React app at /. It uploads dist/ to the existing Cloudflare Pages project
-# (dezoomify) with wrangler; the project's automatic git deployments are
-# disabled, so this workflow is the only publisher (see docs/development.md).
+# GitHub Actions builds the website into dist/ with scripts/build-site.mjs.
+# It uploads dist/ to the dezoomify Cloudflare Pages project with Wrangler.
+# Automatic Git deployments in Cloudflare are disabled.
 # Pushes to main are production deployments; same-repository pull requests
 # get stable PR-number preview aliases; merge groups get commit-specific previews.
 # Nothing generated is committed.
@@ -76,7 +74,7 @@ jobs:
             --branch "$DEPLOY_BRANCH" \
             --commit-hash "$DEPLOY_COMMIT" \
             --commit-message "deploy $DEPLOY_COMMIT"
-      - name: Verify the deployment serves both apps and no repository files
+      - name: Verify the website deployment and archive redirects
         if: steps.creds.outputs.ready == 'true'
         run: |
           set -u
@@ -108,15 +106,22 @@ jobs:
           }
           delay=10
           for i in $(seq 1 15); do
-            # /legacy/ is the legacy site: the dezoomify-web app, served verbatim.
-            legacy=$(curl -sS -o /tmp/legacy.html -w "%{http_code}" --max-time 20 "https://${{ env.SITE_HOST }}/legacy/" || true)
+            archive="https://dezoomify-legacy.ophir.dev"
+            legacy_redirects=ok
+            for entry in '/legacy|/' '/legacy/|/' '/legacy/index.html|/' '/legacy/zoommanager.js?v=a%2Fb|/zoommanager.js?v=a%2Fb'; do
+              legacy_redirect=$(curl -o /dev/null -w "%{http_code} %{redirect_url}" --max-time 20 \
+                "https://${{ env.SITE_HOST }}${entry%%|*}" || true)
+              if [ "$legacy_redirect" != "301 ${archive}${entry#*|}" ]; then
+                legacy_redirects=failed
+                echo "unexpected redirect for ${entry%%|*}: $legacy_redirect"
+              fi
+            done
             # / is the new app: honest gate on HTTP 200 plus real app
             # markers (input, entry), not just the word Dezoomify.
             app=$(curl -sS -o /tmp/app.html -w "%{http_code}" --max-time 20 "https://${{ env.SITE_HOST }}/" || true)
             beta_redirect=$(curl -o /dev/null -w "%{http_code} %{redirect_url}" --max-time 20 "https://${{ env.SITE_HOST }}/beta" || true)
             beta_slash_redirect=$(curl -o /dev/null -w "%{http_code} %{redirect_url}" --max-time 20 "https://${{ env.SITE_HOST }}/beta/" || true)
             beta_help_redirect=$(curl -o /dev/null -w "%{http_code} %{redirect_url}" --max-time 20 "https://${{ env.SITE_HOST }}/beta/help/" || true)
-            legacy_js=$(curl -o /dev/null -w "%{http_code} %{content_type}" --max-time 20 "https://${{ env.SITE_HOST }}/legacy/zoommanager.js" || true)
             # Vite emits a hashed entry bundle; read its path from the built
             # HTML and probe that exact asset.
             main_asset=$(grep -oE '/assets/index-[A-Za-z0-9_-]+\.js' dist/index.html | head -1)
@@ -129,10 +134,7 @@ jobs:
               "https://${{ env.SITE_HOST }}${wasm_js_asset}" || true)
             wasm_bin=$(curl -sS -o /dev/null -w "%{http_code} %{content_type}" --max-time 20 \
               "https://${{ env.SITE_HOST }}${wasm_bin_asset}" || true)
-            # Both proxy functions must be bound: the new app's metadata relay
-            # answers a blocked loopback target itself (403), and the legacy
-            # proxy answers a missing url parameter itself (400); a static
-            # 405 or a 200 HTML fallback means the route is not live.
+            # The metadata relay answers a blocked loopback target itself (403).
             proxy=$(curl -sS -o /tmp/proxy.json -w "%{http_code}" --max-time 20 \
               -H 'Content-Type: application/json' \
               -d '{"targetUrl":"http://127.0.0.1/x.json","protocolVersion":1}' \
@@ -153,28 +155,25 @@ jobs:
             if grep -qx '# Dezoomify' <<<"$readme"; then repo_files_served=1; fi
             if [ "$cargo_toml_ct" = "application/toml" ]; then repo_files_served=1; fi
             served_app_hash="$(normalize_app /tmp/app.html 2>/dev/null | sha256sum | cut -d' ' -f1 || true)"
-            if [ "$legacy" = "200" ] \
-              && grep -q "rendering-canvas" /tmp/legacy.html \
-              && grep -q "zoommanager.js" /tmp/legacy.html \
+            if [ "$legacy_redirects" = "ok" ] \
               && [ "$app" = "200" ] \
               && [ "$beta_redirect" = "301 https://${{ env.SITE_HOST }}/" ] \
               && [ "$beta_slash_redirect" = "301 https://${{ env.SITE_HOST }}/" ] \
               && [ "$beta_help_redirect" = "301 https://${{ env.SITE_HOST }}/help/" ] \
-              && case "$legacy_js" in "200 application/javascript"*|"200 text/javascript"*) ;; *) false;; esac \
               && [ "$served_app_hash" = "$expected_app_hash" ] \
               && grep -q "dz-url-input\|id=\"app\"" /tmp/app.html \
               && grep -q "$main_asset" /tmp/app.html \
               && [ "$main_js" = "200" ] \
-              && [ "$proxy" = "403" ] && [ "$legacy_proxy" = "400" ] \
+              && [ "$proxy" = "403" ] && [ "$legacy_proxy" = "404" ] \
                && case "$wasm_js" in "200 application/javascript"*|"200 text/javascript"*) ;; *) false;; esac \
                && case "$wasm_bin" in "200 application/wasm"*) ;; *) false;; esac \
               && [ "$help" = "200" ] && grep -q "dz-help-topics" /tmp/help.html \
               && [ "$repo_files_served" = "0" ] \
               && ! grep -q "14 of 28" /tmp/app.html; then
-              echo "deployment live: legacy=$legacy app=$app main_asset=$main_asset main_js=$main_js proxy=$proxy legacy_proxy=$legacy_proxy wasm_js=$wasm_js wasm_bin=$wasm_bin help=$help repo_files_served=$repo_files_served app_hash=$served_app_hash"
+              echo "deployment live: legacy_redirects=$legacy_redirects app=$app main_asset=$main_asset main_js=$main_js proxy=$proxy legacy_proxy=$legacy_proxy wasm_js=$wasm_js wasm_bin=$wasm_bin help=$help repo_files_served=$repo_files_served app_hash=$served_app_hash"
               exit 0
             fi
-            echo "attempt $i: legacy=$legacy legacy_js=$legacy_js app=$app beta_redirect=$beta_redirect beta_slash_redirect=$beta_slash_redirect beta_help_redirect=$beta_help_redirect main_asset=$main_asset main_js=$main_js proxy=$proxy legacy_proxy=$legacy_proxy wasm_js=$wasm_js wasm_bin=$wasm_bin help=$help repo_files_served=$repo_files_served app_hash=${served_app_hash:-none} (want $expected_app_hash); retrying in ${delay}s"
+            echo "attempt $i: legacy_redirects=$legacy_redirects app=$app beta_redirect=$beta_redirect beta_slash_redirect=$beta_slash_redirect beta_help_redirect=$beta_help_redirect main_asset=$main_asset main_js=$main_js proxy=$proxy legacy_proxy=$legacy_proxy wasm_js=$wasm_js wasm_bin=$wasm_bin help=$help repo_files_served=$repo_files_served app_hash=${served_app_hash:-none} (want $expected_app_hash); retrying in ${delay}s"
             sleep "$delay"
             delay=$(( delay * 2 > 60 ? 60 : delay * 2 ))
           done

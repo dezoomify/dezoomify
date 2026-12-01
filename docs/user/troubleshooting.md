@@ -72,6 +72,9 @@ Use the GitHub link on the failure screen or beside **Diagnostics**.
 Copy or save the full report from **Diagnostics** if the draft asks for it.
 Add a screenshot if it helps explain what happened.
 
+If an image worked in the [archived Dezoomify website](https://dezoomify-legacy.ophir.dev/),
+mention that in your report.
+
 ## Next steps
 
 - [Find the image address](./finding-the-image-address.md)

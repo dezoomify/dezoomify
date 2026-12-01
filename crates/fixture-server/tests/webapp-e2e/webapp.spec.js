@@ -108,9 +108,8 @@ test("website saves a no-CORS ZIF URL through real public-data relay policies", 
   }
 });
 
-test("the website and legacy notices link to each other and dismiss for the current page", async ({ page }) => {
-  const errors = [];
-  page.on("pageerror", (error) => errors.push(error.message));
+test("the archive is linked from help and the mobile navigation works in French", async ({ page }) => {
+  const archive = "https://dezoomify-legacy.ophir.dev/";
   await page.addInitScript(() => {
     Object.defineProperty(navigator, "languages", { get: () => ["fr-FR"] });
   });
@@ -121,31 +120,8 @@ test("the website and legacy notices link to each other and dismiss for the curr
   for (const name of ["Extension de navigateur", "Application de bureau", "Aide", "Faire un don"]) {
     await expect(nav.getByRole("link", { name, exact: true })).toBeInViewport({ ratio: 1 });
   }
-  const notice = page.getByRole("complementary", { name: "Vous cherchez l’ancien Dezoomify ?" });
-  await expect(notice).toBeInViewport({ ratio: 1 });
-  await notice.getByRole("link", { name: "Ouvrir l’ancienne version" }).click();
-  await expect(page).toHaveURL(`${ADDR}/legacy/`);
-  await expect(page.locator("#url")).toBeVisible();
-  const warning = page.getByRole("complementary", { name: "Legacy Dezoomify is going away" });
-  await expect(warning).toBeVisible();
-  await expect(warning.getByRole("link", { name: "new version" })).toHaveAttribute("href", "/");
-  await expect(warning.getByRole("link", { name: "report it on GitHub" })).toHaveAttribute(
-    "href", "https://github.com/dezoomify/dezoomify/issues/new?template=1_bug_report.md",
-  );
-  await warning.getByRole("button", { name: "Close", exact: true }).click();
-  await expect(warning).toBeHidden();
-  assert.deepEqual(errors, [], "legacy scripts still initialize from the relocated directory");
-  await page.goto(`${ADDR}/`);
-  await expect(page.getByRole("region", { name: /Comment fonctionne Dezoomify/ }))
-    .toHaveCSS("opacity", "1");
-  const layout = () => page.getByRole("main").evaluate((workspace) => ({
-    height: workspace.getBoundingClientRect().height,
-    scrollHeight: document.documentElement.scrollHeight,
-  }));
-  const withNotice = await layout();
-  await notice.getByRole("button", { name: "Fermer", exact: true }).click();
-  await expect(notice).toBeHidden();
-  expect(await layout()).toEqual(withNotice);
+  await expect(page.locator('a[href^="https://dezoomify-legacy.ophir.dev"], a[href^="/legacy"]'))
+    .toHaveCount(0);
   await more.focus();
   await page.keyboard.press("Enter");
   const faq = page.getByRole("link", { name: "Questions fréquentes" });
@@ -154,8 +130,11 @@ test("the website and legacy notices link to each other and dismiss for the curr
   await expect(faq).toBeHidden();
   await expect(more).toBeFocused();
   await expect(page.locator("#dz-url-input")).toBeVisible();
-  await page.reload();
-  await expect(notice).toBeVisible();
+  for (const topic of ["website", "troubleshooting"]) {
+    await page.goto(`${ADDR}/help/${topic}.html`);
+    await expect(page.getByRole("link", { name: /archived Dezoomify website/i }))
+      .toHaveAttribute("href", archive);
+  }
 });
 
 for (const [locale, width, moreName] of [["de", 320, "Weitere Links"], ["it", 801, "Altri link"]]) {
@@ -350,8 +329,6 @@ test("discovery centers one status and shows a source address that fits", async 
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.setViewportSize({ width: 1100, height: 900 });
     await page.goto(ADDR + "/");
-    const dismiss = page.locator("#dz-legacy-notice-close");
-    if (await dismiss.isVisible()) await dismiss.click();
     await page.locator("#dz-url-input").fill(source);
     await page.getByRole("button", { name: /find image/i }).click();
     const status = page.locator(".dz-job-section").getByRole("status");
@@ -389,7 +366,6 @@ test("direct acquisition shows its preview while tile responses are held", async
       route.continue();
     });
     await page.goto(ADDR + "/", { waitUntil: "networkidle" });
-    await page.locator("#dz-legacy-notice-close").click();
     const input = page.locator("#dz-url-input");
     await expect(input).toBeVisible();
     const url = `${ADDR}/fetch?url=https://fixtures.test/cli/pyramid.dzi&fields=${"x".repeat(2500)}%2B`;
@@ -479,12 +455,9 @@ test("mobile discovery failure suggests the extension before offering a diagnost
 
   const toggle = page.getByRole("button", { name: "Diagnostics", exact: true });
   const save = page.getByRole("button", { name: "Save diagnostic report" });
-  const notice = page.getByRole("complementary", { name: "Looking for the old Dezoomify?" });
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   const diagnostics = await toggle.boundingBox();
   expect(diagnostics.y + diagnostics.height).toBeGreaterThan(600);
-  const popup = await notice.boundingBox();
-  expect(popup.y + popup.height).toBeLessThan(diagnostics.y);
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await expect(page.locator("#dz-job-diagnostics")).toBeHidden();
   await expect(save).toBeVisible();
@@ -497,13 +470,8 @@ test("mobile discovery failure suggests the extension before offering a diagnost
 
   await page.setViewportSize({ width: 320, height: 420 });
   await page.evaluate(() => window.scrollTo(0, 0));
-  const overlay = await notice.boundingBox();
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
-  expect(await notice.boundingBox()).toEqual(overlay);
-  const scrolled = await toggle.boundingBox();
-  await notice.getByRole("button", { name: "Close", exact: true }).click();
-  expect(await toggle.boundingBox()).toEqual(scrolled);
   await startOver.click();
   await input.fill("view-source:https://www.britishmuseum.org/collection/example");
   await page.getByRole("button", { name: /find image/i }).click();

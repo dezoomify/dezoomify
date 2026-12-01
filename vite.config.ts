@@ -2,7 +2,6 @@ import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
-// The website serves /; scripts/build-site.mjs adds the legacy app at /legacy/.
 export default defineConfig({
   base: "/",
   plugins: [react()],
