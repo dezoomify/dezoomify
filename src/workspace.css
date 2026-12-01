@@ -70,6 +70,10 @@
   .dz-site-nav a.dz-btn-ghost {
     padding-inline: var(--dz-space-1);
   }
+
+  .dz-workspace-content:has([data-view-phase="failed"]) {
+    flex: none;
+  }
 }
 
 .dz-workspace {
@@ -110,20 +114,6 @@ body:has(.dz-workspace :is([data-view-phase="idle"], .dz-centered-card)) {
 
 .dz-workspace-content:has(.dz-centered-card) {
   justify-content: center;
-}
-
-.dz-workspace:has(.dz-error-section) {
-  margin-inline: max(var(--dz-page-gutter), (100% - 42rem) / 2);
-}
-
-.dz-workspace-content:has(.dz-error-section) {
-  flex: none;
-}
-
-body:has(.dz-workspace .dz-error-section) .dz-legacy-notice {
-  position: static;
-  align-self: end;
-  margin: 0 var(--dz-page-gutter) var(--dz-space-4);
 }
 
 #workspace-diagnostics:empty {

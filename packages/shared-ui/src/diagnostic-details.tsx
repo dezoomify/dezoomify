@@ -86,13 +86,11 @@ export function DiagnosticDetails({
   report,
   callbacks,
   error,
-  failed,
   hideIssueLink,
 }: {
   report: DiagnosticReport;
   callbacks: ViewCallbacks;
   error?: JobError;
-  failed?: boolean;
   hideIssueLink?: boolean;
 }) {
   const contentId = useId();
@@ -149,7 +147,7 @@ export function DiagnosticDetails({
         ) : null}
         {!hideIssueLink && (
           <a
-            className={failed ? "dz-btn-secondary dz-diagnostic-report--error" : "dz-btn-ghost"}
+            className="dz-btn-ghost"
             aria-label={t("view.fail.reportBug")}
             title={t("view.fail.reportBug")}
             href={diagnosticIssueUrl(shown, error)}

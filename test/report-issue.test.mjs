@@ -115,7 +115,6 @@ test("save and report use the full diagnostics without opening the log", async (
     root.render(
       createElement(DiagnosticDetails, {
         report: report(),
-        failed: true,
         callbacks: {
           onLoadDiagnostics: async () => full,
           onSaveDiagnostics: (value) => {

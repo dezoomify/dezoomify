@@ -279,16 +279,10 @@ const en = {
   "view.display.guidance": "Right-click the image and try Save Image As.",
   // Failure section.
   "view.fail.title": "Download failed",
-  "view.fail.deskDescLimits":
-    "Save larger images directly from the source site using your own internet connection.",
+  "view.fail.tryExtension": "Try the browser extension",
+  "view.fail.reportAfterExtension": "Still no image? Report on GitHub",
   "view.fail.helpTitle": "Help finding an image",
   "view.fail.reportBug": "Report a bug on GitHub",
-  "view.fail.tryExtension": "Try the browser extension",
-  "view.fail.extensionLivePage":
-    "The extension can find images that only appear after the page loads. Open the original page and run Dezoomify there.",
-  "view.fail.reportAfterExtension":
-    "If the extension still can’t find the image, send us the page address and diagnostics.",
-  "view.fail.reportPageDesc": "Send the page address and diagnostics so we can investigate.",
   "view.fail.retry": "Try again",
   // Browser canvas failure family (allocation, 2D context):
   // the desktop app is the recovery, so every message names it.
@@ -387,7 +381,8 @@ const en = {
     "This image ({dims}) is too large for {format}, which allows at most {maxSide} pixels per side. Save it as PNG instead. From {host}.",
   "desktop.tile.failed":
     "Could not retrieve a tile from {host}. Check the source image and try again.",
-  "view.discovery.none": "No zoomable image was found at this address.",
+  "view.discovery.none":
+    "No zoomable image was found at this address. The extension can search the page after it loads.",
   "view.discovery.noneExtension": "No zoomable image was found on this page.",
   "desktop.plan.none":
     "This image has no usable size to save from {host}. Try a different image or a smaller Max width.",

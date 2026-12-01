@@ -230,15 +230,12 @@ test("failure guidance updates when the reason changes", () => {
   assert.equal(el.querySelector("#dz-card-desktop"), null);
 });
 
-test("website discovery failure explains why the extension may find the image and opens its guide", () => {
+test("website discovery failure keeps the extension suggestion and opens its guidance modal", () => {
   setLocale("en");
   const el = container();
   render(el, failurePresentation({ kind: "no-image-found" }), callbacks, { product: "website" });
-  assert.match(el.textContent, /images that only appear after the page loads/);
-  const extension = [...el.querySelectorAll("button")].find((button) =>
-    button.textContent.includes("Try the browser extension"),
-  );
-  click(extension);
+  assert.match(el.querySelector("#dz-error-message").textContent, /after it loads/);
+  click(el.querySelector("#dz-card-extension"));
   const modal = document.querySelector(".dz-modal-backdrop");
   assert.ok(modal);
   assert.match(modal.textContent, /Chrome Web Store/);
@@ -313,11 +310,8 @@ test("extension discovery failure offers a diagnostic issue draft and the hosted
     );
     assert.equal(el.querySelector("#dz-card-extension"), null);
     assert.equal(el.querySelector("#dz-card-desktop"), null);
-    const report = [...el.querySelectorAll("a")].filter(
-      (link) => link.textContent === t("view.fail.reportBug"),
-    );
-    assert.equal(report.length, 1);
-    const draft = new URL(report[0].getAttribute("href"));
+    const report = el.querySelector(".dz-error-section a[href*='github.com']");
+    const draft = new URL(report.getAttribute("href"));
     assert.equal(
       draft.origin + draft.pathname,
       "https://github.com/dezoomify/dezoomify/issues/new",

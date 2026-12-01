@@ -7,9 +7,9 @@ Find the symptom below and try its next step.
 ## No image found
 
 Use the address of the page showing the image. Try the
-[extension](./browser-extension.md) after the viewer has loaded. If it still
-can’t find the image, choose **Report a bug on GitHub** on the failure screen.
-You can also [find the description address](./finding-the-image-address.md) manually.
+[extension](./browser-extension.md) after the viewer has loaded.
+If it still can’t find the image, use the GitHub link on the failure screen
+or [find the description address](./finding-the-image-address.md) manually.
 
 ## Forbidden or unauthorized errors
 
@@ -68,7 +68,7 @@ options in `dezoomify --help`. Changing apps does not remove the site's limit.
 
 ## Still stuck?
 
-Choose **Report a bug on GitHub** on the failure screen or beside **Diagnostics**.
+Use the GitHub link on the failure screen or beside **Diagnostics**.
 Copy or save the full report from **Diagnostics** if the draft asks for it.
 Add a screenshot if it helps explain what happened.
 

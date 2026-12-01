@@ -50,18 +50,6 @@
   flex-shrink: 0;
 }
 
-.dz-diagnostic-toolbar .dz-diagnostic-report--error {
-  color: var(--dz-error-text);
-  border-color: color-mix(in srgb, var(--dz-error-text) 50%, var(--dz-divider));
-  background: var(--dz-error-tint);
-}
-
-.dz-diagnostic-toolbar .dz-diagnostic-report--error:is(:hover, :active) {
-  color: var(--dz-error-text);
-  border-color: var(--dz-error-text);
-  background: color-mix(in srgb, var(--dz-error-text) 16%, transparent);
-}
-
 .dz-diagnostic-short {
   display: none;
 }
@@ -84,12 +72,6 @@
 
   .dz-diagnostic-save .dz-diagnostic-short {
     display: none;
-  }
-}
-
-@media (forced-colors: active) {
-  .dz-diagnostic-toolbar .dz-diagnostic-report--error {
-    border-color: LinkText;
   }
 }
 

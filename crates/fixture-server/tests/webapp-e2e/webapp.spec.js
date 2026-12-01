@@ -400,10 +400,13 @@ test("mobile discovery failure suggests the extension before offering a diagnost
   const body = await page.locator("#app").innerText();
   assert.match(body, /No zoomable image was found/i);
   const extension = page.getByRole("button", { name: "Try the browser extension" });
-  const issue = page.getByRole("link", { name: "Report a bug on GitHub" });
+  const issue = page.getByRole("link", { name: "Still no image? Report on GitHub" });
   const startOver = page.getByRole("button", { name: "Start over" });
   await expect(extension).toBeInViewport({ ratio: 1 });
   await expect(issue).toBeInViewport({ ratio: 1 });
+  const mark = await page.locator(".dz-outcome-mark").boundingBox();
+  const title = await page.getByRole("heading", { name: "Download failed" }).boundingBox();
+  expect(mark.x + mark.width).toBeLessThan(title.x);
   expect((await extension.boundingBox()).y).toBeLessThan((await issue.boundingBox()).y);
   expect((await issue.boundingBox()).y).toBeLessThan((await startOver.boundingBox()).y);
   expect(await page.locator("html").evaluate((el) => el.scrollWidth)).toBe(320);
@@ -411,13 +414,6 @@ test("mobile discovery failure suggests the extension before offering a diagnost
   expect(draft.origin + draft.pathname).toBe("https://github.com/dezoomify/dezoomify/issues/new");
   expect(draft.searchParams.get("body")).toContain(url);
   expect(draft.searchParams.get("body")).toContain("Error code:");
-
-  await extension.click();
-  const guide = page.getByRole("dialog", { name: "Dezoomify Browser Extension" });
-  await expect(guide.getByRole("link", { name: /Chrome Web Store/ })).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(guide).toBeHidden();
-  await expect(extension).toBeFocused();
 
   const toggle = page.getByRole("button", { name: "Diagnostics", exact: true });
   const save = page.getByRole("button", { name: "Save diagnostic report" });

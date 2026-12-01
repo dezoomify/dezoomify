@@ -24,3 +24,9 @@
 .dz-legacy-notice p {
   margin: 0;
 }
+
+body:has(.dz-workspace [data-view-phase="failed"]) .dz-legacy-notice {
+  position: static;
+  align-self: end;
+  margin: 0 var(--dz-page-gutter) var(--dz-space-4);
+}

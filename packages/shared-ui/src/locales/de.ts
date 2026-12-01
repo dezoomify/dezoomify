@@ -204,17 +204,10 @@ export const de = {
     "Klicke mit der rechten Maustaste auf das Bild und versuche es mit Bild speichern unter.",
   // Failure section.
   "view.fail.title": "Download fehlgeschlagen",
-  "view.fail.deskDescLimits":
-    "Größere Bilder direkt von der Quellwebsite über Ihre eigene Internetverbindung speichern.",
+  "view.fail.tryExtension": "Browsererweiterung ausprobieren",
+  "view.fail.reportAfterExtension": "Noch kein Bild? Auf GitHub melden",
   "view.fail.helpTitle": "Hilfe bei der Bildsuche",
   "view.fail.reportBug": "Fehler auf GitHub melden",
-  "view.fail.tryExtension": "Browsererweiterung ausprobieren",
-  "view.fail.extensionLivePage":
-    "Die Erweiterung kann Bilder finden, die erst nach dem Laden der Seite erscheinen. Öffnen Sie die Originalseite und starten Sie Dezoomify dort.",
-  "view.fail.reportAfterExtension":
-    "Wenn auch die Erweiterung das Bild nicht findet, senden Sie uns die Seitenadresse und die Diagnosedaten.",
-  "view.fail.reportPageDesc":
-    "Senden Sie uns die Seitenadresse und die Diagnosedaten, damit wir das Problem untersuchen können.",
   "view.fail.retry": "Erneut versuchen",
   "view.fail.canvasAllocation":
     "Dieses Bild ist zu groß für diesen Browser-Tab. Versuchen Sie es mit der Desktop-App, um ein größeres Bild zu speichern.",
@@ -311,7 +304,8 @@ export const de = {
     "Die Verarbeitung dieses Bildes hat das Speicherlimit überschritten. Wählen Sie eine kleinere Bildgröße und starten Sie den Download erneut.",
   "desktop.tile.failed":
     "Eine Kachel von {host} konnte nicht geladen werden. Prüfen Sie das Quellbild und versuchen Sie es erneut.",
-  "view.discovery.none": "Unter dieser Adresse wurde kein zoombares Bild gefunden.",
+  "view.discovery.none":
+    "Kein zoombares Bild gefunden. Die Erweiterung kann die geladene Seite durchsuchen.",
   "view.discovery.noneExtension": "Auf dieser Seite wurde kein zoombares Bild gefunden.",
   "desktop.plan.none":
     "Dieses Bild hat von {host} aus keine speicherbare Größe. Versuchen Sie ein anderes Bild oder eine kleinere Max. Breite.",
