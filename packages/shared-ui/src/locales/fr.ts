@@ -200,8 +200,8 @@ export const fr = {
   "view.display.guidance": "Faites un clic droit sur l’image et essayez Enregistrer l’image sous.",
   // Failure section.
   "view.fail.title": "Échec du téléchargement",
-  "view.fail.deskDescLimits":
-    "Enregistrez de plus grandes images directement depuis le site d’origine avec votre propre connexion internet.",
+  "view.fail.tryExtension": "Essayer l’extension de navigateur",
+  "view.fail.reportAfterExtension": "Toujours aucune image ? Signaler sur GitHub",
   "view.fail.helpTitle": "Aide pour trouver une image",
   "view.fail.reportBug": "Signaler un bogue sur GitHub",
   "view.fail.retry": "Réessayer",
@@ -298,9 +298,8 @@ export const fr = {
   "desktop.tile.failed":
     "Impossible de récupérer une tuile depuis {host}. Vérifiez l’image source et réessayez.",
   "view.discovery.none":
-    "Aucune image zoomable trouvée à cette adresse. Essayez une page avec un visualiseur, ou essayez l’extension.",
-  "view.discovery.noneExtension":
-    "Aucune image zoomable trouvée sur cette page. Signalez un bogue avec les diagnostics, ou suivez le guide pour trouver l’adresse de l’image.",
+    "Aucune image zoomable trouvée. L’extension peut chercher dans la page une fois chargée.",
+  "view.discovery.noneExtension": "Aucune image zoomable trouvée sur cette page.",
   "desktop.plan.none":
     "Cette image n’a aucune taille utilisable à enregistrer depuis {host}. Essayez une autre image ou une Largeur max plus petite.",
   "desktop.transport.stalled":

@@ -15,12 +15,14 @@
   border-radius: var(--dz-radius);
   background: var(--dz-surface-gradient);
   box-shadow: var(--dz-surface-shadow);
-  color: var(--dz-text-primary);
   font-size: 0.875rem;
   line-height: 1.5;
-  text-align: start;
 }
 
 .dz-legacy-notice p {
   margin: 0;
+}
+
+body:has(.dz-workspace [data-view-phase="failed"]) .dz-legacy-notice {
+  inset-block-end: calc(var(--dz-workspace-gap) + var(--dz-control-size) + var(--dz-space-3));
 }

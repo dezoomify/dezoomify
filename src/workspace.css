@@ -50,10 +50,7 @@
 }
 
 @media (max-width: 36rem) {
-  .dz-site-nav {
-    gap: 0;
-  }
-
+  .dz-site-nav,
   .dz-product-links,
   .dz-project-links {
     gap: 0;
@@ -110,10 +107,12 @@ body:has(.dz-workspace :is([data-view-phase="idle"], .dz-centered-card)) {
 
 .dz-workspace-content:has(.dz-centered-card) {
   justify-content: center;
-}
 
-#workspace-diagnostics:empty {
-  display: none;
+  @media (max-width: 36rem) {
+    &:has([data-view-phase="failed"]) {
+      justify-content: start;
+    }
+  }
 }
 
 .dz-workspace:has(.dz-centered-card) #workspace-diagnostics > .dz-details {

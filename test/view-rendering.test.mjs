@@ -234,7 +234,7 @@ test("website discovery failure keeps the extension suggestion and opens its gui
   setLocale("en");
   const el = container();
   render(el, failurePresentation({ kind: "no-image-found" }), callbacks, { product: "website" });
-  assert.match(el.querySelector("#dz-error-message").textContent, /try the browser extension/);
+  assert.match(el.querySelector("#dz-error-message").textContent, /after it loads/);
   click(el.querySelector("#dz-card-extension"));
   const modal = document.querySelector(".dz-modal-backdrop");
   assert.ok(modal);
@@ -310,7 +310,8 @@ test("extension discovery failure offers a diagnostic issue draft and the hosted
     );
     assert.equal(el.querySelector("#dz-card-extension"), null);
     assert.equal(el.querySelector("#dz-card-desktop"), null);
-    const draft = new URL(el.querySelector(".dz-details a").getAttribute("href"));
+    const report = el.querySelector(".dz-error-section a[href*='github.com']");
+    const draft = new URL(report.getAttribute("href"));
     assert.equal(
       draft.origin + draft.pathname,
       "https://github.com/dezoomify/dezoomify/issues/new",

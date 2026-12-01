@@ -204,8 +204,8 @@ export const de = {
     "Klicke mit der rechten Maustaste auf das Bild und versuche es mit Bild speichern unter.",
   // Failure section.
   "view.fail.title": "Download fehlgeschlagen",
-  "view.fail.deskDescLimits":
-    "Größere Bilder direkt von der Quellwebsite über Ihre eigene Internetverbindung speichern.",
+  "view.fail.tryExtension": "Browsererweiterung ausprobieren",
+  "view.fail.reportAfterExtension": "Noch kein Bild? Auf GitHub melden",
   "view.fail.helpTitle": "Hilfe bei der Bildsuche",
   "view.fail.reportBug": "Fehler auf GitHub melden",
   "view.fail.retry": "Erneut versuchen",
@@ -305,9 +305,8 @@ export const de = {
   "desktop.tile.failed":
     "Eine Kachel von {host} konnte nicht geladen werden. Prüfen Sie das Quellbild und versuchen Sie es erneut.",
   "view.discovery.none":
-    "Unter dieser Adresse wurde kein zoombares Bild gefunden. Versuchen Sie eine Seite mit Betrachter oder die Browsererweiterung.",
-  "view.discovery.noneExtension":
-    "Auf dieser Seite wurde kein zoombares Bild gefunden. Melden Sie einen Fehler mit den Diagnosedaten oder folgen Sie der Anleitung, um die Bildadresse zu finden.",
+    "Kein zoombares Bild gefunden. Die Erweiterung kann die geladene Seite durchsuchen.",
+  "view.discovery.noneExtension": "Auf dieser Seite wurde kein zoombares Bild gefunden.",
   "desktop.plan.none":
     "Dieses Bild hat von {host} aus keine speicherbare Größe. Versuchen Sie ein anderes Bild oder eine kleinere Max. Breite.",
   "desktop.transport.stalled":

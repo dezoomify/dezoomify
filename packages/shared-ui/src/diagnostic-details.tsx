@@ -86,12 +86,12 @@ export function DiagnosticDetails({
   report,
   callbacks,
   error,
-  failed,
+  hideIssueLink,
 }: {
   report: DiagnosticReport;
   callbacks: ViewCallbacks;
   error?: JobError;
-  failed?: boolean;
+  hideIssueLink?: boolean;
 }) {
   const contentId = useId();
   const [open, setOpen] = useState(false);
@@ -145,27 +145,29 @@ export function DiagnosticDetails({
             <span className="dz-diagnostic-short">{t("view.diagnostics.saveShort")}</span>
           </button>
         ) : null}
-        <a
-          className={failed ? "dz-btn-secondary dz-diagnostic-report--error" : "dz-btn-ghost"}
-          aria-label={t("view.fail.reportBug")}
-          title={t("view.fail.reportBug")}
-          href={diagnosticIssueUrl(shown, error)}
-          target="_blank"
-          rel="noopener"
-          onClick={
-            onLoadDiagnostics && onOpenExternalLink
-              ? async (event) => {
-                  if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-                  event.preventDefault();
-                  onOpenExternalLink(diagnosticIssueUrl(await load(), error));
-                }
-              : undefined
-          }
-        >
-          <ToolIcon name="external" />
-          <span className="dz-diagnostic-label">{t("view.fail.reportBug")}</span>
-          <span className="dz-diagnostic-short">{t("view.diagnostics.reportShort")}</span>
-        </a>
+        {!hideIssueLink && (
+          <a
+            className="dz-btn-ghost"
+            aria-label={t("view.fail.reportBug")}
+            title={t("view.fail.reportBug")}
+            href={diagnosticIssueUrl(shown, error)}
+            target="_blank"
+            rel="noopener"
+            onClick={
+              onLoadDiagnostics && onOpenExternalLink
+                ? async (event) => {
+                    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+                    event.preventDefault();
+                    onOpenExternalLink(diagnosticIssueUrl(await load(), error));
+                  }
+                : undefined
+            }
+          >
+            <ToolIcon name="external" />
+            <span className="dz-diagnostic-label">{t("view.fail.reportBug")}</span>
+            <span className="dz-diagnostic-short">{t("view.diagnostics.reportShort")}</span>
+          </a>
+        )}
       </div>
       {loadFailed ? <p role="alert">{t("view.diagnostics.loadFailed")}</p> : null}
       <div id={contentId} hidden={!open}>

@@ -279,8 +279,8 @@ const en = {
   "view.display.guidance": "Right-click the image and try Save Image As.",
   // Failure section.
   "view.fail.title": "Download failed",
-  "view.fail.deskDescLimits":
-    "Save larger images directly from the source site using your own internet connection.",
+  "view.fail.tryExtension": "Try the browser extension",
+  "view.fail.reportAfterExtension": "Still no image? Report on GitHub",
   "view.fail.helpTitle": "Help finding an image",
   "view.fail.reportBug": "Report a bug on GitHub",
   "view.fail.retry": "Try again",
@@ -382,9 +382,8 @@ const en = {
   "desktop.tile.failed":
     "Could not retrieve a tile from {host}. Check the source image and try again.",
   "view.discovery.none":
-    "No zoomable image was found at this address. Try a page that contains a zoom viewer, or try the browser extension.",
-  "view.discovery.noneExtension":
-    "No zoomable image was found on this page. Report a bug with the diagnostics, or follow the guide to find the image address.",
+    "No zoomable image was found at this address. The extension can search the page after it loads.",
+  "view.discovery.noneExtension": "No zoomable image was found on this page.",
   "desktop.plan.none":
     "This image has no usable size to save from {host}. Try a different image or a smaller Max width.",
   "desktop.transport.stalled": "Couldn’t reach {host}. Check your connection and try again.",

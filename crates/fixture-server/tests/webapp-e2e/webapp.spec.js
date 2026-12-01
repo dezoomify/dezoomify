@@ -387,10 +387,10 @@ test("direct acquisition shows its preview while tile responses are held", async
   }
 });
 
-test("webapp fails honestly on a page without a zoomable signal", async ({ page }) => {
+test("mobile discovery failure suggests the extension before offering a diagnostic report", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto(ADDR + "/", { waitUntil: "networkidle" });
-  await page.locator("#dz-legacy-notice-close").click();
   const input = page.locator("#dz-url-input");
   await expect(input).toBeVisible();
   const url = `${ADDR}/fetch?url=https://fixtures.test/cli/plain.html`;
@@ -399,25 +399,50 @@ test("webapp fails honestly on a page without a zoomable signal", async ({ page 
   await expect(page.locator(".dz-error-section")).toBeVisible({ timeout: 30000 });
   const body = await page.locator("#app").innerText();
   assert.match(body, /No zoomable image was found/i);
+  const extension = page.getByRole("button", { name: "Try the browser extension" });
+  const issue = page.getByRole("link", { name: "Still no image? Report on GitHub" });
+  const startOver = page.getByRole("button", { name: "Start over" });
+  await expect(extension).toBeInViewport({ ratio: 1 });
+  await expect(issue).toBeInViewport({ ratio: 1 });
+  const mark = await page.locator(".dz-outcome-mark").boundingBox();
+  const title = await page.getByRole("heading", { name: "Download failed" }).boundingBox();
+  expect(mark.x + mark.width).toBeLessThan(title.x);
+  expect((await extension.boundingBox()).y).toBeLessThan((await issue.boundingBox()).y);
+  expect((await issue.boundingBox()).y).toBeLessThan((await startOver.boundingBox()).y);
+  expect(await page.locator("html").evaluate((el) => el.scrollWidth)).toBe(320);
+  const draft = new URL(await issue.getAttribute("href"));
+  expect(draft.origin + draft.pathname).toBe("https://github.com/dezoomify/dezoomify/issues/new");
+  expect(draft.searchParams.get("body")).toContain(url);
+  expect(draft.searchParams.get("body")).toContain("Error code:");
+
   const toggle = page.getByRole("button", { name: "Diagnostics", exact: true });
   const save = page.getByRole("button", { name: "Save diagnostic report" });
-  const issue = page.getByRole("link", { name: "Report a bug on GitHub" });
+  const notice = page.getByRole("complementary", { name: "Looking for the old Dezoomify?" });
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const diagnostics = await toggle.boundingBox();
+  expect(diagnostics.y + diagnostics.height).toBeGreaterThan(600);
+  const popup = await notice.boundingBox();
+  expect(popup.y + popup.height).toBeLessThan(diagnostics.y);
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await expect(page.locator("#dz-job-diagnostics")).toBeHidden();
-  await page.setViewportSize({ width: 320, height: 640 });
   await expect(save).toBeVisible();
-  await expect(issue).toBeVisible();
-  const centerY = (box) => box.y + box.height / 2;
-  expect(centerY(await save.boundingBox())).toBeCloseTo(centerY(await toggle.boundingBox()), 0);
-  expect(centerY(await issue.boundingBox())).toBeCloseTo(centerY(await toggle.boundingBox()), 0);
   const downloading = page.waitForEvent("download");
   await save.click();
   const download = await downloading;
   expect(download.suggestedFilename()).toMatch(/\.json$/);
   expect(JSON.parse(fs.readFileSync(await download.path(), "utf8")).context.input).toBe(url);
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
-  await expect(issue).toHaveAttribute("href", /issues\/new\?/);
-  await page.getByRole("button", { name: "Start over" }).click();
+
+  await page.setViewportSize({ width: 320, height: 420 });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const overlay = await notice.boundingBox();
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  expect(await notice.boundingBox()).toEqual(overlay);
+  const scrolled = await toggle.boundingBox();
+  await notice.getByRole("button", { name: "Close", exact: true }).click();
+  expect(await toggle.boundingBox()).toEqual(scrolled);
+  await startOver.click();
   await input.fill("view-source:https://www.britishmuseum.org/collection/example");
   await page.getByRole("button", { name: /find image/i }).click();
   const report = await page.locator("#dz-job-diagnostics").textContent();

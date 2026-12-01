@@ -27,7 +27,7 @@ export type {
 } from "./view-types.ts";
 
 import { formatElapsed, renderCompletion, renderSaveGuidance } from "./components.ts";
-import { DiagnosticDetails } from "./diagnostic-details.tsx";
+import { DiagnosticDetails, diagnosticIssueUrl } from "./diagnostic-details.tsx";
 import { t } from "./i18n.ts";
 import { Notice, NoticeAction, NoticeActions } from "./notice.tsx";
 import { RetryActions } from "./retry-actions.tsx";
@@ -748,11 +748,13 @@ function FailedView({
   callbacks,
   ctx,
   hostDocument,
+  issueUrl,
 }: {
   presentation: Presentation;
   callbacks: ViewCallbacks;
   ctx?: ViewContext;
   hostDocument: Document;
+  issueUrl?: string;
 }) {
   const error: JobError = presentation.error ?? { kind: "internal" };
   const product = ctx?.product ?? "website";
@@ -761,9 +763,8 @@ function FailedView({
     product === "extension"
       ? "https://dezoomify.ophir.dev/help/finding-the-image-address.html"
       : "./help/finding-the-image-address.html";
-  const retry = canRetry(error) ? callbacks.onRetrySameUrl : undefined;
   const source = failureSource(ctx);
-  const { onCopyText } = callbacks;
+  const { onCopyText, onReset } = callbacks;
   return (
     <section
       id="dz-failure"
@@ -779,18 +780,7 @@ function FailedView({
             </h2>
             <p id="dz-error-message">{plainMessageFor(error, hostFromUrl(source), ctx?.product)}</p>
           </div>
-          <NoticeActions className="dz-outcome-actions">
-            {retry ? (
-              <NoticeAction primary id="dz-btn-try-again" onClick={retry}>
-                {t("view.fail.retry")}
-              </NoticeAction>
-            ) : null}
-            {callbacks.onReset ? (
-              <NoticeAction id="dz-btn-start-over" onClick={() => callbacks.onReset?.()}>
-                {t("view.display.startOver")}
-              </NoticeAction>
-            ) : null}
-          </NoticeActions>
+          <FailureActions {...{ error, callbacks, ctx, hostDocument, issueUrl }} />
         </div>
       </div>
       {source ? (
@@ -801,29 +791,39 @@ function FailedView({
           failedMessage={t("view.desktop.handoffCopyFailed")}
           onCopy={onCopyText && (() => onCopyText(source))}
         >
-          <bdi className="dz-failure-source" title={source} data-dz-anchor="address">
+          <bdi className="dz-failure-source" dir="ltr" title={source} data-dz-anchor="address">
             {source}
           </bdi>
         </CopyableText>
       ) : null}
-      {discovery ? (
-        <a className="dz-failure-help" href={helpUrl} target="_blank" rel="noopener">
-          {t("view.fail.helpTitle")}
-        </a>
-      ) : null}
-      <FailureProductGuides error={error} ctx={ctx} hostDocument={hostDocument} />
+      <NoticeActions>
+        {onReset && (
+          <NoticeAction id="dz-btn-start-over" onClick={onReset}>
+            {t("view.display.startOver")}
+          </NoticeAction>
+        )}
+        {discovery && (
+          <a className="dz-btn-ghost" href={helpUrl} target="_blank" rel="noopener">
+            {t("view.fail.helpTitle")}
+          </a>
+        )}
+      </NoticeActions>
     </section>
   );
 }
 
-function FailureProductGuides({
+function FailureActions({
   error,
+  callbacks,
   ctx,
   hostDocument,
+  issueUrl,
 }: {
   error: JobError;
+  callbacks: ViewCallbacks;
   ctx?: ViewContext;
   hostDocument: Document;
+  issueUrl?: string;
 }) {
   const product = ctx?.product ?? "website";
   const cause = causeOf(error);
@@ -838,27 +838,57 @@ function FailureProductGuides({
       cause.kind === "output-unavailable" ||
       cause.kind === "proxy-budget-exceeded" ||
       cause.kind === "size-limit");
-  if (!offerExtension && !offerDesktop) return null;
-  const openExtensionGuide: React.MouseEventHandler<HTMLButtonElement> = (event) =>
-    showExtensionGuidance(hostDocument, event.currentTarget);
+  const retry = canRetry(error) ? callbacks.onRetrySameUrl : undefined;
   return (
-    <div className="dz-outcome-recovery">
-      {offerExtension ? <ExtensionGuideButton onOpen={openExtensionGuide} /> : null}
-      {offerDesktop ? (
-        <DesktopGuideButton
-          onOpen={(event) =>
+    <NoticeActions className="dz-outcome-actions dz-failure-actions">
+      {retry && (
+        <NoticeAction primary id="dz-btn-try-again" onClick={retry}>
+          {t("view.fail.retry")}
+        </NoticeAction>
+      )}
+      {offerExtension && (
+        <NoticeAction
+          primary={!retry}
+          id="dz-card-extension"
+          aria-haspopup="dialog"
+          onClick={(event) => showExtensionGuidance(hostDocument, event.currentTarget)}
+        >
+          {t("view.fail.tryExtension")}
+        </NoticeAction>
+      )}
+      {issueUrl && (
+        <a
+          className={offerExtension ? "dz-btn-ghost" : "dz-btn-tactile"}
+          href={issueUrl}
+          target="_blank"
+          rel="noopener"
+        >
+          {t(offerExtension ? "view.fail.reportAfterExtension" : "view.fail.reportBug")}
+        </a>
+      )}
+      {offerDesktop && (
+        <NoticeAction
+          id="dz-card-desktop"
+          aria-haspopup="dialog"
+          onClick={(event) =>
             showDesktopAppGuidance(hostDocument, ctx?.platformHints, event.currentTarget)
           }
-          description={t("view.fail.deskDescLimits")}
-        />
-      ) : null}
-    </div>
+        >
+          {t("view.display.deskTitle")}
+        </NoticeAction>
+      )}
+    </NoticeActions>
   );
 }
 
 function failureSource(ctx?: ViewContext): string {
   if (typeof ctx?.sourceUrl === "string") return ctx.sourceUrl;
   return typeof ctx?.jobActivity?.url === "string" ? ctx.jobActivity.url : "";
+}
+
+function discoveryIssueUrl({ phase, error }: Presentation, ctx?: ViewContext) {
+  if (phase !== "failed" || !error || !ctx?.diagnosticReport || ctx.product === "desktop") return;
+  if (isDiscoveryFailure(error)) return diagnosticIssueUrl(ctx.diagnosticReport, error);
 }
 
 function CancelledView({ callbacks }: { callbacks: ViewCallbacks }) {
@@ -913,13 +943,14 @@ function SharedView({
   hostDocument: Document;
 }) {
   const phase = presentation.phase;
+  const issueUrl = options?.replace ? undefined : discoveryIssueUrl(presentation, ctx);
   const report =
     ctx?.diagnosticReport && (phase !== "idle" || options?.replace) ? (
       <DiagnosticDetails
         key={ctx.diagnosticReport.id}
         report={ctx.diagnosticReport}
         error={presentation.error ?? ctx?.discoveryFallback}
-        failed={phase === "failed"}
+        hideIssueLink={Boolean(issueUrl)}
         callbacks={callbacks}
       />
     ) : null;
@@ -962,6 +993,7 @@ function SharedView({
           callbacks={callbacks}
           ctx={ctx}
           hostDocument={hostDocument}
+          issueUrl={issueUrl}
         />
       ) : null}
       {phase === "cancelled" ? <CancelledView callbacks={callbacks} /> : null}

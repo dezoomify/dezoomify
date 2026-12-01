@@ -3,7 +3,6 @@
 }
 
 .dz-outcome {
-  --dz-outcome-ink: var(--dz-error-text);
   --dz-outcome-tile: var(--dz-error-accent);
   display: grid;
   gap: var(--dz-workspace-gap);
@@ -12,18 +11,14 @@
 }
 
 .dz-completed-section {
-  --dz-outcome-ink: light-dark(var(--dz-success-text), var(--dz-notice-text));
   --dz-outcome-tile: light-dark(var(--dz-success-accent), var(--dz-notice-accent));
 }
 
 .dz-outcome-main {
   display: grid;
+  grid-template-columns: clamp(5rem, 27cqi, 15rem) minmax(0, 1fr);
   align-items: center;
   gap: clamp(var(--dz-space-3), 4cqi, 2.5rem);
-}
-
-.dz-outcome-copy {
-  min-inline-size: 0;
 }
 
 .dz-outcome-title {
@@ -36,7 +31,7 @@
 }
 
 .dz-completed-title {
-  color: var(--dz-outcome-ink);
+  color: light-dark(var(--dz-success-text), var(--dz-notice-text));
 }
 
 .dz-outcome-copy p {
@@ -59,7 +54,7 @@
   margin-block-start: var(--dz-workspace-gap);
 }
 
-.dz-outcome-actions:empty,
+.dz-outcome .dz-actions-row:empty,
 .dz-completed-summary:empty {
   display: none;
 }
@@ -79,26 +74,22 @@
 }
 
 .dz-outcome-mark {
-  --dz-tile-size: 0.5rem;
+  --dz-tile-size: clamp(0.5rem, 1.8cqi, 0.875rem);
   --dz-tile-rule: color-mix(in srgb, currentColor 13%, transparent);
+  --dz-grid-tile: center / var(--dz-tile-size) var(--dz-tile-size);
   --dz-corner: color-mix(in srgb, currentColor 58%, transparent);
   position: relative;
   display: grid;
   place-items: center;
-  justify-self: start;
-  min-block-size: 3rem;
-  min-inline-size: 3rem;
+  inline-size: 100%;
+  aspect-ratio: 4 / 3;
+  min-block-size: 4.5rem;
   padding: var(--dz-space-2);
   border: 1px solid var(--dz-tile-rule);
   background:
-    linear-gradient(to right, var(--dz-tile-rule) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--dz-tile-rule) 1px, transparent 1px),
-    color-mix(in srgb, currentColor 4%, transparent);
-  background-size:
-    var(--dz-tile-size) var(--dz-tile-size),
-    var(--dz-tile-size) var(--dz-tile-size),
-    auto;
-  background-position: center;
+    linear-gradient(to right, var(--dz-tile-rule) 1px, transparent 1px) var(--dz-grid-tile),
+    linear-gradient(to bottom, var(--dz-tile-rule) 1px, transparent 1px) var(--dz-grid-tile);
+  background-color: color-mix(in srgb, currentColor 4%, transparent);
   color: var(--dz-outcome-tile);
 }
 
@@ -122,16 +113,14 @@
 }
 
 .dz-outcome-code {
-  inline-size: 3.6rem;
-  block-size: auto;
+  inline-size: 72%;
 }
 
 .dz-outcome-symbol {
-  inline-size: 1.5rem;
-  block-size: 1.5rem;
+  inline-size: clamp(1.75rem, 6cqi, 3.25rem);
 }
 
-.dz-outcome-source.dz-copy-field {
+.dz-outcome-source {
   align-items: center;
   padding-inline-start: var(--dz-space-3);
   border-color: var(--dz-divider);
@@ -139,76 +128,30 @@
 }
 
 .dz-failure-source {
-  direction: ltr;
   overflow: hidden;
   color: var(--dz-text-secondary);
   font: 0.8125rem / 1.4 var(--dz-font-mono);
-  text-align: start;
   text-overflow: ellipsis;
   user-select: all;
   white-space: nowrap;
 }
 
-.dz-failure-help {
-  justify-self: start;
-  margin: 0;
-  font-size: 0.875rem;
+.dz-failure-actions .dz-btn-ghost {
+  text-decoration: underline;
 }
 
-.dz-outcome-recovery {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
-  gap: var(--dz-space-2);
-}
-
-.dz-outcome-recovery .dz-guidance-item {
-  justify-content: center;
-  padding: clamp(var(--dz-space-3), 2cqi, var(--dz-space-4));
-  border: 1px solid var(--dz-divider);
-  border-radius: 0;
-  background: var(--dz-btn-secondary-bg);
-}
-
-.dz-outcome-recovery .dz-guidance-item:hover {
-  border-color: var(--dz-link-color);
-  background: var(--dz-btn-secondary-hover-bg);
-}
-
-@container outcome (min-width: 34rem) {
-  .dz-outcome-main {
-    grid-template-columns: clamp(8.5rem, 27cqi, 15rem) minmax(0, 1fr);
+@container outcome (max-width: 34rem) {
+  .dz-error-section .dz-outcome-copy {
+    display: contents;
   }
 
-  .dz-outcome-mark {
-    --dz-tile-size: 0.875rem;
-    inline-size: 100%;
-    min-block-size: clamp(6rem, 18svh, 11rem);
+  .dz-failure-actions {
+    grid-column: 1 / -1;
+    margin-block-start: 0;
   }
 
-  .dz-outcome-code {
-    inline-size: 72%;
-  }
-
-  .dz-outcome-symbol {
-    inline-size: 3.25rem;
-    block-size: 3.25rem;
-  }
-}
-
-@media (max-height: 44rem) {
-  @container outcome (max-width: 22rem) {
-    .dz-outcome-main {
-      gap: var(--dz-space-2);
-    }
-
-    .dz-outcome-mark {
-      min-block-size: 2.375rem;
-      padding-block: var(--dz-space-1);
-    }
-
-    .dz-outcome-recovery .dz-guidance-item {
-      padding-block: var(--dz-space-2);
-    }
+  .dz-failure-actions > * {
+    flex: auto;
   }
 }
 
