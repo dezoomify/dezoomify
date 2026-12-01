@@ -49,36 +49,8 @@ function main() {
   // 1. Help pages from docs/user.
   run(process.execPath, ["scripts/build-help.mjs"]);
 
-  // 2. WASM binding (wasm-release profile: the deployed artifact) and its glue.
-  if (!noWasm) {
-    const bindgen = spawnSync("wasm-bindgen", ["--version"], { encoding: "utf8" });
-    if (bindgen.status !== 0) {
-      throw new Error(
-        "wasm-bindgen is required (install wasm-bindgen-cli matching the " +
-          "wasm-bindgen version in Cargo.lock; the website-deploy workflow " +
-          "does this via taiki-e/install-action)",
-      );
-    }
-    run("cargo", [
-      "build",
-      "-p",
-      "dezoomify-wasm",
-      "--profile",
-      "wasm-release",
-      "--target",
-      "wasm32-unknown-unknown",
-    ]);
-    run("wasm-bindgen", [
-      "--remove-name-section",
-      "--target",
-      "web",
-      "--out-dir",
-      "wasm",
-      "--out-name",
-      "dezoomify-wasm",
-      "target/wasm32-unknown-unknown/wasm-release/dezoomify_wasm.wasm",
-    ]);
-  }
+  // 2. Regenerate the release WASM and glue shared with the extension.
+  if (!noWasm) run("cargo", ["xtask", "build", "wasm", "--web"]);
 
   // 3. Vite production build: hashed JavaScript and WASM assets under dist/assets/.
   fs.rmSync(DIST, { recursive: true, force: true });
