@@ -154,7 +154,6 @@ export const de = {
   "view.job.techDetails": "Diagnose",
   "view.job.manyImages": "{count} Bilder",
   "view.job.paused": "Pausiert",
-  "view.job.retryingTiles": "{count} Kacheln werden erneut heruntergeladen…",
   "view.job.waiting": "Warte auf {host}…",
   "view.job.sourceLabel": "Quelle",
   "view.job.pause": "Pause",
