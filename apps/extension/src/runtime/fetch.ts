@@ -16,13 +16,14 @@ import {
   readRequestedBytes,
   requestedByteRange,
   retryAfterMs,
+  SOURCE_FETCH_BYTE_LIMIT,
   TimeoutError,
   unknownDetail,
 } from "@dezoomify/browser-runtime";
 import type { DiagnosticRecorder } from "@dezoomify/shared-ui";
 import type { Error as JobError, ResourceRequest } from "@dezoomify/wasm-bindings";
 
-export const MAX_BYTES_DEFAULT = 8 * 1024 * 1024;
+export const MAX_BYTES_DEFAULT = SOURCE_FETCH_BYTE_LIMIT;
 export const DEFAULT_TIMEOUT_MS = 30_000;
 type FetchDeps = {
   diagnostics?: DiagnosticRecorder;

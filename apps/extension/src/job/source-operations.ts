@@ -2,6 +2,12 @@
  * Source document inspection and bounded HTTP reads.
  */
 
+import {
+  readErrorPreview,
+  readResponseBytes,
+  retryAfterMs,
+  SOURCE_FETCH_BYTE_LIMIT,
+} from "@dezoomify/browser-runtime";
 import type { Error as JobError } from "@dezoomify/wasm-bindings";
 
 export type SourceRequest = {
@@ -85,7 +91,7 @@ export function inspectSourceDocument(includeFrames = false) {
 /**
  * Fetch one source request in the source tab's origin and return only
  * bounded, structured-cloneable data. The job page validates URL
- * and headers before injection; this function performs tab-side I/O.
+ * and headers before sending the request.
  * Credentials default to
  * same-origin: the page's session applies to its own origin, while public
  * cross-origin metadata uses ordinary CORS instead of credentialed CORS.
@@ -108,8 +114,7 @@ export async function fetchSource(
       contentLength?: string;
     }
 > {
-  const MAX_SOURCE_FETCH_BYTES = 8 * 1024 * 1024;
-  const maxBytes = Math.min(MAX_SOURCE_FETCH_BYTES, request.rangeBytes ?? MAX_SOURCE_FETCH_BYTES);
+  const maxBytes = Math.min(SOURCE_FETCH_BYTE_LIMIT, request.rangeBytes ?? SOURCE_FETCH_BYTE_LIMIT);
   const documentUrl = String(globalThis.location?.href ?? "");
   const fail = (error: JobError) => ({ ok: false as const, error, documentUrl });
 
@@ -132,18 +137,13 @@ export async function fetchSource(
     },
     Math.max(0, deadlineAt - Date.now()),
   );
+  const requestSignal = AbortSignal.any([signal, controller.signal]);
   try {
     const response = await fetch(request.url, {
       method: "GET",
       headers,
-      signal: AbortSignal.any([signal, controller.signal]),
+      signal: requestSignal,
     });
-    if (!validResponse(response))
-      return fail({
-        kind: "network-failure",
-        transport: "browser-session",
-        detail: "the source returned an invalid response",
-      });
     if (!response.ok) return await httpFailure(response);
     return await readSourceResponse(response);
   } catch (error) {
@@ -153,66 +153,20 @@ export async function fetchSource(
     clearTimeout(timer);
   }
 
-  function validResponse(response: Response): boolean {
-    return Boolean(response) && typeof response.status === "number";
-  }
-  function declaredTooLarge(response: Response): boolean {
-    const declared = Number(response.headers?.get?.("content-length"));
-    return Number.isSafeInteger(declared) && declared > maxBytes;
-  }
   async function httpFailure(response: Response) {
-    const result = fail({
+    const delay = retryAfterMs(response.headers.get("retry-after"));
+    const preview = await readErrorPreview(response, requestSignal);
+    return fail({
       kind: "http-error",
       status: response.status,
       request: request.url,
       transport: "browser-session",
+      ...(delay === undefined ? {} : { retry_after_ms: Math.min(300_000, delay) }),
+      ...(preview ? { preview } : {}),
     });
-    const raw = response.headers?.get?.("retry-after");
-    if (raw) {
-      const seconds = Number(raw);
-      const delay = Number.isFinite(seconds) ? seconds * 1000 : Date.parse(raw) - Date.now();
-      if (Number.isFinite(delay) && delay >= 0)
-        Object.assign(result.error, { retry_after_ms: Math.min(300000, Math.floor(delay)) });
-    }
-    const preview = await errorPreview(response);
-    if (preview) Object.assign(result.error, { preview });
-    return result;
-  }
-
-  async function errorPreview(response: Response): Promise<string | undefined> {
-    // Error bodies are local diagnostic signals, never full retained pages.
-    const reader = response.body?.getReader?.();
-    if (reader) {
-      const decoder = new TextDecoder();
-      let text = "";
-      let remaining = 4096;
-      try {
-        while (remaining > 0) {
-          const part = await reader.read();
-          if (part.done) break;
-          const bytes = part.value.subarray(0, remaining);
-          text += decoder.decode(bytes, { stream: true });
-          remaining -= bytes.byteLength;
-        }
-        text += decoder.decode();
-        return text
-          .replace(/<[^>]*>/g, " ")
-          .replace(/\s+/g, " ")
-          .trim()
-          .slice(0, 300);
-      } catch {
-        // The HTTP refusal remains authoritative if its body is unreadable.
-      } finally {
-        void reader.cancel().catch(() => {});
-      }
-    }
-    return undefined;
   }
 
   async function readSourceResponse(response: Response) {
-    const responseUrl =
-      typeof response.url === "string" && response.url !== "" ? response.url : request.url;
-
     // The job page validates exact Content-Range facts; reject an ignored
     // range before reading any body.
     if (request.rangeBytes !== undefined && response.status !== 206)
@@ -221,47 +175,16 @@ export async function fetchSource(
         detail: `invalid byte-range response: expected HTTP 206, received ${response.status}`,
       });
 
-    if (declaredTooLarge(response)) return fail({ kind: "size-limit", max_bytes: maxBytes });
-
-    const parts: Uint8Array[] = [];
-    let total = 0;
-    function append(part: Uint8Array | ArrayBuffer | undefined): void {
-      const value = part instanceof Uint8Array ? part : new Uint8Array(part ?? []);
-      total += value.byteLength;
-      if (total > maxBytes) {
-        controller.abort();
-        throw { kind: "size-limit", max_bytes: maxBytes };
-      }
-      parts.push(value);
-    }
-    await readBody();
-    const bytes = new Uint8Array(total);
-    let offset = 0;
-    for (const part of parts) {
-      bytes.set(part, offset);
-      offset += part.byteLength;
-    }
+    const bytes = await readResponseBytes(response, maxBytes, requestSignal);
     return {
       ok: true as const,
       status: response.status,
-      contentType: String(response.headers?.get?.("content-type") ?? "").slice(0, 256),
+      contentType: (response.headers.get("content-type") ?? "").slice(0, 256),
       ...rangeResponseFacts(response),
-      url: responseUrl,
+      url: response.url || request.url,
       buffer: bytes.buffer,
       documentUrl,
     };
-    async function readBody(): Promise<void> {
-      const reader = response.body?.getReader?.();
-      if (reader) {
-        for (;;) {
-          const part = await reader.read();
-          if (part.done) break;
-          append(part.value);
-        }
-      } else {
-        append(new Uint8Array(await response.arrayBuffer()));
-      }
-    }
   }
 
   function rangeResponseFacts(response: Response): {
@@ -271,8 +194,8 @@ export async function fetchSource(
     return request.rangeBytes === undefined
       ? {}
       : {
-          contentRange: String(response.headers?.get?.("content-range") ?? "").slice(0, 256),
-          contentLength: response.headers?.get?.("content-length") ?? undefined,
+          contentRange: (response.headers.get("content-range") ?? "").slice(0, 256),
+          contentLength: response.headers.get("content-length") ?? undefined,
         };
   }
 
@@ -286,7 +209,7 @@ export async function fetchSource(
       });
     }
     if (caught?.kind === "size-limit") return fail({ kind: "size-limit", max_bytes: maxBytes });
-    return caught?.name === "AbortError"
+    return signal.aborted || caught?.name === "AbortError"
       ? fail({ kind: "cancelled" })
       : fail({
           kind: "network-failure",
