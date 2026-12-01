@@ -3,7 +3,6 @@ import { type I18nKey, t } from "@dezoomify/shared-ui";
 /** Translate the website shell after the host selects its locale. */
 export function localizeWebsite(document: Document): void {
   const labels: Array<[string, I18nKey, string?]> = [
-    [".dz-brand", "page.brand", "title"],
     [".dz-site-nav", "page.nav.label", "aria-label"],
     ["#dz-extension-name", "page.nav.extension"],
     ["#dz-nav-btn-extension .dz-nav-short", "page.nav.extensionShort"],

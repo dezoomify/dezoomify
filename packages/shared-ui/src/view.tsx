@@ -196,7 +196,7 @@ function IdleView({
       )}
       <div className="dz-entry-controls">
         <div className="dz-entry-source">
-          {showWelcome && (
+          {showWelcome && ctx.product === "desktop" && (
             <>
               <img className="dz-entry-mark" src={logoUrl} width={128} height={128} alt="" />
               <p className="dz-entry-intro">{t("view.welcome.tiles")}</p>
@@ -205,6 +205,7 @@ function IdleView({
           <UrlInput
             initialUrl={ctx?.initialUrl}
             selection={selection}
+            focusReady={options?.idleFocusReady}
             onSubmit={callbacks.onSubmitUrl}
           />
         </div>

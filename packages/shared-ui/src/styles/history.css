@@ -7,7 +7,7 @@
 }
 
 .dz-welcome {
-  width: min(100%, 46rem);
+  inline-size: min(100%, var(--dz-entry-max-width));
   margin-inline: auto;
 }
 

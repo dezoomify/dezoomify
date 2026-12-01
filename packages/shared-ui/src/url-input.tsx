@@ -7,29 +7,38 @@ import { t } from "./i18n.ts";
 export function UrlInput({
   initialUrl,
   selection,
+  focusReady,
   onSubmit,
 }: {
   initialUrl?: string;
   selection?: { url: string };
+  focusReady?: Promise<void>;
   onSubmit(url: string): void;
 }): ReactElement {
   const inputRef = useRef<HTMLInputElement>(null);
   const [hasValue, setHasValue] = useState(Boolean(initialUrl));
 
   useEffect(() => {
+    const input = inputRef.current;
+    if (!input) return;
+    let active = true;
     // A launch URL can replace the idle form with a job in the same turn.
-    queueMicrotask(() => {
-      const input = inputRef.current;
-      if (!input) return;
+    const focus = () => {
       const doc = input.ownerDocument;
       if (
+        active &&
         doc.activeElement === doc.body &&
         !doc.defaultView?.matchMedia?.("(any-pointer: coarse)").matches
       ) {
         input.focus({ preventScroll: true });
       }
-    });
-  }, []);
+    };
+    if (focusReady) void focusReady.then(focus);
+    else queueMicrotask(focus);
+    return () => {
+      active = false;
+    };
+  }, [focusReady]);
 
   useEffect(() => {
     const input = inputRef.current;

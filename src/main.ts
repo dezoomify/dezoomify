@@ -43,6 +43,17 @@ const wasm = import("@dezoomify/wasm-bindings").then(async (module) => {
   await module.default();
   return module;
 });
+const pageLoaded = new Promise<void>((resolve) => {
+  if (document.readyState === "complete") resolve();
+  else window.addEventListener("load", () => resolve(), { once: true });
+});
+const idleFocusReady = Promise.allSettled([pageLoaded, wasm]).then(async () => {
+  // Give the loading layout a frame before changing it on a warm load.
+  await new Promise<void>((resolve) => {
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+  });
+  document.getElementById("workspace")?.removeAttribute("data-loading");
+});
 const root = document.getElementById("app");
 const platformHints = {
   userAgent: navigator.userAgent,
@@ -81,6 +92,7 @@ const app = root
       product: "website",
       platformHints,
       wasm: () => wasm,
+      idleFocusReady,
       resetToIdle: true,
       history: { store: historyStore, key: HISTORY_KEY_WEBSITE },
       onStart(url) {

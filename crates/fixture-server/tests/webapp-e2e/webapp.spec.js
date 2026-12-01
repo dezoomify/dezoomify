@@ -136,6 +136,8 @@ test("the website and legacy notices link to each other and dismiss for the curr
   await expect(warning).toBeHidden();
   assert.deepEqual(errors, [], "legacy scripts still initialize from the relocated directory");
   await page.goto(`${ADDR}/`);
+  await expect(page.getByRole("region", { name: /Comment fonctionne Dezoomify/ }))
+    .toHaveCSS("opacity", "1");
   const layout = () => page.getByRole("main").evaluate((workspace) => ({
     height: workspace.getBoundingClientRect().height,
     scrollHeight: document.documentElement.scrollHeight,
@@ -167,7 +169,7 @@ for (const [locale, width, moreName] of [["de", 320, "Weitere Links"], ["it", 80
     const more = nav.getByRole("button", { name: moreName });
     await expect(more).toBeVisible();
     const links = nav.getByRole("link");
-    await expect(links).toHaveCount(5);
+    await expect(links).toHaveCount(4);
     for (const control of [...await links.all(), more]) {
       await expect(control).toBeInViewport({ ratio: 1 });
       const { width: targetWidth, height } = await control.boundingBox();
@@ -198,6 +200,7 @@ test.describe("touch layout", () => {
 
     await page.goto(ADDR + "/");
     const source = page.getByRole("textbox", { name: "Source" });
+    await expect(page.getByRole("region", { name: "How Dezoomify works" })).toBeVisible();
     await expect(source).toBeVisible();
     await expect(source).not.toBeFocused();
     await source.tap();
@@ -240,12 +243,71 @@ test("the source is ready for typing unless another control already has focus", 
 
   await page.addInitScript(() => {
     document.addEventListener("readystatechange", () => {
-      if (document.readyState === "interactive") document.querySelector(".dz-brand").focus();
+      if (document.readyState === "interactive") {
+        document.querySelector("#dz-nav-btn-extension").focus();
+      }
     });
   });
   await page.reload();
-  await expect(source).toBeVisible();
-  await expect(page.locator(".dz-brand")).toBeFocused();
+  await expect(page.getByRole("region", { name: "How Dezoomify works" })).toBeVisible();
+  const nav = page.getByRole("navigation");
+  await expect(nav.getByRole("link", { name: "Browser extension", exact: true })).toBeFocused();
+});
+
+test("the large logo settles into a centered title as the source moves up and history appears", async ({ page }) => {
+  const release = Promise.withResolvers();
+  const loadingAsset = "/startup-load.gif";
+  await page.route(`**${loadingAsset}`, async (route) => {
+    await release.promise;
+    await route.abort();
+  });
+  await page.addInitScript((asset) => {
+    localStorage.setItem("dezoomify.history.v2", JSON.stringify([
+      { url: "https://fixtures.test/image.dzi", origin: "https://fixtures.test", at: Date.now() },
+    ]));
+    document.addEventListener("DOMContentLoaded", () => {
+      const image = new Image();
+      image.hidden = true;
+      image.src = asset;
+      document.body.append(image);
+    });
+  }, loadingAsset);
+
+  const title = page.getByRole("heading", { level: 1, name: "Dezoomify" });
+  const mark = title.locator("img");
+  const source = page.getByRole("textbox", { name: "Source" });
+  const history = page.locator("#dz-history");
+  const formBounds = () => source.evaluate(({ form }) => form.getBoundingClientRect().toJSON());
+  const historyTop = () => history.evaluate((section) => section.getBoundingClientRect().top);
+  const center = ({ x, width }) => x + width / 2;
+  let loading;
+  try {
+    await page.goto(ADDR + "/", { waitUntil: "domcontentloaded" });
+    await expect(source).toBeVisible();
+    await expect(source).not.toBeFocused();
+    await expect(history).toBeHidden();
+    await expect(mark).toBeVisible();
+    loading = {
+      mark: await mark.boundingBox(),
+      form: await formBounds(),
+      historyTop: await historyTop(),
+    };
+    expect(center(loading.mark)).toBeCloseTo(center(loading.form), 0);
+  } finally {
+    release.resolve();
+  }
+
+  await expect(source).toBeFocused();
+  await expect(page.getByRole("region", { name: "Recent images" })).toBeVisible();
+  await expect(history).toHaveCSS("opacity", "1");
+  const readyForm = await formBounds();
+  const readyMark = await mark.boundingBox();
+  expect(readyForm.y).toBeLessThan(loading.form.y);
+  expect(await historyTop()).toBeLessThan(loading.historyTop);
+  expect(readyMark.width).toBeLessThan(loading.mark.width);
+  expect(center(readyMark)).toBeLessThan(center(loading.mark));
+  expect(center(await title.boundingBox())).toBeCloseTo(center(readyForm), 0);
+  await expect(page.getByRole("navigation").getByText("Dezoomify", { exact: true })).toHaveCount(0);
 });
 
 test("website guide links still open their help pages without JavaScript", async ({ browser }) => {
