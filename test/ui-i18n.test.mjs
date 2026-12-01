@@ -14,7 +14,6 @@ import {
 test("i18n: substitution renders per locale and degrades safely", () => {
   try {
     assert.equal(setLocale("en"), true);
-    assert.equal(t("view.modal.ok"), "Got it");
     assert.equal(t("view.step.discovering"), "Finding the zoomable image…");
     assert.equal(
       t("view.job.waiting", { host: "artsandculture.google.com" }),
@@ -24,9 +23,6 @@ test("i18n: substitution renders per locale and degrades safely", () => {
     assert.equal(t("view.job.countsFull", { current: 2, total: 9 }), "2 of 9 tiles");
     assert.equal(t("view.retry.summary", { done: 14, total: 16 }), "14 of 16 tiles downloaded.");
     // Per-locale rendering through the same keys.
-    assert.equal(t("view.modal.ok", undefined, "fr"), "Compris");
-    assert.equal(t("view.modal.ok", undefined, "de"), "Verstanden");
-    assert.equal(t("view.modal.ok", undefined, "it"), "Capito");
     assert.equal(t("view.step.discovering", undefined, "fr"), "Recherche de l’image zoomable…");
     assert.equal(t("view.job.countsFull", { current: 2, total: 9 }, "fr"), "2 tuiles sur 9");
     assert.equal(
@@ -53,11 +49,11 @@ test("i18n: substitution renders per locale and degrades safely", () => {
     );
     // Active-locale rendering follows setLocale.
     assert.equal(setLocale("fr"), true);
-    assert.equal(t("view.modal.ok"), "Compris");
+    assert.equal(t("view.modal.closeTitle"), "Fermer");
     assert.equal(setLocale("de"), true);
-    assert.equal(t("view.modal.ok"), "Verstanden");
+    assert.equal(t("view.modal.closeTitle"), "Schließen");
     assert.equal(setLocale("it"), true);
-    assert.equal(t("view.modal.ok"), "Capito");
+    assert.equal(t("view.modal.closeTitle"), "Chiudi");
     // A missing variable leaves its placeholder instead of crashing.
     assert.equal(setLocale("en"), true);
     assert.equal(t("view.job.manyImages"), "{count} images");
@@ -66,7 +62,7 @@ test("i18n: substitution renders per locale and degrades safely", () => {
     assert.equal(t("view.no.such.key"), "view.no.such.key");
     assert.equal(t("view.no.such.key", undefined, "de"), "view.no.such.key");
     // An unknown explicit locale falls back to the active locale.
-    assert.equal(t("view.modal.ok", undefined, "es"), "Got it");
+    assert.equal(t("view.modal.closeTitle", undefined, "es"), "Close");
   } finally {
     setLocale("en");
   }
