@@ -14,8 +14,12 @@
 
   /* Authentic Dezoomify Palette (Light Theme - Warm Parchment & Cultural Heritage) */
   --dz-page-bg: #fcfeff;
-  --dz-surface-gradient: linear-gradient(180deg, #f7eded 0%, #f7eeee 100%);
+  --dz-surface-gradient: linear-gradient(180deg, #fcf4f4, #f7eded);
+  --dz-list-row-gradient: linear-gradient(180deg, #fcf8f8, #f8f0f0);
   --dz-surface-border: #a19797;
+  --dz-top-highlight: inset 0 1px rgba(255, 255, 255, 0.65);
+  --dz-recess-bg: color-mix(in srgb, var(--dz-page-bg) 94%, var(--dz-surface-border));
+  --dz-recess-shadow: inset 0 1px 3px rgba(66, 49, 45, 0.17);
   /* Natural warm elevation shadow (No sci-fi purple neon aura) */
   --dz-surface-shadow: 0 4px 20px rgba(130, 115, 110, 0.12), 0 1px 3px rgba(0, 0, 0, 0.05);
   --dz-footer-bg: rgba(247, 237, 237, 0.7);
@@ -31,11 +35,13 @@
   --dz-link-subtle: #57534e;
 
   /* Tactile Parchment Button */
-  --dz-btn-gradient: linear-gradient(180deg, #fff9f9 0%, #dfd8d8 100%);
+  --dz-btn-gradient: linear-gradient(180deg, #fff9f9, #f7eeee 48%, #eee5e5 52%, #dfd8d8);
   --dz-btn-border: #8c8080;
-  --dz-btn-hover-gradient: linear-gradient(180deg, #ffffff 0%, #d4cccc 100%);
+  --dz-btn-hover-gradient: linear-gradient(180deg, #fff, #f8efef 48%, #ece2e2 52%, #d4cccc);
   --dz-btn-hover-border: #736767;
+  --dz-btn-pressed-bg: #e8dfdf;
   --dz-btn-text: #1c1917;
+  --dz-btn-shadow: var(--dz-top-highlight), 0 1px 1px rgba(66, 49, 45, 0.15);
 
   /* Secondary Button (Tactile & Understated) */
   --dz-btn-secondary-bg: rgba(0, 0, 0, 0.04);
@@ -73,8 +79,12 @@
   :root {
     /* Art Gallery at Night / Archival Atelier Palette (Warm Charcoal & Dark Walnut) */
     --dz-page-bg: #181615;
-    --dz-surface-gradient: linear-gradient(180deg, #252220 0%, #1e1c1a 100%);
+    --dz-surface-gradient: linear-gradient(180deg, #292623, #201d1b);
+    --dz-list-row-gradient: var(--dz-surface-gradient);
     --dz-surface-border: #3f3935;
+    --dz-top-highlight: inset 0 1px rgba(255, 255, 255, 0.075);
+    --dz-recess-bg: #151312;
+    --dz-recess-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.65);
     --dz-surface-shadow: 0 6px 28px rgba(0, 0, 0, 0.45), 0 1px 3px rgba(0, 0, 0, 0.3);
     --dz-footer-bg: rgba(24, 22, 21, 0.9);
 
@@ -89,11 +99,13 @@
     --dz-link-subtle: #9c9288;
 
     /* Tactile Dark Bronze / Aged Wood Button */
-    --dz-btn-gradient: linear-gradient(180deg, #332e2a 0%, #25211e 100%);
+    --dz-btn-gradient: linear-gradient(180deg, #3a342f, #332d29 48%, #2e2925 52%, #25211e);
     --dz-btn-border: #9e9188;
-    --dz-btn-hover-gradient: linear-gradient(180deg, #3d3732 0%, #2c2825 100%);
+    --dz-btn-hover-gradient: linear-gradient(180deg, #443d37, #3e3732 48%, #37312c 52%, #2c2825);
     --dz-btn-hover-border: #b0a197;
+    --dz-btn-pressed-bg: #2e2925;
     --dz-btn-text: #ece5dd;
+    --dz-btn-shadow: var(--dz-top-highlight), 0 1px 1px rgba(0, 0, 0, 0.35);
 
     /* Secondary Button (Aged Bronze Tone) */
     --dz-btn-secondary-bg: rgba(255, 255, 255, 0.05);
@@ -213,7 +225,7 @@ abbr[title] {
   flex-shrink: 0;
   background: var(--dz-surface-gradient);
   border-bottom: 1px solid var(--dz-surface-border);
-  box-shadow: var(--dz-surface-shadow);
+  box-shadow: var(--dz-top-highlight), var(--dz-surface-shadow);
   position: sticky;
   top: 0;
   z-index: 50;
@@ -223,7 +235,7 @@ abbr[title] {
 .dz-workspace-nav {
   padding-block: var(--dz-space-1);
   border-color: var(--dz-divider);
-  box-shadow: none;
+  box-shadow: var(--dz-top-highlight);
 }
 
 .dz-brand {
@@ -280,7 +292,7 @@ abbr[title] {
   background: var(--dz-surface-gradient);
   border: 1px solid var(--dz-surface-border);
   border-radius: var(--dz-radius-large);
-  box-shadow: var(--dz-surface-shadow);
+  box-shadow: var(--dz-top-highlight), var(--dz-surface-shadow);
   padding: clamp(2rem, 5vw, 4.5rem);
   color: var(--dz-text-primary);
 }
@@ -505,9 +517,10 @@ abbr[title] {
   align-items: center;
   gap: var(--dz-space-1);
   padding: var(--dz-control-inset);
-  background: color-mix(in srgb, var(--dz-page-bg) 94%, var(--dz-surface-border));
+  background: var(--dz-recess-bg);
   border: 1px solid var(--dz-surface-border);
   border-radius: var(--dz-control-group-radius);
+  box-shadow: var(--dz-recess-shadow);
 }
 
 .dz-form:has(.dz-url-field:focus) {
@@ -1086,6 +1099,7 @@ abbr[title] {
   border: 1px solid var(--dz-surface-border);
   border-radius: var(--dz-radius-large);
   box-shadow:
+    var(--dz-top-highlight),
     0 16px 40px rgba(0, 0, 0, 0.35),
     var(--dz-surface-shadow);
   width: min(100%, 640px);
@@ -1359,7 +1373,7 @@ abbr[title] {
   bottom: 0.75rem;
   transform: translateX(-50%);
   z-index: 2;
-  box-shadow: var(--dz-surface-shadow);
+  box-shadow: var(--dz-top-highlight), var(--dz-surface-shadow);
   white-space: nowrap;
 }
 
@@ -1519,8 +1533,15 @@ abbr[title] {
 .dz-image-row {
   display: flex;
   gap: 1.25rem;
-  padding: 1.25rem 0;
-  border-bottom: 1px solid var(--dz-surface-border);
+  padding: 1.25rem;
+  border: 1px solid var(--dz-divider);
+  border-radius: var(--dz-radius-large);
+  background: var(--dz-list-row-gradient);
+  box-shadow: var(--dz-top-highlight);
+}
+
+.dz-image-row + .dz-image-row {
+  margin-block-start: var(--dz-space-2);
 }
 
 .dz-image-thumbnail {
@@ -1533,7 +1554,11 @@ abbr[title] {
   color: var(--dz-text-muted);
   font-size: 0.85rem;
   text-align: center;
-  background: var(--dz-btn-secondary-bg);
+  background: var(--dz-recess-bg);
+  border: 1px solid var(--dz-surface-border);
+  border-radius: var(--dz-radius);
+  padding: var(--dz-space-1);
+  box-shadow: var(--dz-recess-shadow);
 }
 
 .dz-image-thumbnail img {

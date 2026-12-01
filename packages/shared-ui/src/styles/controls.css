@@ -58,11 +58,14 @@
   background: var(--dz-btn-gradient);
   color: var(--dz-btn-text);
   border-color: var(--dz-btn-border);
+  box-shadow: var(--dz-btn-shadow);
 }
 
 .dz-btn-secondary {
   background: var(--dz-btn-secondary-bg);
   color: var(--dz-text-primary);
+  border-color: var(--dz-divider);
+  box-shadow: var(--dz-top-highlight);
 }
 
 :is(.dz-btn-secondary, .dz-btn-ghost):is(:hover, :active):not(:disabled),
@@ -76,9 +79,18 @@
   border-color: var(--dz-btn-hover-border);
 }
 
+.dz-btn-tactile:active:not(:disabled) {
+  background: var(--dz-btn-pressed-bg);
+}
+
+:is(.dz-btn-tactile, .dz-btn-secondary):active:not(:disabled) {
+  box-shadow: var(--dz-recess-shadow);
+}
+
 :is(.dz-btn-tactile, .dz-btn-secondary, .dz-btn-ghost):disabled {
   opacity: 0.55;
   cursor: default;
+  box-shadow: none;
 }
 
 .dz-btn-icon {
