@@ -12,7 +12,6 @@ test-results/
 # Long-term storage lives outside the repo at ~/.config/dezoomify/secrets/.
 .env
 .env.*
-!.env.example
 secrets/
 client_secret_*.json
 *client-secret*.json
