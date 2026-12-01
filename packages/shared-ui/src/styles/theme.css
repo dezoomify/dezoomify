@@ -13,16 +13,19 @@
   --dz-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
   /* Authentic Dezoomify Palette (Light Theme - Warm Parchment & Cultural Heritage) */
-  --dz-page-bg: #fcfeff;
+  --dz-page-bg: #f3ebe1;
+  --dz-page-finish:
+    radial-gradient(circle, rgb(96 70 48 / 9%) 0.5px, transparent 0.8px) 0 0 / 4px 4px,
+    linear-gradient(165deg, #fbf7f1, var(--dz-page-bg) 78%, #ece3d8);
   --dz-surface-gradient: linear-gradient(180deg, #fcf4f4, #f7eded);
   --dz-list-row-gradient: linear-gradient(180deg, #fcf8f8, #f8f0f0);
   --dz-surface-border: #a19797;
   --dz-top-highlight: inset 0 1px rgba(255, 255, 255, 0.65);
-  --dz-recess-bg: color-mix(in srgb, var(--dz-page-bg) 94%, var(--dz-surface-border));
+  --dz-recess-bg: #f8f2eb;
   --dz-recess-shadow: inset 0 1px 3px rgba(66, 49, 45, 0.17);
   /* Natural warm elevation shadow (No sci-fi purple neon aura) */
   --dz-surface-shadow: 0 4px 20px rgba(130, 115, 110, 0.12), 0 1px 3px rgba(0, 0, 0, 0.05);
-  --dz-footer-bg: rgba(247, 237, 237, 0.7);
+  --dz-footer-bg: linear-gradient(180deg, #f7efe8, #ece2d8);
 
   --dz-text-primary: #1c1917;
   --dz-text-secondary: #44403c;
@@ -79,6 +82,7 @@
   :root {
     /* Art Gallery at Night / Archival Atelier Palette (Warm Charcoal & Dark Walnut) */
     --dz-page-bg: #181615;
+    --dz-page-finish: none;
     --dz-surface-gradient: linear-gradient(180deg, #292623, #201d1b);
     --dz-list-row-gradient: var(--dz-surface-gradient);
     --dz-surface-border: #3f3935;
@@ -153,7 +157,7 @@ body {
   padding: 0;
   display: flex;
   flex-direction: column;
-  background-color: var(--dz-page-bg);
+  background: var(--dz-page-finish) var(--dz-page-bg);
   color: var(--dz-text-primary);
   font-family: var(--dz-font-sans);
   font-size: 15px;
