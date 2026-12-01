@@ -1,8 +1,7 @@
 #!/usr/bin/env node
 // Single website builder: regenerates every derived artifact (help pages,
-// wasm glue) and assembles one deployable tree under dist/: the legacy site
-// (vendored under legacy/, copied verbatim) serves /legacy/, and the Vite+React
-// app serves /. The website-deploy workflow runs this on GitHub Actions and
+// wasm glue) and assembles the deployable website under dist/.
+// The website-deploy workflow runs this on GitHub Actions and
 // uploads dist/ to Cloudflare Pages with wrangler; `cargo xtask build web`
 // runs the same script locally. Nothing under dist/ is committed.
 //
@@ -19,26 +18,8 @@ import { fileURLToPath } from "node:url";
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const DIST = path.join(ROOT, "dist");
 
-// The legacy site serves /legacy/ verbatim from legacy/ (vendored from master).
-// These entries are the legacy repo's dev tooling, never served; everything
-// else in legacy/ is copied byte-identical. legacy/functions/proxy.js is
-// bound at /proxy by the functions/proxy.js re-export shim, not by dist/.
-const LEGACY_EXCLUDE = new Set([
-  ".github",
-  ".gitignore",
-  "AGENTS.md",
-  "README.md",
-  "LICENSE",
-  "functions",
-  "node-app",
-  "tests",
-]);
-
-// Function routes: the new app's metadata relay at /api/proxy
-// (functions/api/proxy.ts) and the legacy site's proxy at /proxy
-// (functions/proxy.js re-exporting legacy/functions/proxy.js).
 // _routes.json in the output directory keeps every other path static-only.
-const ROUTES = { version: 1, include: ["/api/proxy", "/proxy"], exclude: [] };
+const ROUTES = { version: 1, include: ["/api/proxy"], exclude: [] };
 
 function run(cmd, args, opts = {}) {
   const res = spawnSync(cmd, args, { stdio: "inherit", cwd: ROOT, ...opts });
@@ -50,19 +31,6 @@ function run(cmd, args, opts = {}) {
 // Copy a whole source tree into dist/ (destRel drops the source prefix).
 function copyTree(srcRel, destRel) {
   fs.cpSync(path.join(ROOT, srcRel), path.join(DIST, destRel), { recursive: true });
-}
-
-// The legacy site serves /legacy/: everything in legacy/ except dev tooling,
-// copied byte-identical.
-function copyLegacy() {
-  const legacyRoot = path.join(ROOT, "legacy");
-  if (!fs.existsSync(path.join(legacyRoot, "functions", "proxy.js"))) {
-    throw new Error("legacy/functions/proxy.js is missing (the /proxy route depends on it)");
-  }
-  for (const entry of fs.readdirSync(legacyRoot, { withFileTypes: true })) {
-    if (LEGACY_EXCLUDE.has(entry.name)) continue;
-    copyTree(path.join("legacy", entry.name), path.join("legacy", entry.name));
-  }
 }
 
 /** The entry bundle, imported glue, and referenced binary must all be present. */
@@ -116,26 +84,18 @@ function main() {
   fs.rmSync(DIST, { recursive: true, force: true });
   run(process.execPath, ["node_modules/vite/bin/vite.js", "build"]);
 
-  // 4. Assemble the legacy site at /legacy/, help at /help/, and Function routes.
-  copyLegacy();
+  // 4. Assemble help and Function routes.
   for (const name of ["favicon.svg", "favicon.png"]) {
     // Help pages at /help/ reference their parent directory's favicon.
     copyTree(name, name);
   }
   copyTree("help", "help");
-  // Keep old app, help, and privacy-policy links working after the promotion.
-  fs.writeFileSync(path.join(DIST, "_redirects"), "/beta / 301\n/beta/* /:splat 301\n");
-  // A top-level 404 disables Pages' implicit SPA fallback for missing files.
-  copyTree("legacy/404.html", "404.html");
   fs.writeFileSync(path.join(DIST, "_routes.json"), `${JSON.stringify(ROUTES, null, 2)}\n`);
 
   // 5. Sanity: the served tree must contain the deployed contract's keys.
   for (const must of [
     "index.html",
     "404.html",
-    "legacy/index.html",
-    "legacy/zoommanager.js",
-    "legacy/dezoomers/zoomify.js",
     "privacy.html",
     "terms.html",
     "help/index.html",
@@ -151,9 +111,7 @@ function main() {
   }
   const count = spawnSync("find", [DIST, "-type", "f"], { encoding: "utf8" });
   const files = count.stdout.trim().split("\n").length;
-  console.log(
-    `build-site: dist/ assembled (${files} files; Vite+React app at /, legacy at /legacy/)`,
-  );
+  console.log(`build-site: dist/ assembled (${files} files)`);
 }
 
 main();

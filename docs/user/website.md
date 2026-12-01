@@ -56,3 +56,4 @@ an image you are not allowed to see.
 
 - [Troubleshooting](./troubleshooting.md)
 - [Install the extension](./browser-extension.md)
+- [Open the archived Dezoomify website](https://dezoomify-legacy.ophir.dev/)

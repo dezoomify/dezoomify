@@ -109,8 +109,11 @@ export function createDevServerHandler({ staticDir, proxyHandler = handleNodePro
       res.end();
       return;
     }
-    if (url.pathname === "/legacy") {
-      res.writeHead(301, { location: `/legacy/${url.search}` });
+    if (url.pathname === "/legacy" || url.pathname.startsWith("/legacy/")) {
+      const archivePath = url.pathname === "/legacy/index.html"
+        ? "/"
+        : url.pathname.slice("/legacy".length) || "/";
+      res.writeHead(301, { location: `https://dezoomify-legacy.ophir.dev${archivePath}${url.search}` });
       res.end();
       return;
     }

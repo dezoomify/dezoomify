@@ -157,7 +157,6 @@ pub fn build_web(_args: &[String]) -> Result<(), String> {
         "src/proxyTransport.ts",
         "src/server/proxy.ts",
         "src/server/proxy-node.ts",
-        "functions/proxy.js",
         "functions/api/proxy.ts",
         "src/server/security.ts",
         "scripts/dev-server.mjs",

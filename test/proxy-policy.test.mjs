@@ -1,11 +1,9 @@
 // Single proxy policy vector: pins the bounded public source policy that lives once
 // in src/server/security.ts and serves POST /api/proxy through
-// src/server/proxy.ts plus functions/api/proxy.ts, while GET /proxy keeps the
-// legacy policy served from legacy/. The legacy app at /legacy/ keeps using /proxy.
+// src/server/proxy.ts plus functions/api/proxy.ts.
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import * as shim from "../functions/proxy.js";
 import { handleProxyRequest } from "../src/server/proxy.ts";
 import { forwardedClientHeaders, PROXY_MAX_BYTES } from "../src/server/security.ts";
 
@@ -15,7 +13,7 @@ function hdr(obj) {
   return { get: (n) => lower[n.toLowerCase()] ?? null };
 }
 
-test("proxy policy vector: 2MB, 5 redirects, header allowlist, manual revalidation, legacy route", async () => {
+test("proxy policy vector: 2MB, 5 redirects, header allowlist, manual revalidation", async () => {
   const stripped = forwardedClientHeaders({
     Accept: "application/json",
     "Accept-Language": "en",
@@ -32,13 +30,6 @@ test("proxy policy vector: 2MB, 5 redirects, header allowlist, manual revalidati
     ["accept", "accept-language", "range", "user-agent"],
     "only the narrow safe set flows upstream",
   );
-
-  // Round trip on the real legacy path: OPTIONS preflight answers locally,
-  // and a GET without url fails closed before any upstream fetch.
-  const preflight = await shim.onRequestOptions();
-  assert.equal(preflight.status, 204, "legacy OPTIONS answers 204");
-  const missing = await shim.onRequestGet({ request: new Request("https://site.test/proxy") });
-  assert.equal(missing.status, 400, "legacy GET without url fails closed");
 
   const base = { websiteOrigin: "https://site.test", disableOriginBucket: true };
   const chain = (redirectsBeforeSuccess) => {

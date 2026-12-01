@@ -27,10 +27,6 @@ import { PROXY_MAX_BYTES } from "./server/security.ts";
 setLocale(pickLocale(navigator.languages?.length ? navigator.languages : navigator.language));
 document.documentElement.lang = getLocale();
 localizeWebsite(document);
-document.getElementById("dz-legacy-notice-close")?.addEventListener("click", () => {
-  const notice = document.getElementById("dz-legacy-notice");
-  if (notice) notice.hidden = true;
-});
 
 const preview = createPreviewControls();
 const proxyTransport = createProxyTransport(fetch, PROXY_MAX_BYTES);
@@ -63,13 +59,6 @@ let previousPhase: ViewPhase | undefined;
 
 const helpNavigation = document.getElementById("dz-help-navigation");
 if (helpNavigation) mountHelpNavigation(helpNavigation, "website");
-
-window.addEventListener("pageswap", (event) => {
-  const destination = event.activation?.entry.url;
-  // Legacy pages do not participate in cross-document transitions.
-  if (destination && new URL(destination).pathname.startsWith("/legacy/"))
-    event.viewTransition?.skipTransition();
-});
 
 function enhanceGuideLink(id: string, open: (link: HTMLElement) => void) {
   const link = document.getElementById(id);

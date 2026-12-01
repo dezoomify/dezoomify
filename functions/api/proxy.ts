@@ -1,8 +1,7 @@
 // Cloudflare Pages Function: binds POST /api/proxy to the pure relay in
 // ../../src/server/proxy.ts. Bounded public source data; no cookies or
 // credentials are accepted or forwarded. Pure modules live outside functions/
-// so that every file under it is a real route (legacy/functions/proxy.js owns
-// the /proxy route for the legacy site).
+// so that every file under it is a real route.
 import { handleProxyRequest } from "../../src/server/proxy.ts";
 import { buildProxyCorsHeaders, forwardedClientHeaders } from "../../src/server/security.ts";
 

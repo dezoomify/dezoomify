@@ -2,8 +2,7 @@
 
 - Keep reusable components host-neutral: products supply storage, actions, and
   platform capabilities.
-- Preserve the light palette inherited from [the legacy app](../../legacy/style.css)
-  and its walnut dark-mode counterpart. Use the shared [theme](src/styles/theme.css)
+- Preserve the light palette and its walnut dark-mode counterpart. Use the shared [theme](src/styles/theme.css)
   for control sizes, type, color, and focus. Edit the [logo](../../favicon.svg)
   once and regenerate its browser and desktop icons from the repository root
   with `node scripts/gen-web-icons.mjs` and `node scripts/gen-desktop-icons.mjs`.
