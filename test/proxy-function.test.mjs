@@ -85,6 +85,19 @@ test("malformed JSON body -> 400", async (_t) => {
   assert.equal(res.status, 400);
 });
 
+test("the proxy request body limit counts UTF-8 bytes without Content-Length", async (t) => {
+  const calls = mockUpstream(() => ({ body: "unexpected" }), t);
+  const rawBody = JSON.stringify({
+    targetUrl: "https://public.test/iiif.json",
+    protocolVersion: 1,
+    ignored: "é".repeat(34_000),
+  });
+  const res = await onRequestPost({ request: postRequest(rawBody) });
+  assert.equal(res.status, 400);
+  assert.equal((await res.json()).reason, "malformed-body");
+  assert.equal(calls.mock.callCount(), 0);
+});
+
 test("missing fields -> 422", async (_t) => {
   const res = await onRequestPost({ request: postRequest('{"protocolVersion":1}') });
   assert.equal(res.status, 422);
