@@ -41,13 +41,19 @@ jobs:
   # provide a GUI session.
   window-e2e:
     if: github.event_name != 'workflow_dispatch'
-    name: Window E2E (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
+    name: Desktop app end-to-end tests (${{ matrix.platform }})
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-latest, windows-latest]
+        include:
+          - platform: Linux
+            runner: ubuntu-24.04
+          - platform: macOS
+            runner: macos-latest
+          - platform: Windows
+            runner: windows-latest
     steps:
       - name: Enable fixture symlinks on Windows
         if: runner.os == 'Windows'
