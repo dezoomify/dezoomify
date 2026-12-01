@@ -52,18 +52,18 @@ body {
   text-align: left;
 }
 
-#root.dz-main:has(> .dz-outcome-card):not(:has(.dz-batch-results)) {
-  margin-block: var(--dz-outcome-gap);
+#root.dz-main:has(> .dz-centered-card):not(:has(.dz-batch-results)) {
+  margin-block: var(--dz-workspace-gap);
   justify-content: center;
 }
 
-#root.dz-main:has(.dz-card > .dz-details):not(:has(.dz-outcome-card, .dz-batch-results)) {
+#root.dz-main:has(.dz-card > .dz-details):not(:has(.dz-centered-card, .dz-batch-results)) {
   flex: 1 1 0;
   min-height: 0;
   margin-block: 1.25rem 0.75rem;
 }
 
-:where(#root .dz-card:has(> .dz-details):not(.dz-outcome-card, :has(.dz-batch-results))) {
+:where(#root .dz-card:has(> .dz-details):not(.dz-centered-card, :has(.dz-batch-results))) {
   display: flex;
   flex-direction: column;
   flex: 1 1 0;
@@ -73,10 +73,6 @@ body {
   > .dz-details {
     order: 1;
     margin-top: auto;
-  }
-
-  > .dz-details > .dz-actions-row {
-    margin-block: 0.25rem;
   }
 
   > .dz-details .dz-log {

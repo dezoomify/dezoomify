@@ -63,7 +63,7 @@
     animation: none;
   }
 
-  :is(.dz-details, .dz-headers-disclosure)::details-content {
+  .dz-headers-disclosure::details-content {
     interpolate-size: allow-keywords;
     block-size: 0;
     overflow: clip;
@@ -72,7 +72,7 @@
       content-visibility var(--dz-motion-enter) allow-discrete;
   }
 
-  :is(.dz-details, .dz-headers-disclosure)[open]::details-content {
+  .dz-headers-disclosure[open]::details-content {
     block-size: auto;
   }
 

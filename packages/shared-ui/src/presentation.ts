@@ -59,7 +59,6 @@ export function presentStatus(
   return {
     phase: status === "idle" || finished ? (status as Presentation["phase"]) : "job",
     headlineKey: headlines[status],
-    ...(status === "discovering" ? { detailKey: "view.step.contactingDetail" as const } : {}),
     progress: null,
     paused: false,
     error: status === "failed" ? (opts?.error ?? { kind: "internal" }) : undefined,

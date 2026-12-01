@@ -2,7 +2,7 @@
 @import "./diagnostics.css";
 @import "./history.css";
 @import "./motion.css";
-@import "./tile-lens.css";
+@import "./workspace-layout.css";
 @import "./outcomes.css";
 
 :root {
@@ -485,8 +485,15 @@ abbr[title] {
   margin-inline: auto;
 }
 
+.dz-entry-mark {
+  display: block;
+  width: clamp(3rem, min(17vw, 13svh), 7rem);
+  height: auto;
+  margin: 0 auto var(--dz-space-3);
+}
+
 .dz-entry-intro {
-  margin: 0;
+  margin: 0 0 var(--dz-space-4);
   color: var(--dz-text-primary);
   font-size: clamp(1.0625rem, 1.75vw, 1.375rem);
   line-height: 1.45;
@@ -558,17 +565,16 @@ abbr[title] {
 }
 
 .dz-progress-header {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) fit-content(50%);
-  align-items: start;
-  gap: var(--dz-space-2);
-  font-size: 1rem;
-  line-height: 1.5;
-  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--dz-space-1) var(--dz-space-3);
 }
 
 .dz-progress-status {
-  font-weight: 600;
+  font: 650 clamp(1.125rem, 2.3vw, 1.65rem) / 1.25 var(--dz-font-sans);
+  letter-spacing: -0.02em;
   color: var(--dz-text-primary);
   min-width: 0;
   display: grid;
@@ -577,12 +583,20 @@ abbr[title] {
   overflow-wrap: anywhere;
 }
 
-.dz-progress-step-detail {
-  grid-column: 2;
+.dz-progress-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--dz-space-1) var(--dz-space-3);
+  color: var(--dz-text-secondary);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
 }
 
-.dz-progress-percent,
-.dz-progress-count {
+.dz-progress-metrics > :empty {
+  display: none;
+}
+
+.dz-progress-percent {
   font-variant-numeric: tabular-nums;
   font-weight: 700;
   color: var(--dz-link-color);
@@ -675,47 +689,14 @@ abbr[title] {
 }
 
 .dz-source-url {
-  --dz-source-tail-width: round(nearest, calc(100% - var(--dz-source-midpoint)), 1ch);
-  flex: 0 1 auto;
+  flex: 1 1 auto;
   min-width: 0;
   font-family: var(--dz-font-mono);
   font-size: 0.82rem;
   color: var(--dz-text-secondary);
-  user-select: all;
-}
-
-/* Inline boxes preserve native selection and copying across both URL halves. */
-.dz-source-url > span {
-  display: inline-block;
   overflow: hidden;
-  vertical-align: bottom;
-}
-
-.dz-source-url-start {
-  max-width: calc(100% - var(--dz-source-tail-width));
   text-overflow: ellipsis;
-}
-
-.dz-source-url-scheme {
-  font-size: 0;
-}
-
-.dz-source-url-end {
-  /* Snap the monospaced suffix to whole characters instead of clipping glyphs. */
-  max-width: var(--dz-source-tail-width);
-  /* Clip the start of this half; its bdi keeps the URL text left-to-right. */
-  direction: rtl;
-}
-
-.dz-job-time {
-  margin-inline-start: auto;
-  flex: 0 0 auto;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.dz-job-time:empty {
-  display: none;
+  user-select: all;
 }
 
 .dz-pulse {
@@ -886,50 +867,55 @@ abbr[title] {
 }
 
 .dz-guidance-item {
-  display: grid;
-  grid-template:
-    "icon title arrow" auto
-    "icon detail arrow" 1fr / 1.75rem minmax(0, 1fr) 0.625rem;
-  gap: var(--dz-space-1) var(--dz-space-3);
-  align-items: start;
-  text-align: start;
-  padding: var(--dz-space-3);
-  border: 1px solid var(--dz-divider);
-  background: var(--dz-btn-secondary-bg);
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  background: transparent;
+  border: none;
+  padding: var(--dz-space-2);
+  border-radius: var(--dz-radius);
   cursor: pointer;
   color: inherit;
+  text-decoration: none;
   font-family: inherit;
-  transition:
-    background-color var(--dz-motion-fast) ease,
-    border-color var(--dz-motion-fast) ease;
+  box-shadow: none;
+  transition: background-color var(--dz-motion-fast) ease;
 }
 
 .dz-guidance-item:hover {
-  border-color: var(--dz-link-color);
-  background: var(--dz-btn-secondary-hover-bg);
+  background: rgba(0, 0, 0, 0.03);
+  text-decoration: none;
+  box-shadow: none;
+  transform: none;
 }
 
-.dz-guidance-item::after {
-  content: "";
-  grid-area: arrow;
-  align-self: center;
-  inline-size: 0.5rem;
-  block-size: 0.5rem;
-  border-block-start: 1.5px solid currentColor;
-  border-inline-end: 1.5px solid currentColor;
-  rotate: 45deg;
+@media (prefers-color-scheme: dark) {
+  .dz-guidance-item:hover {
+    background: rgba(255, 255, 255, 0.04);
+  }
+}
+
+.dz-guidance-item:visited {
+  color: inherit;
+}
+
+.dz-guidance-item-header {
+  font-weight: 600;
+  font-size: 0.98rem;
+  color: var(--dz-link-color);
+  margin-bottom: 0.4rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  transition: color var(--dz-motion-fast) ease;
+}
+
+.dz-guidance-item:visited .dz-guidance-item-title {
   color: var(--dz-link-color);
 }
 
-.dz-guidance-item:dir(rtl)::after {
-  rotate: -45deg;
-}
-
-.dz-guidance-item-title {
-  grid-area: title;
-  font-size: 0.98rem;
-  font-weight: 650;
-  line-height: 1.3;
+.dz-guidance-item:focus-visible {
+  outline: 2px solid var(--dz-link-color);
 }
 
 .dz-guidance-item:hover .dz-guidance-item-title {
@@ -938,8 +924,12 @@ abbr[title] {
   text-underline-offset: 3px;
 }
 
+.dz-guidance-icon {
+  flex-shrink: 0;
+  color: var(--dz-link-color);
+}
+
 .dz-guidance-item-desc {
-  grid-area: detail;
   font-size: 0.9rem;
   color: var(--dz-text-secondary);
   line-height: 1.55;
@@ -1008,7 +998,7 @@ abbr[title] {
   min-height: min-content;
 }
 
-.dz-entry-controls:has(.dz-entry-welcome) {
+.dz-entry-controls:has(.dz-entry-mark) {
   margin-block-start: auto;
 }
 

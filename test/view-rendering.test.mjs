@@ -44,12 +44,12 @@ const callbacks = {
 test("progress updates preserve open diagnostics", () => {
   const el = container();
   render(el, presentProgress({ phase: "discovery", completed: 0, total: null }), callbacks);
-  el.querySelector(".dz-details").open = true;
+  click(el.querySelector(".dz-summary"));
   render(el, presentProgress({ phase: "acquisition", completed: 15, total: 60 }), callbacks);
   assert.equal(el.querySelector("#dz-job-step-text").textContent, "Downloading tiles…");
   assert.equal(el.querySelector("#dz-job-counts").textContent, "15 of 60 tiles");
   assert.equal(el.querySelector('[role="progressbar"]').getAttribute("aria-valuenow"), "15");
-  assert.equal(el.querySelector(".dz-details").open, true);
+  assert.equal(el.querySelector(".dz-summary").getAttribute("aria-expanded"), "true");
 });
 
 test("active downloads update the bar detail while the completed count stays steady", () => {
@@ -310,12 +310,12 @@ test("extension discovery failure offers a diagnostic issue draft and the hosted
     );
     assert.equal(el.querySelector("#dz-card-extension"), null);
     assert.equal(el.querySelector("#dz-card-desktop"), null);
-    const draft = new URL(el.querySelector("#dz-card-report-bug").getAttribute("href"));
+    const draft = new URL(el.querySelector(".dz-details a").getAttribute("href"));
     assert.equal(
       draft.origin + draft.pathname,
       "https://github.com/dezoomify/dezoomify/issues/new",
     );
-    assert.match(el.querySelector("details pre").textContent, /scan-complete/);
+    assert.match(el.querySelector("#dz-job-diagnostics").textContent, /scan-complete/);
     assert.ok(draft.searchParams.get("body").includes(input));
     assert.ok(draft.searchParams.get("body").includes(t("view.discovery.noneExtension")));
     assert.equal(
@@ -348,14 +348,14 @@ test("fallback saves stay successful while original discovery diagnostics remain
       assert.equal(el.querySelector("[data-view-phase]").dataset.viewPhase, "completed");
       assert.equal(el.querySelector(".dz-error-section"), null);
       assert.ok(el.textContent.includes(t("view.done.fallback")));
-      assert.equal(el.querySelector("details").hasAttribute("open"), false);
+      assert.equal(el.querySelector(".dz-summary").getAttribute("aria-expanded"), "false");
       const draft = new URL(
         el
           .querySelector('a[href*="github.com/dezoomify/dezoomify/issues/new"]')
           .getAttribute("href"),
       );
       const body = draft.searchParams.get("body");
-      assert.match(el.querySelector("details pre").textContent, /original parser evidence/);
+      assert.match(el.querySelector("#dz-job-diagnostics").textContent, /original parser evidence/);
       assert.match(body, /saved an image/);
       assert.match(body, /Error code: discovery-failed/);
     }

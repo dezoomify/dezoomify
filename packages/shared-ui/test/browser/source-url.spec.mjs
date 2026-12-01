@@ -1,6 +1,6 @@
 import { expect, test } from "../../../../test/browser/fixtures.mjs";
 
-test("a long source address fits beside elapsed time and copies in full", async ({
+test("a long source address fits on its own row and copies in full", async ({
   page,
   baseURL,
   loadModule,
@@ -30,7 +30,8 @@ test("a long source address fits beside elapsed time and copies in full", async 
     const addressBox = await source.boundingBox(),
       timeBox = await time.boundingBox();
     expect(addressBox.width).toBeGreaterThan(0);
-    expect(addressBox.x + addressBox.width).toBeLessThanOrEqual(timeBox.x + 1);
+    expect(addressBox.x + addressBox.width).toBeLessThanOrEqual(width);
+    expect(addressBox.y + addressBox.height).toBeLessThanOrEqual(timeBox.y);
     expect(timeBox.x + timeBox.width).toBeLessThanOrEqual(width);
     const target = page.getByRole("textbox", { name: "Paste target" });
     await target.fill("");

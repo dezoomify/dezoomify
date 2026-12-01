@@ -124,9 +124,10 @@ const en = {
   "page.preview.fit": "Fit",
   "page.preview.fitLabel": "Fit image inside preview",
   "view.diagnostics.save": "Save diagnostic report",
+  "view.diagnostics.saveShort": "Save report",
+  "view.diagnostics.reportShort": "Report issue",
   "view.diagnostics.copyFailed": "Could not copy. Select and copy the details below.",
-  "view.diagnostics.loadFailed":
-    "Could not read the full report. The available details are shown below.",
+  "view.diagnostics.loadFailed": "Could not read the full report. Some details may be missing.",
   "view.retry.title": "Download paused",
   "view.retry.summary": "{done} of {total} tiles downloaded.",
   "view.retry.explanation":
@@ -226,7 +227,6 @@ const en = {
   "view.step.preflighting": "Checking the image size…",
   "view.step.downloading": "Downloading tiles…",
   "view.step.saving": "Assembling the image…",
-  "view.step.contactingDetail": "Contacting the source site…",
   // Live job section.
   "view.job.techDetails": "Diagnostics",
   "view.job.manyImages": "{count} images",
@@ -299,7 +299,7 @@ const en = {
   "view.job.pixels": "{count} px",
   "view.job.megapixels": "{count} Mpx",
   "view.job.gigapixels": "{count} Gpx",
-  "view.job.preparation": "{percent}% of pixels prepared. Finishing the saved image.",
+  "view.job.preparation": "Assembling the image… {percent}%",
   "view.welcome.title": "How Dezoomify works",
   "view.welcome.tiles":
     "Some high-resolution images are only available through a viewer. Paste the address of the viewer page. Dezoomify retrieves the image tiles and joins them into a single file.",

@@ -168,9 +168,9 @@ test("static accessibility contract: live job region announces progress with a l
     },
   });
   const card = el.querySelector(".dz-card");
-  const sec = card.querySelector(".dz-job-section");
-  assert.equal(sec.getAttribute("role"), "status");
-  assert.equal(sec.getAttribute("aria-live"), "polite");
+  const statuses = card.querySelectorAll('[role="status"]:not([hidden] *)');
+  assert.equal(statuses.length, 1);
+  assert.equal(statuses[0].textContent, "Downloading tiles…");
   const track = card.querySelector("#dz-job-track");
   assert.equal(track.getAttribute("role"), "progressbar");
   assert.equal(track.getAttribute("aria-valuemin"), "0");

@@ -272,6 +272,40 @@ for (const fixture of formats) {
   });
 }
 
+test("discovery centers one status and shows a source address that fits", async ({ page }) => {
+  const source = `${ADDR}/held-source`;
+  const release = Promise.withResolvers();
+  await page.route(source, async (route) => {
+    await release.promise;
+    await route.abort();
+  });
+  try {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize({ width: 1100, height: 900 });
+    await page.goto(ADDR + "/");
+    const dismiss = page.locator("#dz-legacy-notice-close");
+    if (await dismiss.isVisible()) await dismiss.click();
+    await page.locator("#dz-url-input").fill(source);
+    await page.getByRole("button", { name: /find image/i }).click();
+    const status = page.locator(".dz-job-section").getByRole("status");
+    await expect(status).toHaveText("Finding the zoomable image…");
+    const url = page.locator("#dz-job-source-url");
+    await expect(url).toHaveText(source);
+    expect(await url.evaluate((element) => element.scrollWidth)).toBe(
+      await url.evaluate((element) => element.clientWidth),
+    );
+    const job = await page.locator(".dz-job-section").boundingBox();
+    const nav = await page.locator("header").boundingBox();
+    const diagnostics = await page.getByRole("button", { name: "Diagnostics", exact: true }).boundingBox();
+    const upperSpace = job.y - (nav.y + nav.height);
+    const lowerSpace = diagnostics.y - (job.y + job.height);
+    expect(Math.abs(upperSpace - lowerSpace), `${upperSpace}px above and ${lowerSpace}px below`).toBeLessThan(80);
+  } finally {
+    release.resolve();
+    await page.unrouteAll({ behavior: "wait" });
+  }
+});
+
 test("direct acquisition shows its preview while tile responses are held", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const tiles = (url) => url.href.includes("pyramid_files");
@@ -317,7 +351,7 @@ test("direct acquisition shows its preview while tile responses are held", async
     // Completion must follow the held responses, independently of machine speed.
     await expect(page.locator(".dz-completed-section")).toBeVisible({ timeout: 60000 });
     await expect(page.locator(".dz-completed-section")).toContainText(/512/);
-    const diagnostics = page.locator(".dz-details > summary");
+    const diagnostics = page.getByRole("button", { name: "Diagnostics", exact: true });
     const previewBottom = await page.locator("#canvas-wrapper").evaluate((el) => el.getBoundingClientRect().bottom);
     expect(await diagnostics.evaluate((el) => el.getBoundingClientRect().top)).toBeGreaterThan(previewBottom);
     for (const control of ["#preview-zoom-fit", "#preview-zoom-100"]) {
@@ -333,12 +367,12 @@ test("direct acquisition shows its preview while tile responses are held", async
     assert.match(report, /^Outcome: .*completed/);
     assert.ok(report.includes(`canonical: ${url}`));
     assert.match(report, /first_tile: source.kind=resource source.uri=.*pyramid_files/);
-    await page.locator(".dz-details > summary").click();
+    await diagnostics.click();
     const fitsWidth = await page.locator("#dz-job-diagnostics").evaluate(
       (element) => element.scrollWidth <= element.clientWidth,
     );
     assert.ok(fitsWidth, "long diagnostic URLs are readable without horizontal scrolling");
-    await page.locator(".dz-details > summary").click();
+    await diagnostics.click();
     assert.deepEqual(attempts, ["direct"]);
     assert.equal(proxyRequests, 0);
   } finally {
@@ -348,6 +382,7 @@ test("direct acquisition shows its preview while tile responses are held", async
 });
 
 test("webapp fails honestly on a page without a zoomable signal", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto(ADDR + "/", { waitUntil: "networkidle" });
   const input = page.locator("#dz-url-input");
   await expect(input).toBeVisible();
@@ -357,6 +392,24 @@ test("webapp fails honestly on a page without a zoomable signal", async ({ page 
   await expect(page.locator(".dz-error-section")).toBeVisible({ timeout: 30000 });
   const body = await page.locator("#app").innerText();
   assert.match(body, /No zoomable image was found/i);
+  const toggle = page.getByRole("button", { name: "Diagnostics", exact: true });
+  const save = page.getByRole("button", { name: "Save diagnostic report" });
+  const issue = page.getByRole("link", { name: "Report a bug on GitHub" });
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(page.locator("#dz-job-diagnostics")).toBeHidden();
+  await page.setViewportSize({ width: 320, height: 640 });
+  await expect(save).toBeVisible();
+  await expect(issue).toBeVisible();
+  const centerY = (box) => box.y + box.height / 2;
+  expect(centerY(await save.boundingBox())).toBeCloseTo(centerY(await toggle.boundingBox()), 0);
+  expect(centerY(await issue.boundingBox())).toBeCloseTo(centerY(await toggle.boundingBox()), 0);
+  const downloading = page.waitForEvent("download");
+  await save.click();
+  const download = await downloading;
+  expect(download.suggestedFilename()).toMatch(/\.json$/);
+  expect(JSON.parse(fs.readFileSync(await download.path(), "utf8")).context.input).toBe(url);
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(issue).toHaveAttribute("href", /issues\/new\?/);
   await page.getByRole("button", { name: "Start over" }).click();
   await input.fill("view-source:https://www.britishmuseum.org/collection/example");
   await page.getByRole("button", { name: /find image/i }).click();

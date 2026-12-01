@@ -14,7 +14,6 @@ import { HistorySection } from "./history-view.tsx";
 import type { Presentation, ResolutionChoice } from "./presentation.ts";
 import { ProductGuide } from "./product-guide.tsx";
 import { captureScreen, setDialogOrigin } from "./screen-motion.ts";
-import { TileLens } from "./tile-lens.tsx";
 import { formatPixelCount, hostFromUrl } from "./view-helpers.ts";
 import type { PlatformHints, ViewCallbacks, ViewContext, ViewRenderOptions } from "./view-types.ts";
 
@@ -28,39 +27,13 @@ export type {
 } from "./view-types.ts";
 
 import { formatElapsed, renderCompletion, renderSaveGuidance } from "./components.ts";
-import { DiagnosticDetails, diagnosticIssueUrl } from "./diagnostic-details.tsx";
+import { DiagnosticDetails } from "./diagnostic-details.tsx";
 import { t } from "./i18n.ts";
 import { Notice, NoticeAction, NoticeActions } from "./notice.tsx";
 import { RetryActions } from "./retry-actions.tsx";
 import { UrlInput } from "./url-input.tsx";
 
 const logoUrl = new URL("../../../favicon.svg?no-inline", import.meta.url).href;
-
-function GuideButton({
-  product,
-  onOpen,
-  title,
-  description,
-}: {
-  product: "extension" | "desktop";
-  onOpen: React.MouseEventHandler<HTMLButtonElement>;
-  title: string;
-  description: string;
-}) {
-  return (
-    <button
-      type="button"
-      className="dz-guidance-item"
-      id={`dz-card-${product}`}
-      data-guide={product}
-      onClick={onOpen}
-    >
-      <span className="dz-guidance-item-icon" aria-hidden="true" />
-      <span className="dz-guidance-item-title">{title}</span>
-      <span className="dz-guidance-item-desc">{description}</span>
-    </button>
-  );
-}
 
 function ExtensionGuideButton({
   onOpen,
@@ -71,12 +44,26 @@ function ExtensionGuideButton({
 }) {
   if (product === "extension") return null;
   return (
-    <GuideButton
-      product="extension"
-      onOpen={onOpen}
-      title={t("view.display.extTitle")}
-      description={t("view.display.extDesc")}
-    />
+    <button type="button" className="dz-guidance-item" id="dz-card-extension" onClick={onOpen}>
+      <div className="dz-guidance-item-header">
+        <svg
+          className="dz-guidance-icon"
+          width="18"
+          height="18"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          aria-hidden="true"
+        >
+          <rect x="3" y="3" width="18" height="18" rx="2" />
+          <line x1="3" y1="9" x2="21" y2="9" />
+          <line x1="9" y1="21" x2="9" y2="9" />
+        </svg>
+        <span className="dz-guidance-item-title">{t("view.display.extTitle")}</span>
+      </div>
+      <span className="dz-guidance-item-desc">{t("view.display.extDesc")}</span>
+    </button>
   );
 }
 
@@ -88,12 +75,26 @@ function DesktopGuideButton({
   description: string;
 }) {
   return (
-    <GuideButton
-      product="desktop"
-      onOpen={onOpen}
-      title={t("view.display.deskTitle")}
-      description={description}
-    />
+    <button type="button" className="dz-guidance-item" id="dz-card-desktop" onClick={onOpen}>
+      <div className="dz-guidance-item-header">
+        <svg
+          className="dz-guidance-icon"
+          width="18"
+          height="18"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          aria-hidden="true"
+        >
+          <rect x="2" y="3" width="20" height="14" rx="2" />
+          <line x1="8" y1="21" x2="16" y2="21" />
+          <line x1="12" y1="17" x2="12" y2="21" />
+        </svg>
+        <span className="dz-guidance-item-title">{t("view.display.deskTitle")}</span>
+      </div>
+      <span className="dz-guidance-item-desc">{description}</span>
+    </button>
   );
 }
 
@@ -196,10 +197,10 @@ function IdleView({
       <div className="dz-entry-controls">
         <div className="dz-entry-source">
           {showWelcome && (
-            <div className="dz-entry-welcome">
-              <TileLens state="entry" />
+            <>
+              <img className="dz-entry-mark" src={logoUrl} width={128} height={128} alt="" />
               <p className="dz-entry-intro">{t("view.welcome.tiles")}</p>
-            </div>
+            </>
           )}
           <UrlInput
             initialUrl={ctx?.initialUrl}
@@ -227,7 +228,6 @@ function IdleView({
 interface JobDerived {
   paused: boolean;
   step: string;
-  detail?: string;
   sourceUrl: string;
   timeText: string;
   countsText: string;
@@ -303,6 +303,7 @@ function jobStep(
   if (paused) return t("view.job.paused");
   if (retrying > 0) return t("view.job.retryingTiles", { count: retrying });
   if (stalled) return t("view.job.waiting", { host: hostFromUrl(activity.url) });
+  if (presentation.detailKey) return t(presentation.detailKey, presentation.detailVars);
   return t(presentation.headlineKey, presentation.headlineVars);
 }
 
@@ -320,14 +321,10 @@ function deriveJob(presentation: Presentation, ctx?: ViewContext): JobDerived {
     progress,
     ctx?.currentProgress?.estimatedTotalMs,
   );
-  const detail = presentation.detailKey
-    ? t(presentation.detailKey, presentation.detailVars)
-    : undefined;
   const sourceUrl = ctx?.sourceUrl ?? activity.url ?? "";
   return {
     paused,
     step: jobStep(presentation, activity, paused, retrying, showStalled),
-    ...(detail ? { detail } : {}),
     sourceUrl,
     timeText,
     countsText: jobCounts(progress),
@@ -383,30 +380,6 @@ function JobProgressTrack({ job, text }: { job: JobDerived; text: string }) {
   );
 }
 
-function SourceUrl({ url }: { url: string }) {
-  const scheme = url.match(/^https?:\/\//i)?.[0] ?? "";
-  const visible = url.slice(scheme.length);
-  const midpoint = Math.ceil(visible.length / 2);
-  return (
-    <span
-      className="dz-source-url"
-      id="dz-job-source-url"
-      data-dz-anchor="address"
-      style={
-        { "--dz-source-midpoint": `${(midpoint / (visible.length || 1)) * 100}%` } as CSSProperties
-      }
-    >
-      <span className="dz-source-url-start">
-        <span className="dz-source-url-scheme">{scheme}</span>
-        {visible.slice(0, midpoint)}
-      </span>
-      <span className="dz-source-url-end">
-        <bdi dir="ltr">{visible.slice(midpoint)}</bdi>
-      </span>
-    </span>
-  );
-}
-
 function JobView({
   presentation,
   callbacks,
@@ -440,38 +413,34 @@ function JobView({
   const togglePause = d.paused ? callbacks.onResume : callbacks.onPause;
   const pauseLabel = t(d.paused ? "view.job.resume" : "view.job.pause");
   return (
-    <div
-      className={`dz-view-body dz-job-section${d.paused ? " dz-job-paused" : ""}`}
-      role="status"
-      aria-live="polite"
-    >
-      <div
-        className="dz-job-source-row"
-        id="dz-job-source-line"
-        style={{ display: d.sourceUrl ? "" : "none" }}
-        title={d.sourceUrl}
-      >
-        <span className="dz-job-source-label" data-dz-anchor="source">
-          {t("view.job.sourceLabel")}
-        </span>
-        <SourceUrl url={d.sourceUrl} />
-        <span className="dz-job-time" id="dz-job-time">
-          {d.timeText}
-        </span>
-      </div>
+    <div className={`dz-view-body dz-job-section${d.paused ? " dz-job-paused" : ""}`}>
+      {d.sourceUrl ? (
+        <div className="dz-job-source-row" id="dz-job-source-line">
+          <span className="dz-job-source-label" data-dz-anchor="source">
+            {t("view.job.sourceLabel")}
+          </span>
+          <bdi
+            className="dz-source-url"
+            id="dz-job-source-url"
+            data-dz-anchor="address"
+            title={d.sourceUrl}
+            dir="ltr"
+          >
+            {d.sourceUrl}
+          </bdi>
+        </div>
+      ) : null}
       <div className="dz-progress-header">
         <span className="dz-progress-status" data-dz-anchor="heading">
           <span className="dz-pulse" aria-hidden="true" />
-          <span id="dz-job-step-text">{d.step}</span>
-          {d.detail ? (
-            <span className="dz-progress-step-detail" id="dz-job-step-detail">
-              {d.detail}
-            </span>
-          ) : null}
+          <span id="dz-job-step-text" role="status">
+            {d.step}
+          </span>
         </span>
-        <span className="dz-progress-count" id="dz-job-counts">
-          {d.countsText}
-        </span>
+        <div className="dz-progress-metrics">
+          <span id="dz-job-counts">{d.countsText}</span>
+          <span id="dz-job-time">{d.timeText}</span>
+        </div>
       </div>
       <div className="dz-progress-rail">
         <div className="dz-progress-buttons">
@@ -508,6 +477,55 @@ function JobView({
 }
 
 // Display-only, completed, failed, cancelled, generic.
+
+const statusDigits = [
+  "111101101101111",
+  "010110010010111",
+  "111001111100111",
+  "111001011001111",
+  "101101111001001",
+  "111100111001111",
+  "111100111101111",
+  "111001001010010",
+  "111101111101111",
+  "111101111001111",
+];
+
+function OutcomeMark({ failed, status }: { failed: boolean; status?: number }) {
+  const digits =
+    status && status >= 100 && status <= 599 && Number.isInteger(status)
+      ? String(status).split("")
+      : null;
+  return (
+    <div className="dz-outcome-mark">
+      {digits ? (
+        <svg className="dz-outcome-code" viewBox="0 0 87 39" fill="currentColor" aria-hidden="true">
+          {digits.flatMap((digit, column) =>
+            Array.from(statusDigits[Number(digit)], (tile, cell) => {
+              if (tile === "0") return null;
+              const x = column * 32 + (cell % 3) * 8;
+              const y = Math.floor(cell / 3) * 8;
+              return <rect key={`${x}-${y}`} x={x} y={y} width="7" height="7" rx="0.75" />;
+            }),
+          )}
+        </svg>
+      ) : (
+        <svg
+          className="dz-outcome-symbol"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          {failed ? <path d="M12 6v7m0 4h.01" /> : <path d="m6 12 4 4 8-8" />}
+        </svg>
+      )}
+    </div>
+  );
+}
 
 function DisplayOnlyView({
   callbacks,
@@ -613,7 +631,7 @@ function CompletedView({
   return (
     <section className="dz-outcome dz-completed-section" aria-labelledby="dz-completed-title">
       <div className="dz-outcome-main">
-        <TileLens state="completed" />
+        <OutcomeMark failed={false} />
         <div className="dz-outcome-copy">
           <h2
             className="dz-outcome-title dz-completed-title"
@@ -727,7 +745,6 @@ function FailedView({
   const error: JobError = presentation.error ?? { kind: "internal" };
   const product = ctx?.product ?? "website";
   const discovery = isDiscoveryFailure(error);
-  const extensionDiscovery = product === "extension" && discovery;
   const helpUrl =
     product === "extension"
       ? "https://dezoomify.ophir.dev/help/finding-the-image-address.html"
@@ -742,7 +759,7 @@ function FailedView({
       aria-labelledby="dz-failure-title"
     >
       <div className="dz-outcome-main">
-        <TileLens state="failed" status={httpStatusOf(error)} />
+        <OutcomeMark failed status={httpStatusOf(error)} />
         <div className="dz-outcome-copy">
           <div role="alert" aria-atomic="true">
             <h2 id="dz-failure-title" className="dz-outcome-title" data-dz-anchor="heading">
@@ -776,18 +793,6 @@ function FailedView({
             {source}
           </bdi>
         </CopyableText>
-      ) : null}
-      {extensionDiscovery && ctx?.diagnosticReport ? (
-        <p className="dz-failure-report">
-          <a
-            id="dz-card-report-bug"
-            href={diagnosticIssueUrl(ctx.diagnosticReport, error)}
-            target="_blank"
-            rel="noopener"
-          >
-            {t("view.fail.reportBug")}
-          </a>
-        </p>
       ) : null}
       {discovery ? (
         <a className="dz-failure-help" href={helpUrl} target="_blank" rel="noopener">
@@ -873,6 +878,15 @@ function CancelledView({ callbacks }: { callbacks: ViewCallbacks }) {
 
 // Root renderer.
 
+const cardLayouts: Record<Presentation["phase"], string> = {
+  idle: "",
+  job: " dz-centered-card",
+  "display-only": "",
+  completed: " dz-centered-card dz-outcome-card",
+  failed: " dz-centered-card dz-outcome-card",
+  cancelled: "",
+};
+
 function SharedView({
   presentation,
   callbacks,
@@ -893,6 +907,7 @@ function SharedView({
         key={ctx.diagnosticReport.id}
         report={ctx.diagnosticReport}
         error={presentation.error ?? ctx?.discoveryFallback}
+        failed={phase === "failed"}
         callbacks={callbacks}
       />
     ) : null;
@@ -906,9 +921,8 @@ function SharedView({
       </>
     );
   const extensionPanel = ctx?.product === "extension" ? " dz-view--panel" : "";
-  const outcome = ["failed", "completed"].includes(phase) ? " dz-outcome-card" : "";
   return (
-    <div className={`dz-card${extensionPanel}${outcome}`} data-view-phase={phase}>
+    <div className={`dz-card${extensionPanel}${cardLayouts[phase]}`} data-view-phase={phase}>
       {phase === "idle" ? <IdleView callbacks={callbacks} ctx={ctx} options={options} /> : null}
       {phase === "job" ? (
         <JobView
