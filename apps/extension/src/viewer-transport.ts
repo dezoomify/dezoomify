@@ -52,9 +52,6 @@ export function attachViewerTransport(
     const message = event.data as Record<string, unknown> | null;
     if (!message || typeof message !== "object") return;
     if (message.type === "close") {
-      const id = Number.isSafeInteger(message.id) ? (message.id as number) : 0;
-      viewer.dispose();
-      port?.postMessage({ type: "result", id, result: { ok: true } });
       close();
       return;
     }
