@@ -85,7 +85,8 @@
   align-items: center;
   inline-size: max-content;
   max-inline-size: 100%;
-  margin: 0 auto var(--dz-space-4);
+  margin-block: 0 var(--dz-space-4);
+  margin-inline: auto;
   font-size: clamp(1.75rem, 5vw, 2.75rem);
   font-weight: 680;
   line-height: 1.15;
@@ -114,8 +115,9 @@
 
 .dz-workspace[data-loading] {
   .dz-entry-brand {
-    --dz-brand-size: clamp(4.5rem, min(22vw, 17svh), 8rem);
+    --dz-brand-size: clamp(4.5rem, min(32vw, 25svh), 12.5rem);
     grid-template-columns: max-content minmax(0, 0fr);
+    margin-block: min(2.5svh, var(--dz-space-5)) clamp(var(--dz-space-4), 5svh, 3rem);
   }
 
   :is(.dz-history-section, .dz-welcome) {
@@ -139,7 +141,10 @@
   }
 
   .dz-entry-brand {
-    transition: grid-template-columns var(--dz-entry-duration) var(--dz-motion-ease);
+    transition:
+      grid-template-columns var(--dz-entry-duration) var(--dz-motion-ease),
+      margin-block-start var(--dz-entry-duration) var(--dz-motion-ease),
+      margin-block-end var(--dz-entry-duration) var(--dz-motion-ease);
   }
 
   .dz-entry-brand img {
