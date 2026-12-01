@@ -122,7 +122,6 @@ test("the website and legacy notices link to each other and dismiss for the curr
     await expect(nav.getByRole("link", { name, exact: true })).toBeInViewport({ ratio: 1 });
   }
   const notice = page.getByRole("complementary", { name: "Vous cherchez l’ancien Dezoomify ?" });
-  await notice.scrollIntoViewIfNeeded();
   await expect(notice).toBeInViewport({ ratio: 1 });
   await notice.getByRole("link", { name: "Ouvrir l’ancienne version" }).click();
   await expect(page).toHaveURL(`${ADDR}/legacy/`);
@@ -137,8 +136,14 @@ test("the website and legacy notices link to each other and dismiss for the curr
   await expect(warning).toBeHidden();
   assert.deepEqual(errors, [], "legacy scripts still initialize from the relocated directory");
   await page.goto(`${ADDR}/`);
+  const layout = () => page.getByRole("main").evaluate((workspace) => ({
+    height: workspace.getBoundingClientRect().height,
+    scrollHeight: document.documentElement.scrollHeight,
+  }));
+  const withNotice = await layout();
   await notice.getByRole("button", { name: "Fermer", exact: true }).click();
   await expect(notice).toBeHidden();
+  expect(await layout()).toEqual(withNotice);
   await more.focus();
   await page.keyboard.press("Enter");
   const faq = page.getByRole("link", { name: "Questions fréquentes" });
@@ -322,6 +327,7 @@ test("direct acquisition shows its preview while tile responses are held", async
       route.continue();
     });
     await page.goto(ADDR + "/", { waitUntil: "networkidle" });
+    await page.locator("#dz-legacy-notice-close").click();
     const input = page.locator("#dz-url-input");
     await expect(input).toBeVisible();
     const url = `${ADDR}/fetch?url=https://fixtures.test/cli/pyramid.dzi&fields=${"x".repeat(2500)}%2B`;
@@ -384,6 +390,7 @@ test("direct acquisition shows its preview while tile responses are held", async
 test("webapp fails honestly on a page without a zoomable signal", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto(ADDR + "/", { waitUntil: "networkidle" });
+  await page.locator("#dz-legacy-notice-close").click();
   const input = page.locator("#dz-url-input");
   await expect(input).toBeVisible();
   const url = `${ADDR}/fetch?url=https://fixtures.test/cli/plain.html`;
