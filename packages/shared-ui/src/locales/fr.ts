@@ -43,9 +43,11 @@ export const fr = {
   "page.preview.fit": "Ajuster",
   "page.preview.fitLabel": "Adapter l’image à l’aperçu",
   "view.diagnostics.save": "Enregistrer le rapport de diagnostic",
+  "view.diagnostics.saveShort": "Enregistrer",
+  "view.diagnostics.reportShort": "Signaler",
   "view.diagnostics.copyFailed": "Copie impossible. Sélectionnez et copiez les détails ci-dessous.",
   "view.diagnostics.loadFailed":
-    "Le rapport complet est inaccessible. Les détails disponibles sont affichés ci-dessous.",
+    "Le rapport complet est inaccessible. Certains détails peuvent manquer.",
   "view.retry.title": "Téléchargement en pause",
   "view.retry.summary": "{done} tuiles sur {total} ont été récupérées.",
   "view.retry.explanation":
@@ -146,7 +148,6 @@ export const fr = {
   "view.step.preflighting": "Vérification de la taille de l’image…",
   "view.step.downloading": "Téléchargement des tuiles…",
   "view.step.saving": "Assemblage de l’image finale…",
-  "view.step.contactingDetail": "Connexion au site d’origine…",
   // Live job section.
   "view.job.techDetails": "Diagnostic",
   "view.job.manyImages": "{count} images",
@@ -217,8 +218,7 @@ export const fr = {
   "view.job.pixels": "{count} px",
   "view.job.megapixels": "{count} Mpx",
   "view.job.gigapixels": "{count} Gpx",
-  "view.job.preparation":
-    "{percent} % des pixels préparés. Finalisation de l’enregistrement de l’image.",
+  "view.job.preparation": "Assemblage de l’image… {percent} %",
   "view.welcome.title": "Comment fonctionne Dezoomify ?",
   "view.welcome.tiles":
     "Certaines images en haute résolution ne sont accessibles qu'à travers une visionneuse. Dezoomify utilise son adresse pour récupérer les fragments de l'image et reconstituer le fichier complet.",

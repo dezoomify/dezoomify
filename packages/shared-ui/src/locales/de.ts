@@ -43,10 +43,12 @@ export const de = {
   "page.preview.fit": "Einpassen",
   "page.preview.fitLabel": "Bild in die Vorschau einpassen",
   "view.diagnostics.save": "Diagnosebericht speichern",
+  "view.diagnostics.saveShort": "Bericht speichern",
+  "view.diagnostics.reportShort": "Fehler melden",
   "view.diagnostics.copyFailed":
     "Kopieren fehlgeschlagen. Markieren und kopieren Sie die Details unten.",
   "view.diagnostics.loadFailed":
-    "Der vollständige Bericht konnte nicht gelesen werden. Die verfügbaren Details stehen unten.",
+    "Der vollständige Bericht konnte nicht gelesen werden. Einige Details fehlen möglicherweise.",
   "view.retry.title": "Download angehalten",
   "view.retry.summary": "{done} von {total} Kacheln wurden heruntergeladen.",
   "view.retry.explanation":
@@ -150,7 +152,6 @@ export const de = {
   "view.step.preflighting": "Bildgröße wird geprüft…",
   "view.step.downloading": "Kacheln werden heruntergeladen…",
   "view.step.saving": "Endbild wird zusammengesetzt…",
-  "view.step.contactingDetail": "Quellwebsite wird kontaktiert…",
   // Live job section.
   "view.job.techDetails": "Diagnose",
   "view.job.manyImages": "{count} Bilder",
@@ -221,7 +222,7 @@ export const de = {
   "view.job.pixels": "{count} px",
   "view.job.megapixels": "{count} Mpx",
   "view.job.gigapixels": "{count} Gpx",
-  "view.job.preparation": "{percent}% der Pixel vorbereitet. Das Bild wird fertig gespeichert.",
+  "view.job.preparation": "Bild wird zusammengesetzt… {percent} %",
   "view.welcome.title": "So funktioniert Dezoomify",
   "view.welcome.tiles":
     "Manche hochauflösenden Bilder sind nur in einem Bildbetrachter zugänglich. Fügen Sie die Adresse der Seite ein. Dezoomify lädt die Bildkacheln und setzt sie zu einer einzigen Bilddatei zusammen.",

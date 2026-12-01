@@ -1,14 +1,15 @@
 @import "../packages/shared-ui/src/styles/theme.css";
 
 .dz-legacy-notice {
+  position: fixed;
+  z-index: 10;
+  inset-inline-end: var(--dz-page-gutter);
+  inset-block-end: var(--dz-space-4);
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;
   gap: var(--dz-space-2);
-  flex: 0 0 auto;
-  align-self: flex-end;
   inline-size: min(24rem, calc(100% - 2 * var(--dz-page-gutter)));
-  margin: 0 var(--dz-page-gutter) var(--dz-space-4);
   padding: var(--dz-space-2) var(--dz-space-2) var(--dz-space-2) var(--dz-space-3);
   border: 1px solid var(--dz-surface-border);
   border-radius: var(--dz-radius);

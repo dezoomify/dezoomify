@@ -171,6 +171,7 @@ impl<'a> Job<'a> {
                 .map(size),
             completed: 0,
             total: None,
+            active_tiles: None,
             preparation: None,
         };
         host.report(progress.clone());
@@ -180,6 +181,7 @@ impl<'a> Job<'a> {
         let reused_tiles = acquire_plan(plan, host, options, &mut progress).await?;
         host.checkpoint(Gate::Acquisition).await?;
         progress.phase = ProgressPhase::Output;
+        progress.active_tiles = None;
         host.report(progress);
         host.finish(FinishRequest {
             canvas,
@@ -286,6 +288,7 @@ async fn acquire_plan(
     progress.selected = canvas.clone();
     progress.total = Some(total);
     progress.completed = previous.len() as u64;
+    progress.active_tiles = Some(0);
     host.report(progress.clone());
     let mut reused_tiles = Vec::with_capacity(previous.len());
     let tiles = tiles

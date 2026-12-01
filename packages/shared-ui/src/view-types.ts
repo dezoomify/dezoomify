@@ -60,6 +60,8 @@ export interface ViewRenderOptions {
   idleBeforeHistory?: ReactNode;
   after?: ReactNode;
   replace?: ReactElement;
+  /** Place diagnostics after host-owned content such as the website preview. */
+  diagnosticsRoot?: HTMLElement;
 }
 
 export type ViewPhase = Presentation["phase"];

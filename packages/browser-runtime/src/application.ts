@@ -98,6 +98,7 @@ export interface BrowserCapabilities
 export interface BrowserApplicationOptions {
   platformHints?: PlatformHints;
   root: HTMLElement;
+  diagnosticsRoot?: HTMLElement;
   product: "website" | "extension";
   version?: string;
   wasm(): Promise<WasmModule>;
@@ -474,6 +475,7 @@ export function createBrowserApplication(options: BrowserApplicationOptions) {
         historyNow: Date.now(),
       },
       {
+        diagnosticsRoot: options.diagnosticsRoot,
         ...(a?.imageChoice
           ? {
               replace: createElement(ImagePicker, {

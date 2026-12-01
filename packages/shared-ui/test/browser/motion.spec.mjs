@@ -52,7 +52,7 @@ for (const reducedMotion of ["no-preference", "reduce"]) {
         const box = root.getBoundingClientRect();
         return [
           box.height,
-          root.querySelector(".dz-details summary").getBoundingClientRect().top - box.top,
+          root.querySelector(".dz-details [aria-expanded]").getBoundingClientRect().top,
         ];
       }
       const transitions = () =>
