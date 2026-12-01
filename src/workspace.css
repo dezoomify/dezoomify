@@ -105,7 +105,7 @@ body:has(.dz-workspace :is([data-view-phase="idle"], .dz-centered-card)) {
 
 /* Leave room to scroll past the fixed legacy notice. */
 .dz-workspace:has([data-view-phase="failed"]) {
-  margin-block-end: 5.5rem;
+  margin-block-end: 7rem;
 }
 
 .dz-workspace-content {

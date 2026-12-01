@@ -418,6 +418,7 @@ test("mobile discovery failure suggests the extension before offering a diagnost
   const toggle = page.getByRole("button", { name: "Diagnostics", exact: true });
   const save = page.getByRole("button", { name: "Save diagnostic report" });
   const notice = page.getByRole("complementary", { name: "Looking for the old Dezoomify?" });
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   const diagnostics = await toggle.boundingBox();
   expect((await notice.boundingBox()).y).toBeGreaterThanOrEqual(diagnostics.y + diagnostics.height);
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
@@ -431,6 +432,7 @@ test("mobile discovery failure suggests the extension before offering a diagnost
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
 
   await page.setViewportSize({ width: 320, height: 420 });
+  await page.evaluate(() => window.scrollTo(0, 0));
   const overlay = await notice.boundingBox();
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
