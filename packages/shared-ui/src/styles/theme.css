@@ -16,7 +16,7 @@
   --dz-page-bg: #f3ebe1;
   --dz-page-finish:
     radial-gradient(circle, rgb(96 70 48 / 9%) 0.5px, transparent 0.8px) 0 0 / 4px 4px,
-    linear-gradient(165deg, #fbf7f1, var(--dz-page-bg) 78%, #ece3d8);
+    linear-gradient(165deg, #fbf7f1, var(--dz-page-bg) 78%, #ece3d8) no-repeat;
   --dz-surface-gradient: linear-gradient(180deg, #fcf4f4, #f7eded);
   --dz-list-row-gradient: linear-gradient(180deg, #fcf8f8, #f8f0f0);
   --dz-surface-border: #a19797;
@@ -149,6 +149,7 @@ html {
   height: 100%;
   margin: 0;
   padding: 0;
+  background-color: var(--dz-page-bg);
 }
 
 body {
