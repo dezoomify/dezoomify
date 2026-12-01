@@ -46,7 +46,6 @@ function proxyImpl(bytes = okBytes(9)) {
 
 function webDeps({ direct, proxy }) {
   const attempts = [];
-  let started = 0;
   const deps = {
     fetchImpl: (...args) => direct.fetchImpl(...args),
     proxyTransport: { fetchViaProxy: (...args) => proxy.fetchViaProxy(...args) },
@@ -57,14 +56,6 @@ function webDeps({ direct, proxy }) {
         if (record.event === "request") attempts.push(record.fields);
       },
     }),
-    hooks: {
-      onRequestStart: () => {
-        started += 1;
-        return started;
-      },
-      onRequestEnd() {},
-      onUpdate() {},
-    },
   };
   return { deps, attempts };
 }

@@ -138,8 +138,6 @@ export function createDesktopApplication(
   );
   if (typeof document !== "undefined") document.documentElement.lang = getLocale();
 
-  const REQUEST_TIMEOUT_MS = 30000;
-
   function newAttempt() {
     return {
       diagnostics: createAttemptDiagnostics("desktop"),
@@ -196,7 +194,7 @@ export function createDesktopApplication(
 
   function activity(): NonNullable<ViewContext["jobActivity"]> {
     if (!currentAttempt.viewCtx.jobActivity)
-      currentAttempt.viewCtx.jobActivity = { now: Date.now(), timeoutMs: REQUEST_TIMEOUT_MS };
+      currentAttempt.viewCtx.jobActivity = { now: Date.now() };
     return currentAttempt.viewCtx.jobActivity as NonNullable<ViewContext["jobActivity"]>;
   }
 
@@ -240,7 +238,6 @@ export function createDesktopApplication(
       url,
       startedAt: now,
       now,
-      timeoutMs: REQUEST_TIMEOUT_MS,
       lastProgressAt: now,
     };
     startHeartbeat();
@@ -333,7 +330,6 @@ export function createDesktopApplication(
   }
 
   function clearJobViewState(): void {
-    currentAttempt.viewCtx.currentProgress = undefined;
     currentAttempt.viewCtx.jobActivity = undefined;
 
     stopHeartbeat();

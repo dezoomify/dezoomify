@@ -12,12 +12,8 @@ export interface ActivityHooks {
 export interface JobActivityTracker {
   readonly state: JobActivity;
   scheduleUpdate(): void;
-  reset(url: string, timeoutMs: number): void;
+  reset(url: string): void;
   touchProgress(): void;
-  noteRequestStart(): number;
-  noteRequestEnd(id: number, ok: boolean): void;
-  refreshLongestPending(): void;
-  reportHeartbeat(now?: number): boolean;
   startHeartbeat(): void;
   stopHeartbeat(): void;
   pause(): void;
@@ -41,18 +37,8 @@ export function createJobActivity(hooks: ActivityHooks): JobActivityTracker {
     hooks.clearIntervalFn ?? ((t: unknown) => clearTimeout(t as ReturnType<typeof setInterval>));
 
   const state: JobActivity = { now: now() };
-  let requestSeq = 0;
-  const pendingStarts = new Map<number, number>();
-  let completedRequests = 0;
-  let failedRequests = 0;
   let heartbeatTimer: unknown = null;
   let batchedUpdateQueued = false;
-  let lastHeartbeatKey = "";
-
-  function ensure(): JobActivity {
-    if (!state.timeoutMs) state.timeoutMs = 30000;
-    return state;
-  }
 
   /**
    * Coalesce burst progress into one paint per frame: tile completions call
@@ -69,27 +55,11 @@ export function createJobActivity(hooks: ActivityHooks): JobActivityTracker {
     });
   }
 
-  /** Delta key for the heartbeat: only a real change schedules a paint. */
-  function heartbeatKey(at?: number): string {
-    const longest =
-      typeof state.longestPendingMs === "number" ? Math.floor(state.longestPendingMs / 250) : 0;
-    return `${pendingStarts.size}:${completedRequests}:${failedRequests}:${longest}:${Math.floor((at ?? now()) / 1000)}`;
-  }
-
-  function reset(url: string, timeoutMs: number): void {
-    pendingStarts.clear();
-    completedRequests = 0;
-    failedRequests = 0;
+  function reset(url: string): void {
     const at = now();
     state.url = url;
     state.startedAt = at;
     state.now = at;
-    state.detail = undefined;
-    state.pendingRequests = 0;
-    state.completedRequests = 0;
-    state.failedRequests = 0;
-    state.longestPendingMs = 0;
-    state.timeoutMs = timeoutMs;
     state.lastProgressAt = at;
     state.paused = false;
     state.pausedAt = undefined;
@@ -97,58 +67,20 @@ export function createJobActivity(hooks: ActivityHooks): JobActivityTracker {
   }
 
   function touchProgress(): void {
-    ensure().lastProgressAt = now();
-  }
-
-  function noteRequestStart(): number {
-    const id = ++requestSeq;
-    pendingStarts.set(id, now());
-    const a = ensure();
-    a.pendingRequests = pendingStarts.size;
-    refreshLongestPending();
-    return id;
-  }
-
-  function noteRequestEnd(id: number, ok: boolean): void {
-    pendingStarts.delete(id);
-    if (ok) completedRequests += 1;
-    else failedRequests += 1;
-    const a = ensure();
-    a.pendingRequests = pendingStarts.size;
-    a.completedRequests = completedRequests;
-    a.failedRequests = failedRequests;
-    refreshLongestPending();
-    touchProgress();
-  }
-
-  function refreshLongestPending(): void {
-    const a = ensure();
-    const at = a.pausedAt ?? now();
-    a.now = at;
-    let longest = 0;
-    for (const startedAt of pendingStarts.values()) {
-      longest = Math.max(longest, at - startedAt);
-    }
-    a.longestPendingMs = longest;
-  }
-
-  /** Advance the heartbeat once; true when the view changed and repainted. */
-  function reportHeartbeat(at?: number): boolean {
-    refreshLongestPending();
-    const key = heartbeatKey(at);
-    if (key === lastHeartbeatKey) return false;
-    lastHeartbeatKey = key;
-    scheduleBatchedUpdate();
-    return true;
+    const at = now();
+    state.now = state.pausedAt ?? at;
+    state.lastProgressAt = at;
   }
 
   function startHeartbeat(): void {
     stopHeartbeat();
-    lastHeartbeatKey = heartbeatKey();
-    // 500 ms cadence refreshes the data, but the paint is delta-gated and
-    // rAF-batched: idle ticks with no change render nothing.
+    let lastSecond = Math.floor(now() / 1000);
     heartbeatTimer = every(() => {
-      reportHeartbeat();
+      state.now = now();
+      const second = Math.floor(state.now / 1000);
+      if (second === lastSecond) return;
+      lastSecond = second;
+      scheduleBatchedUpdate();
     }, 500);
     const t = heartbeatTimer as unknown as { unref?: () => void };
     if (t && typeof t.unref === "function") {
@@ -190,7 +122,6 @@ export function createJobActivity(hooks: ActivityHooks): JobActivityTracker {
     state.pausedDurationMs = (state.pausedDurationMs ?? 0) + pausedFor;
     state.lastProgressAt = (state.lastProgressAt ?? at) + pausedFor;
     state.now = at;
-    for (const [id, startedAt] of pendingStarts) pendingStarts.set(id, startedAt + pausedFor);
     startHeartbeat();
   }
 
@@ -199,10 +130,6 @@ export function createJobActivity(hooks: ActivityHooks): JobActivityTracker {
     scheduleUpdate: scheduleBatchedUpdate,
     reset,
     touchProgress,
-    noteRequestStart,
-    noteRequestEnd,
-    refreshLongestPending,
-    reportHeartbeat,
     startHeartbeat,
     stopHeartbeat,
     pause,

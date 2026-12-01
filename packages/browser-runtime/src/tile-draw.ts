@@ -12,12 +12,6 @@ export interface TileImageLike {
   naturalHeight: number;
 }
 
-export interface TileDrawHooks {
-  onRequestStart(): number;
-  onRequestEnd(id: number, ok: boolean): void;
-  onUpdate(): void;
-}
-
 export interface TileImageElementLike {
   naturalWidth: number;
   naturalHeight: number;
@@ -92,21 +86,14 @@ export function loadTileImage(
     clearTimeoutFn?: (t: unknown) => void;
     ms?: number;
     signal?: AbortSignal;
-    hooks?: TileDrawHooks;
   } = {},
 ): Promise<TileImageElementLike> {
   if (deps.signal?.aborted) return Promise.reject(new CancelledError());
   const ms = deps.ms ?? 30000;
-  const hooks = deps.hooks;
-  const reqId = hooks ? hooks.onRequestStart() : -1;
   return new Promise((resolve, reject) => {
     const Ctor =
       deps.imageCtor ?? (globalThis as unknown as { Image?: new () => TileImageElementLike }).Image;
     if (!Ctor && typeof Image === "undefined") {
-      if (hooks) {
-        hooks.onRequestEnd(reqId, false);
-        hooks.onUpdate();
-      }
       reject(new InternalError("Ordinary image loading requires a browser Image constructor"));
       return;
     }
@@ -122,10 +109,6 @@ export function loadTileImage(
       deps.signal?.removeEventListener("abort", abort);
       if (timer) clearTimer(timer);
       timer = null;
-      if (hooks) {
-        hooks.onRequestEnd(reqId, ok);
-        hooks.onUpdate();
-      }
       if (ok) resolve(value as TileImageElementLike);
       else reject(value);
     };

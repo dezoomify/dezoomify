@@ -227,7 +227,6 @@ const en = {
   "view.job.techDetails": "Diagnostics",
   "view.job.manyImages": "{count} images",
   "view.job.paused": "Paused",
-  "view.job.retryingTiles": "Retrying tiles ({count})…",
   "view.job.waiting": "Waiting for {host}…",
   "view.job.sourceLabel": "Source",
   "view.job.pause": "Pause",

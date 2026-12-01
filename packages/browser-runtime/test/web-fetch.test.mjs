@@ -9,23 +9,14 @@ function request(uri, purpose = "metadata", headers = []) {
 const signal = new AbortController().signal;
 
 function makeFetcher(fetchImpl, extra = {}) {
-  const events = [];
   const fetcher = createWebFetcher({
     fetchImpl,
     proxyTransport: {
       fetchViaProxy: () => assert.fail("unexpected proxy request"),
     },
-    hooks: {
-      onRequestStart() {
-        events.push("started");
-        return events.length;
-      },
-      onRequestEnd: (_id, ok) => events.push(ok ? "ok" : "failed"),
-      onUpdate: () => {},
-    },
     ...extra,
   });
-  return { fetcher, events };
+  return { fetcher };
 }
 
 test("direct ranges retain exact bytes", async () => {
@@ -126,7 +117,7 @@ test("slow direct metadata keeps the final URI and readable bytes", async (t) =>
     headers: { "content-type": "application/json" },
   });
   Object.defineProperty(response, "url", { value: "https://a.test/final.json" });
-  const { fetcher, events } = makeFetcher(async (_url, init) => {
+  const { fetcher } = makeFetcher(async (_url, init) => {
     init.signal.throwIfAborted();
     assert.equal(init.credentials, "omit");
     assert.equal(init.redirect, "follow");
@@ -139,7 +130,6 @@ test("slow direct metadata keeps the final URI and readable bytes", async (t) =>
   );
   assert.equal(result.finalUri, "https://a.test/final.json");
   assert.deepEqual([...result.bytes], [1, 2]);
-  assert.deepEqual(events, ["started", "ok"]);
 });
 
 test("direct metadata never proxies an upstream refusal and bounds its preview", async () => {
