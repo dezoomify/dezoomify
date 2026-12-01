@@ -365,103 +365,6 @@ abbr[title] {
   overflow-wrap: anywhere;
 }
 
-/* First-run extension guidance is generated from docs/user and rendered
- * inside the same parchment surface as the job UI. */
-.dz-extension-guide {
-  text-align: left;
-  color: var(--dz-text-primary);
-  max-width: 1080px;
-  margin: 0 auto;
-}
-
-.dz-extension-guide h2 {
-  margin: 0;
-  padding: 0;
-  font-size: 1.02rem;
-  color: var(--dz-text-primary);
-}
-
-.dz-guide-steps {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.85rem;
-}
-
-.dz-guide-step {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  overflow: hidden;
-  border: 1px solid var(--dz-surface-border);
-  border-radius: var(--dz-radius);
-  background: rgba(161, 151, 151, 0.08);
-}
-
-.dz-guide-screenshot {
-  display: block;
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  object-fit: contain;
-  background: #292624;
-  border-bottom: 1px solid var(--dz-surface-border);
-}
-
-.dz-guide-step h2,
-.dz-guide-step p {
-  margin-left: 0.9rem;
-  margin-right: 0.9rem;
-}
-
-.dz-guide-step h2 {
-  display: flex;
-  gap: 0.55rem;
-  align-items: baseline;
-  margin-top: 0.85rem;
-}
-
-.dz-extension-guide p,
-.dz-extension-guide li {
-  line-height: 1.5;
-}
-
-.dz-extension-guide p {
-  margin-top: 0.5rem;
-  margin-bottom: 0.9rem;
-}
-
-.dz-guide-note {
-  margin-top: 0.9rem;
-  padding: 0.55rem 0.8rem;
-  border-top: 1px solid var(--dz-surface-border);
-  color: var(--dz-text-secondary);
-  font-size: 0.82rem;
-}
-
-.dz-guide-note h2 {
-  display: inline;
-  margin-right: 0.3rem;
-  font-size: inherit;
-  color: var(--dz-text-primary);
-}
-
-.dz-extension-guide strong {
-  font-weight: 700;
-}
-
-.dz-extension-guide a {
-  overflow-wrap: anywhere;
-}
-
-@media (max-width: 560px) {
-  .dz-guide-steps {
-    grid-template-columns: 1fr;
-  }
-
-  .dz-guide-screenshot {
-    aspect-ratio: 16 / 8;
-  }
-}
-
 .dz-license-text {
   font-size: 0.8rem;
   color: var(--dz-text-muted);
@@ -595,14 +498,6 @@ abbr[title] {
 
 .dz-progress-metrics > :empty {
   display: none;
-}
-
-.dz-progress-percent {
-  font-variant-numeric: tabular-nums;
-  font-weight: 700;
-  color: var(--dz-link-color);
-  text-align: right;
-  overflow-wrap: anywhere;
 }
 
 .dz-progress-track {
@@ -758,71 +653,6 @@ abbr[title] {
 
 .dz-job-paused .dz-play-pause::after {
   clip-path: polygon(49% 28.3%, 80% 50%, 80% 50%, 49% 71.7%);
-}
-
-.dz-tile-counts {
-  margin: 0;
-  font-size: 0.88rem;
-  font-variant-numeric: tabular-nums;
-  color: var(--dz-text-secondary);
-  min-height: 1.35em;
-  line-height: 1.35;
-}
-
-.dz-pending-box {
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-  width: 100%;
-  min-width: 0;
-}
-
-.dz-pending-line {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 0.4rem 0.75rem;
-  font-size: 0.88rem;
-  color: var(--dz-text-secondary);
-  margin: 0;
-  min-width: 0;
-}
-
-.dz-pending-time {
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  margin-left: auto;
-  flex-shrink: 0;
-}
-
-.dz-remaining-track {
-  width: 100%;
-  height: 4px;
-  background: var(--dz-progress-track);
-  border-radius: var(--dz-radius);
-  overflow: hidden;
-}
-
-.dz-remaining-bar {
-  height: 100%;
-  background: var(--dz-text-muted);
-  border-radius: var(--dz-radius);
-  transition: width var(--dz-motion-enter) linear;
-}
-
-.dz-reassure {
-  margin: 0.35rem 0 0;
-  font-size: 0.92rem;
-  color: var(--dz-text-secondary);
-  border-top: 1px solid var(--dz-surface-border);
-  padding-top: 0.7rem;
-}
-
-.dz-job-detail {
-  margin: 0;
-  font-size: 0.88rem;
-  color: var(--dz-text-muted);
 }
 
 /* Transport Indicator Tag (Architectural, Not a Pill) */
