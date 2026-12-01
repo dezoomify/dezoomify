@@ -110,10 +110,11 @@ export function createDevServerHandler({ staticDir, proxyHandler = handleNodePro
       return;
     }
     if (url.pathname === "/legacy" || url.pathname.startsWith("/legacy/")) {
-      const archivePath = url.pathname === "/legacy/index.html"
-        ? "/"
-        : url.pathname.slice("/legacy".length) || "/";
-      res.writeHead(301, { location: `https://dezoomify-legacy.ophir.dev${archivePath}${url.search}` });
+      const archivePath =
+        url.pathname === "/legacy/index.html" ? "/" : url.pathname.slice("/legacy".length) || "/";
+      res.writeHead(301, {
+        location: `https://dezoomify-legacy.ophir.dev${archivePath}${url.search}`,
+      });
       res.end();
       return;
     }
