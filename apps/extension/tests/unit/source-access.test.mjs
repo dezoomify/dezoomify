@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import test from "node:test";
 import { errorPayload, HttpError } from "@dezoomify/browser-runtime";
-import { findLoadedImage } from "../../src/job/loaded-image.ts";
+import { findOriginalImage } from "../../src/job/loaded-image.ts";
 import { createSourceAccess } from "../../src/job/source-access.ts";
 import { inspectSourceDocument } from "../../src/job/source-operations.ts";
 import { installSourceReader } from "../../src/job/source-reader.ts";
@@ -738,7 +738,7 @@ test("single-image recovery validates viewer originals and rejects replaced fram
             ? [image, { ...image, width: -1 }, { ...image, url: "javascript:bad" }]
             : [],
       };
-    if (injection.func === findLoadedImage) {
+    if (injection.func === findOriginalImage) {
       const images = injection.args[0];
       assert.ok(images.length <= 1);
       return { documentUrl, image: images[0] };
@@ -763,9 +763,9 @@ test("single-image recovery validates viewer originals and rejects replaced fram
       },
     });
     await observe("forbidden", signal);
-    assert.deepEqual(await source.loadedImage(signal), image);
+    assert.deepEqual(await source.originalImage(signal), image);
     fake.setFrames([frames[0], { ...frames[1], token: "replacement" }]);
-    assert.equal(await source.loadedImage(signal), undefined);
+    assert.equal(await source.originalImage(signal), undefined);
   } finally {
     source.dispose();
   }

@@ -5,13 +5,16 @@ export interface LoadedImage {
 }
 
 /** Injected without module closures. Prefer viewer originals, then body images,
- * then navigation images. Supplied candidates must belong to live scanned documents.
- * Read intrinsic sizes without fetching or decoding. */
-export function findLoadedImage(viewerImages: LoadedImage[] = []) {
+ * then navigation images, then an unambiguous download link. Supplied candidates
+ * must belong to live scanned documents. Read sizes without fetching or decoding. */
+export function findOriginalImage(viewerImages: LoadedImage[] = []) {
   let image: LoadedImage | undefined;
   for (const candidate of viewerImages) select(candidate);
-  if (image) return { documentUrl: location.href, image };
-  for (const navigation of [false, true]) {
+  if (!image) selectDomImages(false);
+  if (!image) selectDomImages(true);
+  return { documentUrl: location.href, image, url: image ? undefined : downloadLink() };
+
+  function selectDomImages(navigation: boolean) {
     for (const img of document.images) {
       const inNavigation = !!img.closest(
         'header, nav, footer, [role="banner"], [role="navigation"], [role="contentinfo"]',
@@ -22,9 +25,24 @@ export function findLoadedImage(viewerImages: LoadedImage[] = []) {
       if (img.complete && Math.min(width, height) >= 512 && width * height >= 2_000_000)
         select({ url, width, height });
     }
-    if (image) break;
   }
-  return { documentUrl: location.href, image };
+
+  function downloadLink() {
+    let downloadUrl: string | undefined;
+    for (const link of document.querySelectorAll<HTMLAnchorElement>("a[download][href]")) {
+      const url = URL.parse(link.href);
+      if (
+        url &&
+        /^https?:$/.test(url.protocol) &&
+        url.href.length <= 2048 &&
+        /\.(jpe?g|png|webp|gif|avif|tiff?|bmp)$/i.test(url.pathname)
+      ) {
+        if (downloadUrl && url.href !== downloadUrl) return undefined;
+        downloadUrl = url.href;
+      }
+    }
+    return downloadUrl;
+  }
 
   function select(candidate: LoadedImage) {
     const { url, width, height } = candidate;
@@ -39,20 +57,4 @@ export function findLoadedImage(viewerImages: LoadedImage[] = []) {
     )
       image = { url, width, height };
   }
-}
-
-/** A second fallback: one explicit image download, without guessing its dimensions. */
-export function findImageDownloadLink() {
-  const urls = new Set<string>();
-  for (const link of document.querySelectorAll<HTMLAnchorElement>("a[download][href]")) {
-    const url = URL.parse(link.href);
-    if (
-      url &&
-      /^https?:$/.test(url.protocol) &&
-      url.href.length <= 2048 &&
-      /\.(jpe?g|png|webp|gif|avif|tiff?|bmp)$/i.test(url.pathname)
-    )
-      urls.add(url.href);
-  }
-  return { documentUrl: location.href, url: urls.size === 1 ? [...urls][0] : undefined };
 }

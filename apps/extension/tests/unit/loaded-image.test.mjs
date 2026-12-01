@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { parseHTML } from "linkedom";
-import { findImageDownloadLink, findLoadedImage } from "../../src/job/loaded-image.ts";
+import { findOriginalImage } from "../../src/job/loaded-image.ts";
 
 test("selects a loaded image by intrinsic size, independent of CSS size or URL format", (t) => {
   const image = (width, height, src, complete = true) => ({
@@ -16,7 +16,7 @@ test("selects a loaded image by intrinsic size, independent of CSS size or URL f
   const previous = { location: globalThis.location, document: globalThis.document };
   t.after(() => Object.assign(globalThis, previous));
   globalThis.location = { href: "https://gallery.example/" };
-  globalThis.document = { images: [] };
+  globalThis.document = { images: [], querySelectorAll: () => [] };
   const artwork = image(3000, 4000, "https://gallery.example/thumb.jpg");
   artwork.currentSrc = "https://gallery.example/full.jpg";
   document.images = [
@@ -25,11 +25,15 @@ test("selects a loaded image by intrinsic size, independent of CSS size or URL f
     artwork,
     image(5000, 5000, "https://gallery.example/pending", false),
   ];
-  assert.deepEqual(findLoadedImage().image, { url: artwork.currentSrc, width: 3000, height: 4000 });
+  assert.deepEqual(findOriginalImage().image, {
+    url: artwork.currentSrc,
+    width: 3000,
+    height: 4000,
+  });
   document.images = [image(1800, 1200, "data:image/png;base64,AAAA")];
-  assert.equal(findLoadedImage().image.url, document.images[0].src);
+  assert.equal(findOriginalImage().image.url, document.images[0].src);
   document.images = [image(512, 512, "https://gallery.example/tile")];
-  assert.equal(findLoadedImage().image, undefined);
+  assert.equal(findOriginalImage().image, undefined);
 });
 
 test("body images outrank navigation images, which remain a fallback", (t) => {
@@ -40,6 +44,7 @@ test("body images outrank navigation images, which remain a fallback", (t) => {
     <header><nav><img src="https://gallery.example/logo" width="6000" height="4000"></nav></header>
     <main><img src="https://gallery.example/artwork" width="2000" height="1500"></main>
     <div role="contentinfo"><img src="https://gallery.example/footer" width="5000" height="4000"></div>
+    <a download href="https://gallery.example/download.png">Download</a>
   </body></html>`).document;
   document.images = document.querySelectorAll("img");
   for (const img of document.images)
@@ -49,10 +54,11 @@ test("body images outrank navigation images, which remain a fallback", (t) => {
       naturalHeight: Number(img.getAttribute("height")),
     });
   const artwork = document.querySelector("main img");
-  assert.equal(findLoadedImage().image.url, artwork.src);
+  assert.equal(findOriginalImage().image.url, artwork.src);
+  assert.equal(findOriginalImage().url, undefined);
   artwork.naturalWidth = 512;
   artwork.naturalHeight = 512;
-  assert.equal(findLoadedImage().image.url, document.querySelector("nav img").src);
+  assert.equal(findOriginalImage().image.url, document.querySelector("nav img").src);
 });
 
 test("only an unambiguous explicit image download is used as a link fallback", (t) => {
@@ -69,7 +75,8 @@ test("only an unambiguous explicit image download is used as a link fallback", (
     globalThis.document = parseHTML(
       `<html><body>${links.concat(extra).join("")}</body></html>`,
     ).document;
-    return findImageDownloadLink().url;
+    document.images = [];
+    return findOriginalImage().url;
   };
   assert.equal(scan(), undefined);
   assert.equal(
@@ -101,7 +108,7 @@ test("viewer originals outrank large DOM images without inheriting thumbnail thr
   };
   const original = { url: "https://images.example/original.jpg", width: 800, height: 600 };
   assert.deepEqual(
-    findLoadedImage([
+    findOriginalImage([
       { ...original, url: "javascript:bad", width: 9000 },
       { ...original, width: 0 },
       { ...original, width: 400 },
