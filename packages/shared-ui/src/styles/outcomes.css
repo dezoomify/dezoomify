@@ -76,6 +76,7 @@
 .dz-outcome-mark {
   --dz-tile-size: clamp(0.5rem, 1.8cqi, 0.875rem);
   --dz-tile-rule: color-mix(in srgb, currentColor 13%, transparent);
+  --dz-grid-tile: center / var(--dz-tile-size) var(--dz-tile-size);
   --dz-corner: color-mix(in srgb, currentColor 58%, transparent);
   position: relative;
   display: grid;
@@ -86,14 +87,9 @@
   padding: var(--dz-space-2);
   border: 1px solid var(--dz-tile-rule);
   background:
-    linear-gradient(to right, var(--dz-tile-rule) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--dz-tile-rule) 1px, transparent 1px),
-    color-mix(in srgb, currentColor 4%, transparent);
-  background-size:
-    var(--dz-tile-size) var(--dz-tile-size),
-    var(--dz-tile-size) var(--dz-tile-size),
-    auto;
-  background-position: center;
+    linear-gradient(to right, var(--dz-tile-rule) 1px, transparent 1px) var(--dz-grid-tile),
+    linear-gradient(to bottom, var(--dz-tile-rule) 1px, transparent 1px) var(--dz-grid-tile);
+  background-color: color-mix(in srgb, currentColor 4%, transparent);
   color: var(--dz-outcome-tile);
 }
 
@@ -124,7 +120,7 @@
   inline-size: clamp(1.75rem, 6cqi, 3.25rem);
 }
 
-.dz-outcome-source.dz-copy-field {
+.dz-outcome-source {
   align-items: center;
   padding-inline-start: var(--dz-space-3);
   border-color: var(--dz-divider);
@@ -132,11 +128,9 @@
 }
 
 .dz-failure-source {
-  direction: ltr;
   overflow: hidden;
   color: var(--dz-text-secondary);
   font: 0.8125rem / 1.4 var(--dz-font-mono);
-  text-align: start;
   text-overflow: ellipsis;
   user-select: all;
   white-space: nowrap;
@@ -155,12 +149,9 @@
     grid-column: 1 / -1;
     margin-block-start: 0;
   }
-}
 
-@container outcome (max-width: 24rem) {
-  .dz-failure-actions {
-    flex-direction: column;
-    align-items: stretch;
+  .dz-failure-actions > * {
+    flex: auto;
   }
 }
 

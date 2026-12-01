@@ -50,10 +50,7 @@
 }
 
 @media (max-width: 36rem) {
-  .dz-site-nav {
-    gap: 0;
-  }
-
+  .dz-site-nav,
   .dz-product-links,
   .dz-project-links {
     gap: 0;
@@ -106,6 +103,11 @@ body:has(.dz-workspace :is([data-view-phase="idle"], .dz-centered-card)) {
   margin-block: var(--dz-workspace-gap);
 }
 
+/* Leave room to scroll past the fixed legacy notice. */
+.dz-workspace:has([data-view-phase="failed"]) {
+  margin-block-end: 5.5rem;
+}
+
 .dz-workspace-content {
   display: flex;
   flex: 1 0 auto;
@@ -114,10 +116,6 @@ body:has(.dz-workspace :is([data-view-phase="idle"], .dz-centered-card)) {
 
 .dz-workspace-content:has(.dz-centered-card) {
   justify-content: center;
-}
-
-#workspace-diagnostics:empty {
-  display: none;
 }
 
 .dz-workspace:has(.dz-centered-card) #workspace-diagnostics > .dz-details {

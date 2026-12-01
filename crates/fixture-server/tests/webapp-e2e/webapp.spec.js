@@ -418,7 +418,8 @@ test("mobile discovery failure suggests the extension before offering a diagnost
   const toggle = page.getByRole("button", { name: "Diagnostics", exact: true });
   const save = page.getByRole("button", { name: "Save diagnostic report" });
   const notice = page.getByRole("complementary", { name: "Looking for the old Dezoomify?" });
-  expect((await notice.boundingBox()).y).toBeGreaterThan((await toggle.boundingBox()).y);
+  const diagnostics = await toggle.boundingBox();
+  expect((await notice.boundingBox()).y).toBeGreaterThanOrEqual(diagnostics.y + diagnostics.height);
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await expect(page.locator("#dz-job-diagnostics")).toBeHidden();
   await expect(save).toBeVisible();
@@ -428,6 +429,15 @@ test("mobile discovery failure suggests the extension before offering a diagnost
   expect(download.suggestedFilename()).toMatch(/\.json$/);
   expect(JSON.parse(fs.readFileSync(await download.path(), "utf8")).context.input).toBe(url);
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
+
+  await page.setViewportSize({ width: 320, height: 420 });
+  const overlay = await notice.boundingBox();
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  expect(await notice.boundingBox()).toEqual(overlay);
+  const scrolled = await toggle.boundingBox();
+  await notice.getByRole("button", { name: "Close", exact: true }).click();
+  expect(await toggle.boundingBox()).toEqual(scrolled);
   await startOver.click();
   await input.fill("view-source:https://www.britishmuseum.org/collection/example");
   await page.getByRole("button", { name: /find image/i }).click();

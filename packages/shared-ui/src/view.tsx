@@ -791,7 +791,7 @@ function FailedView({
           failedMessage={t("view.desktop.handoffCopyFailed")}
           onCopy={onCopyText && (() => onCopyText(source))}
         >
-          <bdi className="dz-failure-source" title={source} data-dz-anchor="address">
+          <bdi className="dz-failure-source" dir="ltr" title={source} data-dz-anchor="address">
             {source}
           </bdi>
         </CopyableText>

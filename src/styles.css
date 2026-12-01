@@ -15,18 +15,10 @@
   border-radius: var(--dz-radius);
   background: var(--dz-surface-gradient);
   box-shadow: var(--dz-surface-shadow);
-  color: var(--dz-text-primary);
   font-size: 0.875rem;
   line-height: 1.5;
-  text-align: start;
 }
 
 .dz-legacy-notice p {
   margin: 0;
-}
-
-body:has(.dz-workspace [data-view-phase="failed"]) .dz-legacy-notice {
-  position: static;
-  align-self: end;
-  margin: 0 var(--dz-page-gutter) var(--dz-space-4);
 }
