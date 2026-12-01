@@ -348,7 +348,18 @@ function progressValueText(d: JobDerived, presentation: Presentation): string {
 }
 
 function JobProgressTrack({ job, text }: { job: JobDerived; text: string }) {
+  const track = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    if (!job.tiles || !track.current || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
+    observer.observe(track.current);
+    return () => observer.disconnect();
+  }, [job.tiles]);
+
   const variant = job.tiles ? " dz-progress-tiles" : job.determinate ? "" : " dz-indeterminate";
+  // Keep four pixels of color and a two-pixel gap for each individually visible tile.
+  const segmented = job.tiles && width >= job.total * 6;
   const tileStyle = job.tiles
     ? ({
         "--dz-tile-count": job.total,
@@ -358,7 +369,8 @@ function JobProgressTrack({ job, text }: { job: JobDerived; text: string }) {
     : undefined;
   return (
     <div
-      className={`dz-progress-track${variant}`}
+      ref={track}
+      className={`dz-progress-track${variant}${segmented ? " dz-progress-segmented" : ""}`}
       id="dz-job-track"
       role="progressbar"
       aria-valuenow={job.determinate ? job.current : undefined}
