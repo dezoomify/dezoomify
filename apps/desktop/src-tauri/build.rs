@@ -6,8 +6,7 @@ fn main() {
     println!("cargo:rerun-if-changed=capabilities/generated.json");
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-changed=desktop_commands.rs");
-    // The real window shell needs the Tauri build step to resolve
-    // capabilities and embed assets; the lean shell keeps the offline stub.
+    // The window needs the Tauri build step to resolve capabilities and embed assets.
     #[cfg(feature = "tauri")]
     {
         // Desktop commands are registered as an inlined plugin so

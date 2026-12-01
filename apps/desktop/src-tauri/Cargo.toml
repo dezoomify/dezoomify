@@ -3,7 +3,7 @@ name = "dezoomify-desktop"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Dezoomify desktop shell (lean offline shell by default; real Tauri window behind the `tauri` feature)"
+description = "Dezoomify desktop app"
 repository.workspace = true
 
 # Workspace member: shares the root Cargo.lock. The default build stays lean
@@ -20,6 +20,7 @@ path = "src/lib.rs"
 [[bin]]
 name = "dezoomify-desktop"
 path = "src/main.rs"
+required-features = ["tauri"]
 
 [lints]
 workspace = true
@@ -58,9 +59,7 @@ tauri-build = { version = "2", optional = true , features = [] }
 
 [features]
 default = []
-# Real Tauri window shell. Requires the platform webview system packages
-# (on Linux: libwebkit2gtk-4.1-dev, libgtk-3-dev, libsoup-3.0-dev); the lean
-# offline shell stays the default so this manifest keeps building anywhere.
+# The desktop executable requires the platform webview system packages.
 tauri = ["dep:tauri", "dep:tauri-build", "dep:tauri-plugin-dialog", "dep:tauri-plugin-opener", "dep:tauri-plugin-single-instance", "dep:tauri-plugin-updater", "dep:open"]
 # Test-only embedded WebDriver server, used exclusively by
 # `cargo xtask test desktop --e2e-window` (selenium-webdriver client).

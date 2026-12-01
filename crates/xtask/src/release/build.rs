@@ -95,8 +95,8 @@ fn build_cli_artifact(target_os: &str, out: &Path) -> Result<(), String> {
 }
 
 /// Desktop release artifact: runs the canonical `cargo xtask build desktop`
-/// pipeline (lean shell, frontend, window shell, icons, host bundler), then
-/// copies the installer plus the signed updater bundle and signature to `out`'s directory.
+/// pipeline, then copies the installer, signed updater bundle, and signature
+/// to `out`'s directory.
 fn build_desktop_artifact(target: &str, target_os: &str, out: &Path) -> Result<(), String> {
     let host_ok = match target_os {
         "linux" => cfg!(target_os = "linux"),
