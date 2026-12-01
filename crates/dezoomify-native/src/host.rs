@@ -1,7 +1,6 @@
 //! Native platform operations used directly by the shared async algorithm.
 mod image_choice;
 mod workers;
-use crate::output::auto_output_path;
 use std::{
     cell::{Cell, RefCell},
     collections::BTreeSet,
@@ -21,6 +20,7 @@ use crate::{
     http::{FetchLimits, FetchOutcome, TlsPolicy, UserHeaders},
     imaging::{load_image_with_metadata, DecodedTile},
     options::{JobOptions, OutputTarget},
+    output::destination_for,
     pixel_pipe::PixelPipe,
     raster::EncoderTask,
     transport::NativeTransport,
@@ -743,11 +743,7 @@ impl<'a> NativeHost<'a> {
         format: OutputFormat,
         grid: Option<dezoomify::model::OutputGrid>,
     ) -> Result<(), Error> {
-        let destination = match &self.options.output {
-            OutputTarget::File(path) => path.clone(),
-            OutputTarget::AutoDir { dir, format } => auto_output_path(dir, title, *format),
-            OutputTarget::AutoImageDir { dir } => auto_output_path(dir, title, format),
-        };
+        let destination = destination_for(&self.options.output, title, format);
         let task = EncoderTask::start(
             &destination,
             dimensions,
@@ -898,15 +894,8 @@ impl Host for NativeHost<'_> {
             crate::output::validate_destination(path, &self.format, self.options.overwrite)?;
         }
         if self.format.uses_encoded_tiles() {
-            let destination = match &self.options.output {
-                OutputTarget::File(path) => path.clone(),
-                OutputTarget::AutoDir { dir, format } => {
-                    auto_output_path(dir, plan.title.as_deref(), *format)
-                }
-                OutputTarget::AutoImageDir { dir } => {
-                    auto_output_path(dir, plan.title.as_deref(), self.format)
-                }
-            };
+            let destination =
+                destination_for(&self.options.output, plan.title.as_deref(), self.format);
             let probes = std::mem::take(&mut *self.encoded_probes.borrow_mut());
             let mut writer = crate::formats::tile_writer(
                 &destination,

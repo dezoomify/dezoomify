@@ -10,7 +10,7 @@ import {
   presentOutput,
   presentProgress,
 } from "../packages/shared-ui/src/presentation.ts";
-import { openModal, renderView, showExtensionGuidance } from "../packages/shared-ui/src/view.tsx";
+import { renderView, showExtensionGuidance } from "../packages/shared-ui/src/view.tsx";
 import { act, click, document, makeContainer } from "./react-dom.mjs";
 
 const callbacks = {
@@ -420,24 +420,18 @@ test("static accessibility contract: completed and display-only views keep every
   assertButtonsNamed(preview.querySelector(".dz-card"), "display-only");
 });
 
-test("static accessibility contract: modal dialogs are labelled, modal, and dismissible by name", () => {
-  act(() => openModal(document, "Title", "Subtitle", "Body"));
-  const backdrop = document.querySelector(".dz-modal-backdrop");
-  assert.ok(backdrop, "modal backdrop mounted");
-  assert.equal(backdrop.getAttribute("role"), "dialog");
-  assert.equal(backdrop.getAttribute("aria-modal"), "true");
-  const labelledBy = backdrop.getAttribute("aria-labelledby");
-  assert.ok(labelledBy, "dialog names its label");
-  assert.ok(backdrop.querySelector(`#${labelledBy}`), "dialog label target exists");
-  assertButtonsNamed(backdrop, "modal");
-});
-
-test("static accessibility contract: extension guidance renders a labelled React dialog", () => {
+test("extension guidance opens a labelled and dismissible dialog", () => {
   act(() => showExtensionGuidance(document));
   const backdrop = document.querySelector(".dz-modal-backdrop");
   assert.ok(backdrop, "guidance dialog mounted");
   assert.equal(backdrop.getAttribute("role"), "dialog");
   assert.equal(backdrop.getAttribute("aria-modal"), "true");
+  const labelledBy = backdrop.getAttribute("aria-labelledby");
+  assert.ok(labelledBy && backdrop.querySelector(`#${labelledBy}`)?.textContent.trim());
   assertButtonsNamed(backdrop, "extension guidance");
   assert.match(backdrop.textContent, /Chrome Web Store/);
+  const close = backdrop.querySelector('button[aria-label="Close dialog"]');
+  assert.ok(close);
+  act(() => close.click());
+  assert.equal(document.querySelector(".dz-modal-backdrop"), null);
 });

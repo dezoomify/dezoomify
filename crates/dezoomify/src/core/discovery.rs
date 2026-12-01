@@ -548,16 +548,7 @@ impl RoutePattern {
         regex: &'static LazyLock<BytesRegex>,
         template: &'static str,
     ) -> DiscoveryRoute {
-        self.route(RouteAction::RegexLink(regex, template, None))
-    }
-
-    /// Follow a metadata file beneath every captured URL.
-    pub const fn regex_file(
-        self,
-        regex: &'static LazyLock<BytesRegex>,
-        filename: &'static str,
-    ) -> DiscoveryRoute {
-        self.route(RouteAction::RegexLink(regex, "$1", Some(filename)))
+        self.route(RouteAction::RegexLink(regex, template))
     }
 
     /// Follow a metadata file beneath each selected reference.
@@ -736,11 +727,7 @@ enum RouteAction {
         prefix: &'static str,
         suffix: &'static str,
     },
-    RegexLink(
-        &'static LazyLock<BytesRegex>,
-        &'static str,
-        Option<&'static str>,
-    ),
+    RegexLink(&'static LazyLock<BytesRegex>, &'static str),
     Reference(ReferenceSelector, Option<&'static str>),
     TextFile(&'static str),
 }

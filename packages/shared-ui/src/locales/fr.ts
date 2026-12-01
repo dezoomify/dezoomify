@@ -78,8 +78,6 @@ export const fr = {
   "desktop.batch.cancelled": "Non téléchargée",
   "desktop.batch.openNamed": "Ouvrir {title} (image {number})",
   "desktop.batch.revealNamed": "Afficher {title} dans le dossier (image {number})",
-  // Modal chrome (shared view.ts openModal).
-  "view.modal.ok": "Compris",
   "view.modal.closeDialog": "Fermer la boîte de dialogue",
   "view.modal.closeTitle": "Fermer",
   // Desktop-app guidance modal.
@@ -150,7 +148,6 @@ export const fr = {
   "view.job.techDetails": "Diagnostic",
   "view.job.manyImages": "{count} images",
   "view.job.paused": "En pause",
-  "view.job.retryingTiles": "Nouvelle tentative pour {count} tuiles…",
   "view.job.waiting": "En attente de {host}…",
   "view.job.sourceLabel": "Source",
   "view.job.pause": "Pause",

@@ -9,6 +9,10 @@ retrying.** Check the store's exact version and the GitHub deployment ledger.
 Firefox can reconcile an uncertain attempt when AMO confirms that version is
 public; acceptance still does not mean store review has completed.
 
+To set up or replace `CHROME_WS_REFRESH_TOKEN`, follow the
+[Chrome Web Store authentication guide](https://developer.chrome.com/docs/webstore/using-api)
+and save the refresh token in GitHub Secrets.
+
 Keep signing keys backed up separately from source. Losing the updater key
 breaks trust for installed apps. Verify installation through the
 [desktop workflow](../.github/workflows/desktop.yml) before publishing.

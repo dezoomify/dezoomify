@@ -102,15 +102,14 @@ const app = root
         previousPhase = presentation.phase;
       },
       capabilities(context) {
-        const hooks = {
-          onRequestStart: () => context.activity.noteRequestStart(),
-          onRequestEnd: (id: number, ok: boolean) => context.activity.noteRequestEnd(id, ok),
-          onUpdate: context.update,
+        const onAttemptFinished = () => {
+          context.activity.touchProgress();
+          context.update();
         };
         const fetcher = createWebFetcher({
           diagnostics: context.diagnostics,
           proxyTransport,
-          hooks,
+          onAttemptFinished,
         });
         const manual = createManualSave(document);
         return {
@@ -122,7 +121,8 @@ const app = root
               response: { bytes: result.bytes, final_uri: result.finalUri },
             };
           },
-          loadDisplayImage: (url, signal) => loadTileImage(url, { signal, hooks }),
+          loadDisplayImage: (url, signal) =>
+            loadTileImage(url, { signal }).finally(onAttemptFinished),
           canvas() {
             const canvas = document.getElementById("rendering-canvas");
             return canvas instanceof HTMLCanvasElement ? canvas : document.createElement("canvas");
@@ -152,6 +152,3 @@ if (app) {
   window.addEventListener("beforeunload", app.dispose);
   openHash();
 }
-
-export const currentPresentation = () => app?.presentation();
-export const update = () => app?.update();

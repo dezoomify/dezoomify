@@ -68,7 +68,7 @@ jobs:
       - name: Build Firefox package for manual testing
         if: matrix.lane-group == 'extension' && github.event_name == 'pull_request'
         run: |
-          cargo xtask build extension
+          cargo xtask build extension firefox
           unzip -tq target/extension/dezoomify-firefox.zip
       - name: Upload Firefox package
         if: matrix.lane-group == 'extension' && github.event_name == 'pull_request'

@@ -33,30 +33,14 @@ function tracker(now = { at: 1000 }) {
 
 test("reset initializes the job view state", () => {
   const { activity } = tracker();
-  activity.reset("https://a.test/", 30000);
+  activity.reset("https://a.test/");
   assert.equal(activity.state.url, "https://a.test/");
-  assert.equal(activity.state.timeoutMs, 30000);
-  assert.equal(activity.state.pendingRequests, 0);
-});
-
-test("request clocks drive pending and longest-wait gauges", () => {
-  const t = tracker();
-  t.activity.reset("https://a.test/", 30000);
-  const id = t.activity.noteRequestStart();
-  assert.equal(t.activity.state.pendingRequests, 1);
-  t.now.at += 1200;
-  t.activity.refreshLongestPending();
-  assert.ok((t.activity.state.longestPendingMs ?? 0) >= 1200);
-  t.activity.noteRequestEnd(id, true);
-  assert.equal(t.activity.state.pendingRequests, 0);
-  assert.equal(t.activity.state.completedRequests, 1);
-  t.activity.noteRequestEnd(t.activity.noteRequestStart(), false);
-  assert.equal(t.activity.state.failedRequests, 1);
+  assert.equal(activity.state.startedAt, 1000);
 });
 
 test("progress updates batch paints", () => {
   const t = tracker();
-  t.activity.reset("https://a.test/", 30000);
+  t.activity.reset("https://a.test/");
   const before = t.updates;
   t.activity.touchProgress();
   assert.ok((t.activity.state.lastProgressAt ?? 0) > 0);
@@ -68,33 +52,27 @@ test("progress updates batch paints", () => {
   assert.equal(t.updates, before + 1);
 });
 
-test("heartbeat repaints only on real change", () => {
+test("heartbeat paints the elapsed clock once per second", () => {
   const t = tracker();
-  t.activity.reset("https://a.test/", 30000);
+  t.activity.reset("https://a.test/");
   t.activity.startHeartbeat();
   assert.equal(t.intervals.length, 1);
   const tick = t.intervals[0];
   t.now.at += 100;
   tick();
-  t.frames.pop()?.();
-  const painted = t.updates;
-  // Same second, no change: the tick schedules nothing.
-  tick();
   assert.equal(t.frames.length, 0);
-  assert.equal(t.updates, painted);
-  // A new request changes the delta key and repaints.
-  t.activity.noteRequestStart();
-  t.now.at += 1100;
+  t.now.at += 900;
   tick();
-  assert.equal(t.frames.length, 1);
+  t.frames.pop()?.();
+  assert.equal(t.updates, 1);
+  assert.equal(t.activity.state.now, 2000);
   t.activity.stopHeartbeat();
 });
 
-test("pause excludes paused time from elapsed and pending clocks", () => {
+test("pause excludes paused time from elapsed and stall timing", () => {
   const t = tracker();
-  t.activity.reset("https://a.test/", 30000);
+  t.activity.reset("https://a.test/");
   t.activity.startHeartbeat();
-  const id = t.activity.noteRequestStart();
   t.now.at += 500;
   t.activity.pause();
   assert.equal(t.activity.state.paused, true);
@@ -103,8 +81,5 @@ test("pause excludes paused time from elapsed and pending clocks", () => {
   t.activity.resume();
   assert.equal(t.activity.state.paused, false);
   assert.equal(t.activity.state.pausedDurationMs, 5000);
-  t.now.at += 250;
-  t.activity.refreshLongestPending();
-  assert.equal(t.activity.state.longestPendingMs, 750);
-  t.activity.noteRequestEnd(id, true);
+  assert.equal(t.activity.state.lastProgressAt, 6000);
 });

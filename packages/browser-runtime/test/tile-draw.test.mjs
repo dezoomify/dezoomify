@@ -2,18 +2,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { drawPlacedTile, loadTileImage } from "../src/tile-draw.ts";
 
-function hooks() {
-  let seq = 0;
-  return {
-    onRequestStart() {
-      seq += 1;
-      return seq;
-    },
-    onRequestEnd() {},
-    onUpdate() {},
-  };
-}
-
 function ctx2d(drawn = []) {
   return {
     drawn,
@@ -62,14 +50,17 @@ test("drawPlacedTile measures ordinary image elements by natural size", () => {
 
 test("image timeout settles once even when clearing src fires an error", async () => {
   let timeout;
-  let completions = 0;
+  let cleared = false;
   class Image {
     handlers = {};
     addEventListener(type, fn) {
       this.handlers[type] = fn;
     }
     set src(value) {
-      if (value === "") this.handlers.error();
+      if (value === "") {
+        cleared = true;
+        this.handlers.error();
+      }
     }
   }
   const pending = loadTileImage("https://a.test/slow.jpg", {
@@ -80,12 +71,6 @@ test("image timeout settles once even when clearing src fires an error", async (
       return 1;
     },
     clearTimeoutFn: () => {},
-    hooks: {
-      ...hooks(),
-      onRequestEnd: () => {
-        completions += 1;
-      },
-    },
   });
   timeout();
   await assert.rejects(pending, {
@@ -93,11 +78,10 @@ test("image timeout settles once even when clearing src fires an error", async (
     transport: "display-only",
     request: "https://a.test/slow.jpg",
   });
-  assert.equal(completions, 1);
+  assert.equal(cleared, true);
 });
 
 test("loadTileImage resolves on load and rejects on error", async () => {
-  const h = hooks();
   class FakeImg {
     constructor() {
       this.handlers = {};
@@ -113,7 +97,6 @@ test("loadTileImage resolves on load and rejects on error", async () => {
     imageCtor: FakeImg,
     setTimeoutFn: () => null,
     clearTimeoutFn: () => {},
-    hooks: h,
   });
   assert.ok(img instanceof FakeImg);
   class BrokenImg {
@@ -127,7 +110,6 @@ test("loadTileImage resolves on load and rejects on error", async () => {
       imageCtor: BrokenImg,
       setTimeoutFn: () => null,
       clearTimeoutFn: () => {},
-      hooks: h,
     }),
     { kind: "network-failure", transport: "display-only", request: "https://a.test/2.png" },
   );

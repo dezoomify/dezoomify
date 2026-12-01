@@ -594,11 +594,7 @@ fn load_bulk_entries(
     if let Some(entries) = extract_iiif_collection_urls(&content, Some(bulk_arg)) {
         return Ok(entries);
     }
-    let entries = parse_text_list(&content);
-    if remote && entries.is_empty() && content.trim_start().starts_with('{') {
-        return Ok(vec![(bulk_arg.to_string(), None)]);
-    }
-    Ok(entries)
+    Ok(parse_text_list(&content))
 }
 
 fn fetch_bulk_url(
@@ -615,7 +611,7 @@ fn fetch_bulk_url(
         ..FetchLimits::default()
     };
     let outcome = fetch(url, &BTreeMap::new(), Some(&user), &limits).map_err(|e| e.to_string())?;
-    if !(200..300).contains(&outcome.status) {
+    if !outcome.ok() {
         return Err(format!(
             "bulk fetch failed with http status {}",
             outcome.status

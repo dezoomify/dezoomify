@@ -158,8 +158,6 @@ const en = {
   "desktop.batch.cancelled": "Not downloaded",
   "desktop.batch.openNamed": "Open {title} (image {number})",
   "desktop.batch.revealNamed": "Show {title} in folder (image {number})",
-  // Modal chrome (shared view.ts openModal).
-  "view.modal.ok": "Got it",
   "view.modal.closeDialog": "Close dialog",
   "view.modal.closeTitle": "Close",
   // Desktop-app guidance modal.
@@ -229,7 +227,6 @@ const en = {
   "view.job.techDetails": "Diagnostics",
   "view.job.manyImages": "{count} images",
   "view.job.paused": "Paused",
-  "view.job.retryingTiles": "Retrying tiles ({count})…",
   "view.job.waiting": "Waiting for {host}…",
   "view.job.sourceLabel": "Source",
   "view.job.pause": "Pause",

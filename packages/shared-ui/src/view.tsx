@@ -240,14 +240,14 @@ interface JobDerived {
   donePct: number;
 }
 
-function jobProgress(presentation: Presentation, ctx?: ViewContext) {
+function jobProgress(presentation: Presentation) {
   const current = presentation.progress?.current ?? 0;
   const total = presentation.progress?.total ?? 0;
   const pixels = presentation.progress?.unit === "pixels";
   const determinate = total > 0;
   const tiles = determinate && !pixels;
   const donePct = determinate ? Math.max(0, Math.min(100, (current / total) * 100)) : 0;
-  const activeTiles = presentation.progress?.activeTiles ?? ctx?.currentProgress?.active ?? 0;
+  const activeTiles = presentation.progress?.activeTiles ?? 0;
   const active = tiles ? Math.max(0, Math.min(activeTiles, Math.max(0, total - current))) : 0;
   return { current, total, pixels, determinate, tiles, donePct, active };
 }
@@ -256,7 +256,6 @@ function jobTiming(
   activity: JobActivity,
   preparing: boolean,
   progress: ReturnType<typeof jobProgress>,
-  estimate?: number,
 ) {
   const { current, total, determinate } = progress;
   const now = activity.now;
@@ -267,12 +266,10 @@ function jobTiming(
   const lastProgressAt = activity.lastProgressAt ?? startedAt;
   const stalledMs = Math.max(0, timerNow - lastProgressAt);
   const showStalled = stalledMs >= 10000 && !preparing;
-  const estimatedTotalMs = preparing
-    ? undefined
-    : (estimate ??
-      (determinate && current >= 2 && elapsedMs >= 2000
-        ? Math.round((elapsedMs / current) * total)
-        : undefined));
+  const estimatedTotalMs =
+    !preparing && determinate && current >= 2 && elapsedMs >= 2000
+      ? Math.round((elapsedMs / current) * total)
+      : undefined;
   const timeText = elapsed
     ? `${elapsed}${typeof estimatedTotalMs === "number" && estimatedTotalMs > elapsedMs ? ` / ~${formatElapsed(estimatedTotalMs)}` : ""}`
     : "";
@@ -298,11 +295,9 @@ function jobStep(
   presentation: Presentation,
   activity: JobActivity,
   paused: boolean,
-  retrying: number,
   stalled: boolean,
 ): string {
   if (paused) return t("view.job.paused");
-  if (retrying > 0) return t("view.job.retryingTiles", { count: retrying });
   if (stalled) return t("view.job.waiting", { host: hostFromUrl(activity.url) });
   if (presentation.detailKey) return t(presentation.detailKey, presentation.detailVars);
   return t(presentation.headlineKey, presentation.headlineVars);
@@ -311,21 +306,15 @@ function jobStep(
 function deriveJob(presentation: Presentation, ctx?: ViewContext): JobDerived {
   // Clock readings are host-injected; hosts without timing get the zero epoch.
   const activity: JobActivity = ctx?.jobActivity ?? { now: 0 };
-  const progress = jobProgress(presentation, ctx);
+  const progress = jobProgress(presentation);
   const { current, total, active, determinate, tiles, donePct } = progress;
-  const retrying = Math.max(0, Math.min(ctx?.currentProgress?.retrying ?? 0, active));
   const preparing = presentation.headlineKey === "view.step.saving";
   const paused = !preparing && (presentation.paused || activity.paused === true);
-  const { timeText, showStalled } = jobTiming(
-    activity,
-    preparing,
-    progress,
-    ctx?.currentProgress?.estimatedTotalMs,
-  );
+  const { timeText, showStalled } = jobTiming(activity, preparing, progress);
   const sourceUrl = ctx?.sourceUrl ?? activity.url ?? "";
   return {
     paused,
-    step: jobStep(presentation, activity, paused, retrying, showStalled),
+    step: jobStep(presentation, activity, paused, showStalled),
     sourceUrl,
     timeText,
     countsText: jobCounts(progress),
@@ -1045,22 +1034,16 @@ export function renderView(
 // Overlays (guidance modal, choosers, consent).
 
 function ModalCard({
-  id,
   title,
   subtitle,
   body,
-  actions,
   hostDocument,
-  showClose = true,
   onClose,
 }: {
-  id?: string;
   title: string;
   subtitle?: string;
   body: ReactNode;
-  actions?: ReactNode;
   hostDocument: Document;
-  showClose?: boolean;
   onClose(): void;
 }) {
   const dialog = useRef<HTMLDivElement>(null);
@@ -1083,7 +1066,6 @@ function ModalCard({
   }, [hostDocument, onClose]);
   return (
     <div
-      id={id}
       ref={dialog}
       tabIndex={-1}
       className="dz-modal-backdrop"
@@ -1096,22 +1078,19 @@ function ModalCard({
           <h2 id="dz-modal-title" className="dz-modal-title">
             {title}
           </h2>
-          {showClose ? (
-            <button
-              type="button"
-              className="dz-btn-ghost dz-btn-icon dz-modal-close"
-              aria-label={t("view.modal.closeDialog")}
-              title={t("view.modal.closeTitle")}
-              onClick={onClose}
-            >
-              <CloseIcon />
-            </button>
-          ) : null}
+          <button
+            type="button"
+            className="dz-btn-ghost dz-btn-icon dz-modal-close"
+            aria-label={t("view.modal.closeDialog")}
+            title={t("view.modal.closeTitle")}
+            onClick={onClose}
+          >
+            <CloseIcon />
+          </button>
         </div>
         <div className="dz-modal-content">
           {subtitle ? <p className="dz-modal-subtitle">{subtitle}</p> : null}
           <div className="dz-modal-body">{body}</div>
-          {actions ? <div className="dz-modal-actions">{actions}</div> : null}
         </div>
       </div>
     </div>
@@ -1183,33 +1162,6 @@ function mountOverlay(
   };
   removeOverlay = remove;
   flushSync(() => root.render(render(close)));
-}
-
-export function openModal(
-  hostDocument: Document,
-  title: string,
-  subtitle: string,
-  content: ReactNode,
-): void {
-  mountOverlay(hostDocument, undefined, (close) => (
-    <ModalCard
-      title={title}
-      subtitle={subtitle}
-      hostDocument={hostDocument}
-      onClose={close}
-      body={<div>{content}</div>}
-      actions={
-        <button
-          type="button"
-          className="dz-btn-tactile dz-modal-ok"
-          style={{ minWidth: "100px" }}
-          onClick={close}
-        >
-          {t("view.modal.ok")}
-        </button>
-      }
-    />
-  ));
 }
 
 // Guidance dialogs.

@@ -53,7 +53,7 @@ fn expand(
     resource: DiscoveryResource<'_>,
 ) -> (Vec<Result<String, DiscoveryError>>, Option<&'static str>) {
     match route.handler {
-        RouteAction::RegexLink(regex, template, filename) => {
+        RouteAction::RegexLink(regex, template) => {
             let mut references: Vec<_> = regex
                 .captures_iter(resource.bytes())
                 .map(|captures| {
@@ -70,7 +70,7 @@ fn expand(
                     "metadata path missing".into(),
                 )));
             }
-            (references, filename)
+            (references, None)
         }
         RouteAction::Reference(selector, filename) => (
             resource

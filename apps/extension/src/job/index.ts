@@ -70,9 +70,6 @@ const app = createBrowserApplication({
   product: "extension",
   version: api.runtime.getManifest().version,
   wasm: () => wasm,
-  openSource: () => {
-    if (sourceTabId !== null) void api.tabs.update(sourceTabId, { active: true });
-  },
   onStatus(presentation, url) {
     document.title = presentation.phase === "job" ? jobPageTitle(url) : EXTENSION_JOB_BASE_TITLE;
     syncIndicator(presentation.phase === "job", presentation.phase === "failed");

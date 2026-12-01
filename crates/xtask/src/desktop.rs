@@ -1,8 +1,6 @@
 //! `cargo xtask build desktop [--unsigned-test]` / `test desktop` /
-//! `dev desktop`: the real desktop pipeline. The lean shell (default
-//! features, pure Rust) always compiles; the Tauri window shell (feature
-//! `tauri`) additionally needs the platform webview system packages and is
-//! compiled when they are present. Bundling runs only without
+//! `dev desktop`: the desktop pipeline. `build desktop` builds only the
+//! library when the platform webview packages are absent. Bundling runs only without
 //! `--unsigned-test` and only when the bundler prerequisites exist.
 //!
 //! Bundle matrix (built on the matching host, `tauri.conf.json`
@@ -14,10 +12,9 @@
 //! macOS builds `app`/`dmg` (needs the Xcode Command Line Tools plus `icon.icns`).
 //! A target is available only when its recipe and host tools are present;
 //! otherwise bundling fails closed naming the exact prerequisites.
-//! `--unsigned-test` is the no-bundle CI path: lean shell, frontend, and
-//! window shell compile, then it stops before the bundler.
+//! `--unsigned-test` stops before the bundler.
 //!
-//! Order is fixed: lean shell, frontend, window shell, icons, bundler.
+//! Window build order: frontend, executable, icons, bundler.
 //!
 //! `dezoomify-desktop` is a member of the root workspace and shares the root
 //! `Cargo.lock`; the default features keep it offline-capable.
@@ -62,9 +59,6 @@ pub(crate) fn build_desktop_with_bundle_features(
         let _: serde_json::Value =
             serde_json::from_str(&text).map_err(|e| format!("bad json {rel}: {e}"))?;
     }
-    // The lean shell always compiles: it is the deterministic gate.
-    super::command::cargo(&["build", "-p", DESKTOP_PKG])?;
-    println!("build desktop: lean shell compiled (target/debug/dezoomify-desktop)");
     if tauri_system_ready() {
         build_frontend()?;
         super::command::cargo(&[
@@ -83,10 +77,11 @@ pub(crate) fn build_desktop_with_bundle_features(
         }
         bundle(bundle_features)
     } else {
+        super::command::cargo(&["build", "-p", DESKTOP_PKG, "--lib"])?;
         println!(
             "build desktop: window shell skipped; install the webview system packages to enable it ({WEBKIT_SYSTEM_PACKAGES})"
         );
-        println!("build desktop: ok (lean shell; no bundle)");
+        println!("build desktop: ok (library only; no bundle)");
         Ok(())
     }
 }
@@ -151,7 +146,7 @@ fn test_desktop_e2e_window() -> Result<(), String> {
 }
 
 fn run_window_spec(bin: &std::path::Path, spec: &str) -> Result<(), String> {
-    // Snapshot the binary so a lean rebuild cannot replace the window during the spec.
+    // Isolate this spec's executable from other feature builds.
     let stage = super::cargo_target_directory()?
         .join("e2e-window")
         .join(spec);
@@ -190,7 +185,7 @@ fn ensure_window_e2e_deps() -> Result<(), String> {
 pub fn dev_desktop() -> Result<(), String> {
     if !tauri_system_ready() {
         return Err(format!(
-            "dev desktop needs the webview system packages ({WEBKIT_SYSTEM_PACKAGES}); the lean shell has no window to develop against"
+            "dev desktop needs the webview system packages ({WEBKIT_SYSTEM_PACKAGES})"
         ));
     }
     let bin = build_window_shell("tauri")?;
