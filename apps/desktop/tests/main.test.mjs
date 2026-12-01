@@ -237,6 +237,17 @@ test("desktop offers Download all for ready images and keeps every batch result"
   assert.deepEqual(opened, [[saved, false]]);
 });
 
+test("cancelling a single image returns to the form and ignores late completion", async () => {
+  const { root, start, historyStore } = mountDesktop();
+  const invocation = await start();
+  click(root.querySelector("#dz-btn-cancel"));
+  assert.ok(root.querySelector("#dz-url-input"));
+  await act(() => invocation.resolve(output));
+  assert.ok(root.querySelector("#dz-url-input"));
+  const [recent] = JSON.parse(historyStore.get("dezoomify.desktop.history.v2"));
+  assert.equal(recent.status, "cancelled");
+});
+
 test("cancelling before the first batch event preserves results and ignores retired events", async () => {
   const { root, start } = mountDesktop();
   const invocation = await start();

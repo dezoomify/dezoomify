@@ -526,10 +526,11 @@ export function createDesktopApplication(
 
   function handleCancel(): void {
     if (isTerminalNow()) return;
-    const handle = currentAttempt.activeHandle;
-
-    if (handle) void handle.cancel().catch(() => undefined);
-    if (!currentAttempt.batch) handleReset();
+    if (!currentAttempt.batch) {
+      handleReset();
+      return;
+    }
+    void currentAttempt.activeHandle?.cancel().catch(() => undefined);
   }
 
   function handlePause(): void {
