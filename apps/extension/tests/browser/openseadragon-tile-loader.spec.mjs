@@ -99,12 +99,16 @@ async function loadFixture(mode) {
   const request = { handle, source_url: location.href, level: 8, column: 0, row: 0 };
   const extent = { width: 256, height: 256 };
   const channelId = crypto.randomUUID();
+  const released = Promise.withResolvers();
   // Attach the extension transport exactly as the scanner entrypoint does,
   // so the listener shares this injection's loader map.
   TileSession.attachViewerTransport(channelId, {
     handles: [handle],
     read: TileSession.readViewerTile,
-    dispose: () => TileSession.releaseViewerTiles([handle]),
+    dispose() {
+      TileSession.releaseViewerTiles([handle]);
+      released.resolve();
+    },
   });
   // Stand in for the isolated bridge: hand over a MessagePort and speak the
   // channel protocol over it exactly as the extension does.
@@ -123,7 +127,9 @@ async function loadFixture(mode) {
       channel.port1.postMessage(message);
     });
   const result = await send({ type: "read-tile", id: 1, request, extent });
-  await send({ type: "close", id: 2 });
+  channel.port1.postMessage({ type: "close" });
+  channel.port1.close();
+  await released.promise;
   const retired = await TileSession.readViewerTile(request, extent);
   if (retired.ok) throw new Error("retired source still loads tiles");
   if (!result.ok) return result.error;
