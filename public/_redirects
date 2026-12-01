@@ -1,0 +1,6 @@
+/beta / 301
+/legacy https://dezoomify-legacy.ophir.dev/ 301
+/legacy/ https://dezoomify-legacy.ophir.dev/ 301
+/legacy/index.html https://dezoomify-legacy.ophir.dev/ 301
+/beta/* /:splat 301
+/legacy/* https://dezoomify-legacy.ophir.dev/:splat 301

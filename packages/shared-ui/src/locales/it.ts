@@ -35,17 +35,17 @@ export const it = {
   "page.footer.faq": "Domande frequenti",
   "page.footer.privacy": "Privacy",
   "page.footer.terms": "Condizioni d’uso",
-  "page.legacy.title": "Cerchi il vecchio Dezoomify?",
-  "page.legacy.link": "Apri la versione precedente",
   "page.preview.zoomOut": "Riduci zoom",
   "page.preview.zoomIn": "Aumenta zoom",
   "page.preview.reset": "Ripristina lo zoom al 100 per cento",
   "page.preview.fit": "Adatta",
   "page.preview.fitLabel": "Adatta l’immagine all’anteprima",
   "view.diagnostics.save": "Salva il rapporto diagnostico",
+  "view.diagnostics.saveShort": "Salva rapporto",
+  "view.diagnostics.reportShort": "Segnala",
   "view.diagnostics.copyFailed": "Copia non riuscita. Seleziona e copia i dettagli qui sotto.",
   "view.diagnostics.loadFailed":
-    "Impossibile leggere il rapporto completo. I dettagli disponibili sono mostrati qui sotto.",
+    "Impossibile leggere il rapporto completo. Alcuni dettagli potrebbero mancare.",
   "view.retry.title": "Download in pausa",
   "view.retry.summary": "Sono stati recuperati {done} tasselli su {total}.",
   "view.retry.explanation":
@@ -148,7 +148,6 @@ export const it = {
   "view.step.preflighting": "Controllo delle dimensioni…",
   "view.step.downloading": "Scaricamento dei tasselli…",
   "view.step.saving": "Composizione dell’immagine finale…",
-  "view.step.contactingDetail": "Connessione al sito di origine…",
   // Live job section.
   "view.job.techDetails": "Diagnostica",
   "view.job.manyImages": "{count} immagini",
@@ -201,8 +200,8 @@ export const it = {
   "view.display.guidance": "Fai clic destro sull’immagine e prova Salva immagine con nome.",
   // Failure section.
   "view.fail.title": "Download non riuscito",
-  "view.fail.deskDescLimits":
-    "Salva immagini più grandi direttamente dal sito di origine con la tua connessione internet.",
+  "view.fail.tryExtension": "Prova l’estensione del browser",
+  "view.fail.reportAfterExtension": "Ancora nessuna immagine? Segnala su GitHub",
   "view.fail.helpTitle": "Aiuto per trovare un’immagine",
   "view.fail.reportBug": "Segnala un problema su GitHub",
   "view.fail.retry": "Riprova",
@@ -219,7 +218,7 @@ export const it = {
   "view.job.pixels": "{count} px",
   "view.job.megapixels": "{count} Mpx",
   "view.job.gigapixels": "{count} Gpx",
-  "view.job.preparation": "{percent}% dei pixel preparati. Completamento del salvataggio.",
+  "view.job.preparation": "Assemblaggio dell’immagine… {percent}%",
   "view.welcome.title": "Come funziona Dezoomify",
   "view.welcome.tiles":
     "Alcune immagini ad alta risoluzione sono accessibili solo tramite un visualizzatore. Incolla l’indirizzo della pagina. Dezoomify recupera i tasselli dell’immagine e li riunisce in un unico file.",
@@ -298,9 +297,8 @@ export const it = {
   "desktop.tile.failed":
     "Impossibile recuperare un tassello da {host}. Controlla l’immagine originale e riprova.",
   "view.discovery.none":
-    "Nessuna immagine zoomabile trovata a questo indirizzo. Prova una pagina con un visualizzatore o l’estensione del browser.",
-  "view.discovery.noneExtension":
-    "Nessuna immagine zoomabile trovata su questa pagina. Segnala un problema con la diagnostica o segui la guida per trovare l’indirizzo dell’immagine.",
+    "Nessuna immagine zoomabile trovata. L’estensione può cercare nella pagina dopo il caricamento.",
+  "view.discovery.noneExtension": "Nessuna immagine zoomabile trovata su questa pagina.",
   "desktop.plan.none":
     "Questa immagine non ha dimensioni utili da salvare da {host}. Prova un’altra immagine o una Larghezza max minore.",
   "desktop.transport.stalled":

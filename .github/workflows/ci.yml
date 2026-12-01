@@ -3,8 +3,6 @@ on:
   pull_request: {}
   merge_group: {}
   push:
-    # Single-branch repository: main holds legacy/ and the new app.
-
     branches: [main]
   schedule:
     - cron: '0 6 * * 1'

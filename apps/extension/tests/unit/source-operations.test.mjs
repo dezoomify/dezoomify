@@ -206,24 +206,9 @@ test("source fetch returns one bounded binary payload", async () => {
   const calls = [];
   globalThis.fetch = async (url, init) => {
     calls.push({ url, init });
-    return {
-      ok: true,
-      status: 200,
-      url: "https://gallery.example/info.json",
-      headers: { get: (key) => (key === "content-type" ? "text/html" : null) },
-      body: {
-        getReader: () => {
-          let done = false;
-          return {
-            async read() {
-              if (done) return { done: true };
-              done = true;
-              return { done: false, value: new Uint8Array([1, 2, 3]) };
-            },
-          };
-        },
-      },
-    };
+    return new Response(new Uint8Array([1, 2, 3]), {
+      headers: { "content-type": "text/html" },
+    });
   };
   try {
     const result = await fetchSource(
@@ -243,21 +228,21 @@ test("source fetch returns one bounded binary payload", async () => {
 
 test("source fetch classifies failures without returning response details", async () => {
   const oldFetch = globalThis.fetch;
-  globalThis.fetch = async () => ({
-    ok: false,
-    status: 403,
-    url: "https://gallery.example/info.json?token=secret",
-    headers: {},
-    body: null,
-  });
+  globalThis.fetch = async () =>
+    new Response("<p>Try again later</p>", {
+      status: 429,
+      headers: { "retry-after": "2" },
+    });
   try {
     assert.deepEqual(await fetchSource(sourceRequest()), {
       ok: false,
       error: {
         kind: "http-error",
-        status: 403,
+        status: 429,
         request: "https://gallery.example/info.json",
         transport: "browser-session",
+        retry_after_ms: 2000,
+        preview: "Try again later",
       },
       documentUrl: "",
     });

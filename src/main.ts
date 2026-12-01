@@ -17,6 +17,7 @@ import {
   showDesktopAppGuidance,
   showExtensionGuidance,
   suggestedNameFor,
+  type ViewPhase,
 } from "@dezoomify/shared-ui";
 import { localizeWebsite } from "./copy.ts";
 import { buildHash, parseHash } from "./hash.ts";
@@ -26,10 +27,6 @@ import { PROXY_MAX_BYTES } from "./server/security.ts";
 setLocale(pickLocale(navigator.languages?.length ? navigator.languages : navigator.language));
 document.documentElement.lang = getLocale();
 localizeWebsite(document);
-document.getElementById("dz-legacy-notice-close")?.addEventListener("click", () => {
-  const notice = document.getElementById("dz-legacy-notice");
-  if (notice) notice.hidden = true;
-});
 
 const preview = createPreviewControls();
 const proxyTransport = createProxyTransport(fetch, PROXY_MAX_BYTES);
@@ -42,21 +39,26 @@ const wasm = import("@dezoomify/wasm-bindings").then(async (module) => {
   await module.default();
   return module;
 });
+const pageLoaded = new Promise<void>((resolve) => {
+  if (document.readyState === "complete") resolve();
+  else window.addEventListener("load", () => resolve(), { once: true });
+});
+const idleFocusReady = Promise.allSettled([pageLoaded, wasm]).then(async () => {
+  // Give the loading layout a frame before changing it on a warm load.
+  await new Promise<void>((resolve) => {
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+  });
+  document.getElementById("workspace")?.removeAttribute("data-loading");
+});
 const root = document.getElementById("app");
 const platformHints = {
   userAgent: navigator.userAgent,
   platform: navigator.platform,
 };
+let previousPhase: ViewPhase | undefined;
 
 const helpNavigation = document.getElementById("dz-help-navigation");
 if (helpNavigation) mountHelpNavigation(helpNavigation, "website");
-
-window.addEventListener("pageswap", (event) => {
-  const destination = event.activation?.entry.url;
-  // Legacy pages do not participate in cross-document transitions.
-  if (destination && new URL(destination).pathname.startsWith("/legacy/"))
-    event.viewTransition?.skipTransition();
-});
 
 function enhanceGuideLink(id: string, open: (link: HTMLElement) => void) {
   const link = document.getElementById(id);
@@ -75,9 +77,11 @@ enhanceGuideLink("dz-nav-btn-desktop", (link) =>
 const app = root
   ? createBrowserApplication({
       root,
+      diagnosticsRoot: document.getElementById("workspace-diagnostics") ?? undefined,
       product: "website",
       platformHints,
       wasm: () => wasm,
+      idleFocusReady,
       resetToIdle: true,
       history: { store: historyStore, key: HISTORY_KEY_WEBSITE },
       onStart(url) {
@@ -92,6 +96,10 @@ const app = root
       },
       onStatus(presentation, url) {
         document.title = presentation.phase === "job" ? jobPageTitle(url) : "Dezoomify";
+        if (presentation.phase === "completed" && previousPhase !== "completed") {
+          preview.resetTransform(document);
+        }
+        previousPhase = presentation.phase;
       },
       capabilities(context) {
         const hooks = {

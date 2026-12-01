@@ -18,7 +18,7 @@ viewer and assembles them into a full image you can save.
 
 The apps recognize IIIF, Deep Zoom, Zoomify, Google Arts & Culture, krpano,
 and [other formats](docs/user/supported-formats.md). The
-[legacy website](https://dezoomify.ophir.dev/legacy/) remains available.
+[archived website](https://dezoomify-legacy.ophir.dev/) is still available.
 
 ## If it doesn't work
 
@@ -78,4 +78,4 @@ interaction. The graphical apps also share their presentation layer.
 | [Tests](test/README.md), [product fixtures](fixtures/README.md), [historical data](testdata/README.md) | Shared regression coverage and reproducible image sources, alongside component-local tests. |
 | [Task runner](crates/xtask/README.md), [scripts](scripts/README.md), [workflows](.github/workflows/) | Development, validation, packaging, and publication. |
 | [User guides](docs/user/README.md), [release runbook](release/README.md) | Help for using the apps and operating releases. |
-| [Legacy website](legacy/) | Preserved older app, served separately from the current website. |
+| [Legacy repository](https://github.com/dezoomify/dezoomify-legacy) | Archived source for the older website. |

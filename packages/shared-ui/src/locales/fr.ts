@@ -35,17 +35,17 @@ export const fr = {
   "page.footer.faq": "Questions fréquentes",
   "page.footer.privacy": "Confidentialité",
   "page.footer.terms": "Conditions d’utilisation",
-  "page.legacy.title": "Vous cherchez l’ancien Dezoomify ?",
-  "page.legacy.link": "Ouvrir l’ancienne version",
   "page.preview.zoomOut": "Dézoomer",
   "page.preview.zoomIn": "Zoomer",
   "page.preview.reset": "Rétablir le zoom à 100 pour cent",
   "page.preview.fit": "Ajuster",
   "page.preview.fitLabel": "Adapter l’image à l’aperçu",
   "view.diagnostics.save": "Enregistrer le rapport de diagnostic",
+  "view.diagnostics.saveShort": "Enregistrer",
+  "view.diagnostics.reportShort": "Signaler",
   "view.diagnostics.copyFailed": "Copie impossible. Sélectionnez et copiez les détails ci-dessous.",
   "view.diagnostics.loadFailed":
-    "Le rapport complet est inaccessible. Les détails disponibles sont affichés ci-dessous.",
+    "Le rapport complet est inaccessible. Certains détails peuvent manquer.",
   "view.retry.title": "Téléchargement en pause",
   "view.retry.summary": "{done} tuiles sur {total} ont été récupérées.",
   "view.retry.explanation":
@@ -146,7 +146,6 @@ export const fr = {
   "view.step.preflighting": "Vérification de la taille de l’image…",
   "view.step.downloading": "Téléchargement des tuiles…",
   "view.step.saving": "Assemblage de l’image finale…",
-  "view.step.contactingDetail": "Connexion au site d’origine…",
   // Live job section.
   "view.job.techDetails": "Diagnostic",
   "view.job.manyImages": "{count} images",
@@ -199,8 +198,8 @@ export const fr = {
   "view.display.guidance": "Faites un clic droit sur l’image et essayez Enregistrer l’image sous.",
   // Failure section.
   "view.fail.title": "Échec du téléchargement",
-  "view.fail.deskDescLimits":
-    "Enregistrez de plus grandes images directement depuis le site d’origine avec votre propre connexion internet.",
+  "view.fail.tryExtension": "Essayer l’extension de navigateur",
+  "view.fail.reportAfterExtension": "Toujours aucune image ? Signaler sur GitHub",
   "view.fail.helpTitle": "Aide pour trouver une image",
   "view.fail.reportBug": "Signaler un bogue sur GitHub",
   "view.fail.retry": "Réessayer",
@@ -217,8 +216,7 @@ export const fr = {
   "view.job.pixels": "{count} px",
   "view.job.megapixels": "{count} Mpx",
   "view.job.gigapixels": "{count} Gpx",
-  "view.job.preparation":
-    "{percent} % des pixels préparés. Finalisation de l’enregistrement de l’image.",
+  "view.job.preparation": "Assemblage de l’image… {percent} %",
   "view.welcome.title": "Comment fonctionne Dezoomify ?",
   "view.welcome.tiles":
     "Certaines images en haute résolution ne sont accessibles qu'à travers une visionneuse. Dezoomify utilise son adresse pour récupérer les fragments de l'image et reconstituer le fichier complet.",
@@ -298,9 +296,8 @@ export const fr = {
   "desktop.tile.failed":
     "Impossible de récupérer une tuile depuis {host}. Vérifiez l’image source et réessayez.",
   "view.discovery.none":
-    "Aucune image zoomable trouvée à cette adresse. Essayez une page avec un visualiseur, ou essayez l’extension.",
-  "view.discovery.noneExtension":
-    "Aucune image zoomable trouvée sur cette page. Signalez un bogue avec les diagnostics, ou suivez le guide pour trouver l’adresse de l’image.",
+    "Aucune image zoomable trouvée. L’extension peut chercher dans la page une fois chargée.",
+  "view.discovery.noneExtension": "Aucune image zoomable trouvée sur cette page.",
   "desktop.plan.none":
     "Cette image n’a aucune taille utilisable à enregistrer depuis {host}. Essayez une autre image ou une Largeur max plus petite.",
   "desktop.transport.stalled":

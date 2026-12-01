@@ -1,8 +1,9 @@
 //! Tile retries and progress; origin pacing is owned by the separate scheduler.
 use crate::{Host, model::*, pacing::Scheduler};
 use futures_util::{StreamExt, stream};
+use std::cell::RefCell;
 
-/// Acquire tiles with bounded concurrency and report completed progress.
+/// Acquire tiles with bounded concurrency and report admissions and completions.
 /// Reuse the job's scheduler across levels to retain pacing and recovery state.
 pub(crate) async fn acquire_tiles(
     tiles: impl Iterator<Item = Result<Tile, Error>>,
@@ -11,13 +12,27 @@ pub(crate) async fn acquire_tiles(
     progress: &mut Progress,
     scheduler: &Scheduler,
 ) -> Result<(), Error> {
-    let acquisitions =
-        stream::iter(tiles.map(|tile| async { acquire(host, tile?, options, scheduler).await }));
+    let progress = RefCell::new(progress);
+    let update = |change: fn(&mut Progress)| {
+        let snapshot = {
+            let mut progress = progress.borrow_mut();
+            change(&mut progress);
+            (**progress).clone()
+        };
+        host.report(snapshot);
+    };
+    let started =
+        || update(|progress| progress.active_tiles = progress.active_tiles.map(|n| n + 1));
+    let acquisitions = stream::iter(
+        tiles.map(|tile| async { acquire(host, tile?, options, scheduler, &started).await }),
+    );
     let mut pending = acquisitions.buffer_unordered(options.max_concurrent as usize);
     while let Some(result) = pending.next().await {
         result?;
-        progress.completed += 1;
-        host.report(progress.clone());
+        update(|progress| {
+            progress.completed += 1;
+            progress.active_tiles = progress.active_tiles.map(|active| active - 1);
+        });
     }
     Ok(())
 }
@@ -28,6 +43,7 @@ async fn acquire(
     tile: Tile,
     options: &Options,
     scheduler: &Scheduler,
+    started: &impl Fn(),
 ) -> Result<(), Error> {
     let mut attempt = 0;
     let mut previous_failure = None;
@@ -35,6 +51,9 @@ async fn acquire(
         let ticket = scheduler
             .admit(host, tile.source.pacing_url(), tile.index)
             .await?;
+        if attempt == 0 {
+            started();
+        }
         let request = TileAcquisition {
             tile: tile.clone(),
             attempt,

@@ -696,6 +696,10 @@ export interface Progress {
     completed: number;
     total: number | undefined;
     /**
+     * Tiles admitted at least once and still being acquired, including retry waits.
+     */
+    active_tiles?: number;
+    /**
      * Native pixel preparation, separate from acquired tile counts.
      */
     preparation?: OutputPreparation;
@@ -835,7 +839,7 @@ export interface InitOutput {
     readonly applyProcessing: (a: any, b: number, c: number) => [number, number, number, number];
     readonly dezoomify: (a: any, b: any, c: any) => any;
     readonly isRetryable: (a: any) => [number, number, number];
-    readonly wasm_bindgen_620bae4c4ca883d3___convert__closures_____invoke___js_sys_c6d6ead578b59c8c___Function_fn_wasm_bindgen_620bae4c4ca883d3___JsValue_____wasm_bindgen_620bae4c4ca883d3___sys__Undefined___js_sys_c6d6ead578b59c8c___Function_fn_wasm_bindgen_620bae4c4ca883d3___JsValue_____wasm_bindgen_620bae4c4ca883d3___sys__Undefined_______true_: (a: number, b: number, c: any, d: any) => void;
+    readonly wasm_bindgen_620bae4c4ca883d3___convert__closures_____invoke___js_sys_64244c14e1b80aaf___Function_fn_wasm_bindgen_620bae4c4ca883d3___JsValue_____wasm_bindgen_620bae4c4ca883d3___sys__Undefined___js_sys_64244c14e1b80aaf___Function_fn_wasm_bindgen_620bae4c4ca883d3___JsValue_____wasm_bindgen_620bae4c4ca883d3___sys__Undefined_______true_: (a: number, b: number, c: any, d: any) => void;
     readonly wasm_bindgen_620bae4c4ca883d3___convert__closures_____invoke___wasm_bindgen_620bae4c4ca883d3___JsValue__core_37ee0ce0c4cd57d5___result__Result_____wasm_bindgen_620bae4c4ca883d3___JsError___true_: (a: number, b: number, c: any) => [number, number];
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;

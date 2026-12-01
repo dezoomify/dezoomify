@@ -44,19 +44,22 @@ const callbacks = {
 test("progress updates preserve open diagnostics", () => {
   const el = container();
   render(el, presentProgress({ phase: "discovery", completed: 0, total: null }), callbacks);
-  el.querySelector(".dz-details").open = true;
+  click(el.querySelector(".dz-summary"));
   render(el, presentProgress({ phase: "acquisition", completed: 15, total: 60 }), callbacks);
   assert.equal(el.querySelector("#dz-job-step-text").textContent, "Downloading tiles…");
   assert.equal(el.querySelector("#dz-job-counts").textContent, "15 of 60 tiles");
-  assert.equal(el.querySelector("#dz-job-bar").style.width, "25%");
-  assert.equal(el.querySelector(".dz-details").open, true);
+  assert.equal(el.querySelector('[role="progressbar"]').getAttribute("aria-valuenow"), "15");
+  assert.equal(el.querySelector(".dz-summary").getAttribute("aria-expanded"), "true");
 });
 
 test("active downloads update the bar detail while the completed count stays steady", () => {
   const el = container();
-  const progress = presentProgress({ phase: "acquisition", completed: 44, total: 352 });
   for (const active of [0, 8, 0]) {
-    render(el, progress, callbacks, { currentProgress: { active } });
+    render(
+      el,
+      presentProgress({ phase: "acquisition", completed: 44, total: 352, active_tiles: active }),
+      callbacks,
+    );
     assert.equal(el.querySelector("#dz-job-counts").textContent, "44 of 352 tiles");
     const track = el.querySelector('[role="progressbar"]');
     const detail = `44 done, ${active} in progress, ${308 - active} remaining`;
@@ -231,7 +234,7 @@ test("website discovery failure keeps the extension suggestion and opens its gui
   setLocale("en");
   const el = container();
   render(el, failurePresentation({ kind: "no-image-found" }), callbacks, { product: "website" });
-  assert.match(el.querySelector("#dz-error-message").textContent, /try the browser extension/);
+  assert.match(el.querySelector("#dz-error-message").textContent, /after it loads/);
   click(el.querySelector("#dz-card-extension"));
   const modal = document.querySelector(".dz-modal-backdrop");
   assert.ok(modal);
@@ -265,6 +268,25 @@ test("access refusals explain the failed connection without recommending the ext
   }
 });
 
+test("the failed view copies the full source address", async () => {
+  const el = container();
+  const sourceUrl = "https://museum.test/image/info.json?signature=exact%2Bvalue";
+  let copied;
+  render(
+    el,
+    failurePresentation({ kind: "http-error", status: 403, transport: "direct" }),
+    {
+      ...callbacks,
+      onCopyText(text) {
+        copied = text;
+      },
+    },
+    { sourceUrl },
+  );
+  await act(async () => click(el.querySelector('button[aria-label="Copy address"]')));
+  assert.equal(copied, sourceUrl);
+});
+
 test("extension discovery failure offers a diagnostic issue draft and the hosted URL guide", () => {
   const el = container();
   const input = "https://museum.example/viewer?item=123";
@@ -288,12 +310,13 @@ test("extension discovery failure offers a diagnostic issue draft and the hosted
     );
     assert.equal(el.querySelector("#dz-card-extension"), null);
     assert.equal(el.querySelector("#dz-card-desktop"), null);
-    const draft = new URL(el.querySelector("#dz-card-report-bug").getAttribute("href"));
+    const report = el.querySelector(".dz-error-section a[href*='github.com']");
+    const draft = new URL(report.getAttribute("href"));
     assert.equal(
       draft.origin + draft.pathname,
       "https://github.com/dezoomify/dezoomify/issues/new",
     );
-    assert.match(el.querySelector("details pre").textContent, /scan-complete/);
+    assert.match(el.querySelector("#dz-job-diagnostics").textContent, /scan-complete/);
     assert.ok(draft.searchParams.get("body").includes(input));
     assert.ok(draft.searchParams.get("body").includes(t("view.discovery.noneExtension")));
     assert.equal(
@@ -326,14 +349,14 @@ test("fallback saves stay successful while original discovery diagnostics remain
       assert.equal(el.querySelector("[data-view-phase]").dataset.viewPhase, "completed");
       assert.equal(el.querySelector(".dz-error-section"), null);
       assert.ok(el.textContent.includes(t("view.done.fallback")));
-      assert.equal(el.querySelector("details").hasAttribute("open"), false);
+      assert.equal(el.querySelector(".dz-summary").getAttribute("aria-expanded"), "false");
       const draft = new URL(
         el
           .querySelector('a[href*="github.com/dezoomify/dezoomify/issues/new"]')
           .getAttribute("href"),
       );
       const body = draft.searchParams.get("body");
-      assert.match(el.querySelector("details pre").textContent, /original parser evidence/);
+      assert.match(el.querySelector("#dz-job-diagnostics").textContent, /original parser evidence/);
       assert.match(body, /saved an image/);
       assert.match(body, /Error code: discovery-failed/);
     }
@@ -520,7 +543,11 @@ test("resolution notice has one desktop action during the job and after output a
   assert.ok(el.querySelector("#dz-resolution-notice"), "the offer survives completion");
   assert.equal(el.querySelector("#dz-btn-resolution-stop"), null, "stop is gone once done");
   assert.equal(el.querySelector("#dz-btn-try-maximum"), null);
-  assert.ok(el.querySelector(".dz-actions-row + #dz-resolution-notice"));
+  const order = Array.from(
+    el.querySelectorAll("#dz-btn-another, #dz-resolution-notice"),
+    (node) => node.id,
+  );
+  assert.deepEqual(order, ["dz-btn-another", "dz-resolution-notice"]);
 });
 
 test("desktop handoff shows and copies the discovered URL, handles failure and unavailable sources", async () => {

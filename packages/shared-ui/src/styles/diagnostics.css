@@ -1,6 +1,13 @@
 .dz-details {
+  container: diagnostics / inline-size;
   margin-block-start: var(--dz-space-5);
   padding-block-start: var(--dz-space-1);
+}
+
+.dz-diagnostic-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--dz-space-1);
 }
 
 .dz-summary {
@@ -8,22 +15,20 @@
   align-items: center;
   gap: var(--dz-space-2);
   min-block-size: var(--dz-control-size);
-  padding-block: var(--dz-space-2);
-  font-size: var(--dz-control-font);
-  font-weight: 600;
+  margin-inline-end: auto;
+  padding: var(--dz-space-2) var(--dz-space-1) var(--dz-space-2) 0;
+  font: 600 var(--dz-control-font) / 1.25 var(--dz-font-sans);
+  text-align: start;
   color: var(--dz-text-secondary);
+  background: transparent;
+  border: 0;
   border-radius: var(--dz-radius);
   cursor: pointer;
-  list-style: none;
   -webkit-tap-highlight-color: transparent;
 }
 
 .dz-summary:active {
   background: var(--dz-btn-secondary-hover-bg);
-}
-
-.dz-summary::-webkit-details-marker {
-  display: none;
 }
 
 .dz-summary::before {
@@ -37,12 +42,37 @@
   transform: rotate(-45deg);
 }
 
-.dz-details[open] .dz-summary::before {
+.dz-summary[aria-expanded="true"]::before {
   transform: rotate(45deg);
 }
 
-.dz-details > .dz-actions-row {
-  gap: 0 var(--dz-space-1);
+.dz-diagnostic-toolbar > button {
+  flex-shrink: 0;
+}
+
+.dz-diagnostic-short {
+  display: none;
+}
+
+@container diagnostics (max-width: 34rem) {
+  .dz-diagnostic-label {
+    display: none;
+  }
+
+  .dz-diagnostic-short {
+    display: inline;
+  }
+}
+
+@container diagnostics (max-width: 24rem) {
+  .dz-diagnostic-save {
+    inline-size: var(--dz-control-size);
+    padding-inline: 0;
+  }
+
+  .dz-diagnostic-save .dz-diagnostic-short {
+    display: none;
+  }
 }
 
 .dz-diagnostics {
@@ -86,50 +116,4 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   color: var(--dz-text-secondary);
-}
-
-/* Give an expanded failure report the space left below the recovery actions.
- * Older webviews retain the bounded, independently scrollable log. */
-@supports selector(::details-content) {
-  body:has(.dz-error-section + .dz-details[open]) {
-    height: 100dvh;
-  }
-
-  :is(.dz-main, .dz-workspace):has(.dz-error-section + .dz-details[open]) {
-    margin-block: 1rem;
-  }
-
-  .dz-card:has(> .dz-error-section + .dz-details[open]) {
-    padding-block: 1.25rem;
-    overflow: auto;
-  }
-
-  :is(.dz-main, .dz-workspace):has(.dz-error-section + .dz-details[open]),
-  :is(.dz-main, .dz-workspace) > :has(> .dz-card > .dz-error-section + .dz-details[open]),
-  .dz-card:has(> .dz-error-section + .dz-details[open]),
-  .dz-error-section + .dz-details[open],
-  .dz-error-section + .dz-details[open]::details-content {
-    display: flex;
-    flex-direction: column;
-    flex: 1 1 0;
-    min-height: 0;
-  }
-
-  .dz-error-section + .dz-details[open] {
-    min-height: min-content;
-    margin-top: 1rem;
-  }
-
-  .dz-error-section:has(+ .dz-details[open]) {
-    flex: 0 0 auto;
-  }
-
-  .dz-error-section + .dz-details[open] .dz-diagnostics {
-    flex: 1 1 0;
-    min-height: 6rem;
-  }
-
-  .dz-error-section + .dz-details[open] .dz-log {
-    max-block-size: none;
-  }
 }

@@ -1,5 +1,5 @@
 //! `cargo xtask test browser [--build-only]`, `test web`,
-//! `build web`, `dev ui`, `dev web`: browser-runtime and website gates.
+//! `build web`, `dev web`: browser-runtime and website gates.
 //! Fast unit tests use Node; library behavior runs through Playwright's shared
 //! Chromium/Firefox fixtures. Website integration builds and serves the app.
 
@@ -157,7 +157,6 @@ pub fn build_web(_args: &[String]) -> Result<(), String> {
         "src/proxyTransport.ts",
         "src/server/proxy.ts",
         "src/server/proxy-node.ts",
-        "functions/proxy.js",
         "functions/api/proxy.ts",
         "src/server/security.ts",
         "scripts/dev-server.mjs",
@@ -238,148 +237,30 @@ fn build_site(no_wasm: bool) -> Result<(), String> {
 pub fn dev(target: &str, args: &[String]) -> Result<(), String> {
     match target {
         "web" => dev_web(args),
-        "ui" => dev_ui(args),
         "extension" => dev_extension(args),
         "desktop" => dev_desktop(),
         _ => Err(format!("unknown dev target '{target}'")),
     }
 }
 
-/// Only `--no-wasm` exists: reuse the existing wasm glue instead of
-/// rebuilding it (passthrough to `scripts/build-site.mjs --no-wasm`).
-fn parse_dev_site_args(label: &str, args: &[String]) -> Result<bool, String> {
-    let mut no_wasm = false;
-    for arg in args {
-        match arg.as_str() {
-            "--no-wasm" => no_wasm = true,
-            other => {
-                return Err(format!(
-                    "unknown {label} arg '{other}' (only --no-wasm exists)"
-                ));
-            }
-        }
-    }
-    Ok(no_wasm)
-}
-
-fn path_older_than(path: &std::path::Path, than: std::time::SystemTime) -> bool {
-    // Missing inputs fail closed (rebuild).
-    std::fs::metadata(path)
-        .and_then(|m| m.modified())
-        .map(|t| t <= than)
-        .unwrap_or(false)
-}
-
-fn tree_older_than(dir: &std::path::Path, than: std::time::SystemTime) -> bool {
-    let Ok(entries) = std::fs::read_dir(dir) else {
-        return false;
-    };
-    for entry in entries.flatten() {
-        let path = entry.path();
-        if path.is_dir() {
-            if !tree_older_than(&path, than) {
-                return false;
-            }
-        } else if !path_older_than(&path, than) {
-            return false;
-        }
-    }
-    true
-}
-
-/// Skip the full site build when `dist/` is newer than every watched
-/// source. The builder recreates `dist/` from scratch, so the `dist/`
-/// directory mtime marks the last build.
-fn dist_fresh() -> bool {
-    let root = super::repo_root();
-    let dist = root.join("dist");
-    if !dist.exists() {
-        return false;
-    }
-    let Ok(dist_mtime) = std::fs::metadata(&dist).and_then(|m| m.modified()) else {
-        return false;
-    };
-    for rel in [
-        "scripts/build-site.mjs",
-        "vite.config.ts",
-        "scripts/build-help.mjs",
-        "apps/desktop/desktop-app.md",
-        "index.html",
-        "privacy.html",
-        "terms.html",
-    ] {
-        if !path_older_than(&root.join(rel), dist_mtime) {
-            return false;
-        }
-    }
-    for dir in [
-        "src",
-        "packages/shared-ui/src",
-        "packages/browser-runtime/src",
-        "docs/user",
-    ] {
-        if !tree_older_than(&root.join(dir), dist_mtime) {
-            return false;
-        }
-    }
-    true
-}
-
-/// Shared-UI and website development: build the full site (browser JS
-/// assets, wasm glue, dist tree) and serve it on loopback through the Node
-/// dev server (static files plus the same /api/proxy relay as production),
-/// exactly as deployed.
 fn dev_web(args: &[String]) -> Result<(), String> {
-    let no_wasm = parse_dev_site_args("dev web", args)?;
-    if dist_fresh() {
-        println!(
-            "dev web: dist/ is newer than sources; skipping site build (remove dist/ to force)"
-        );
-    } else {
-        build_site(no_wasm)?;
-    }
-    serve_dist(8080, "dev web")
-}
-
-/// Isolated shared-UI development: same served tree on a separate port. The
-/// shared UI renders inside the website at /; iterate there, then run
-/// `cargo xtask test web` plus the affected integration lane.
-fn dev_ui(args: &[String]) -> Result<(), String> {
-    let no_wasm = parse_dev_site_args("dev ui", args)?;
-    if dist_fresh() {
-        println!(
-            "dev ui: dist/ is newer than sources; skipping site build (remove dist/ to force)"
-        );
-    } else {
-        build_site(no_wasm)?;
-    }
-    serve_dist(8081, "dev ui")
-}
-
-fn serve_dist(port: u16, label: &str) -> Result<(), String> {
+    let no_wasm = match args {
+        [] => false,
+        [arg] if arg == "--no-wasm" => true,
+        _ => return Err("usage: cargo xtask dev web [--no-wasm]".to_string()),
+    };
+    build_site(no_wasm)?;
     let root = super::repo_root();
-    let dist = root.join("dist");
-    if !dist.exists() {
-        return Err("dist/ missing after the site build".to_string());
-    }
     #[cfg(unix)]
     interrupts::install();
     let mut command = Command::new("node");
-    command
-        .args([
-            "scripts/dev-server.mjs",
-            "--port",
-            &port.to_string(),
-            "--static-dir",
-            &dist.display().to_string(),
-        ])
-        .current_dir(&root);
+    command.arg("scripts/dev-server.mjs").current_dir(root);
     super::desktop::configure_owned_process_tree(&mut command);
     let mut child = command
         .spawn()
         .map_err(|e| format!("failed to start the dev server: {e}"))?;
     println!(
-        "{label}: serving http://127.0.0.1:{port}/ (Ctrl-C to stop; the server exits with the task)"
+        "dev web: serving http://127.0.0.1:8080/ (Ctrl-C to stop; the server exits with the task)"
     );
     if interrupted_while_running(&mut child)? {
         super::desktop::terminate_owned_process_tree(&mut child);
@@ -391,7 +272,7 @@ fn serve_dist(port: u16, label: &str) -> Result<(), String> {
     status
         .success()
         .then_some(())
-        .ok_or_else(|| format!("{label}: dev server exited with {status}"))
+        .ok_or_else(|| format!("dev web: server exited with {status}"))
 }
 
 /// Wait for the owned dev-server child while staying responsive to an

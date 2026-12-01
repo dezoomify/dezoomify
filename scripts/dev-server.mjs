@@ -1,4 +1,4 @@
-// Local development server for `cargo xtask dev web` / `dev ui`.
+// Local development server for `cargo xtask dev web`.
 //
 // Serves the assembled dist/ tree (static files, exactly as deployed) and
 // routes /api/proxy to the same pure metadata relay that Cloudflare runs via
@@ -109,8 +109,12 @@ export function createDevServerHandler({ staticDir, proxyHandler = handleNodePro
       res.end();
       return;
     }
-    if (url.pathname === "/legacy") {
-      res.writeHead(301, { location: `/legacy/${url.search}` });
+    if (url.pathname === "/legacy" || url.pathname.startsWith("/legacy/")) {
+      const archivePath =
+        url.pathname === "/legacy/index.html" ? "/" : url.pathname.slice("/legacy".length) || "/";
+      res.writeHead(301, {
+        location: `https://dezoomify-legacy.ophir.dev${archivePath}${url.search}`,
+      });
       res.end();
       return;
     }

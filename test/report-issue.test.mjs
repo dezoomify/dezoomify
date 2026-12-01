@@ -89,6 +89,7 @@ test("failed clipboard leaves selectable diagnostics and a retry copies the repo
       }),
     ),
   );
+  act(() => click(el.querySelector('[aria-expanded="false"]')));
   const copy = el.querySelector('button[aria-label="Copy diagnostics"]');
   await act(async () => click(copy));
   assert.match(el.querySelector('[role="alert"]').textContent, /Could not copy/);
@@ -101,4 +102,37 @@ test("failed clipboard leaves selectable diagnostics and a retry copies the repo
   assert.equal(copied, el.querySelector("pre").textContent);
   assert.equal(el.querySelector('[role="alert"]'), null);
   assert.match(el.querySelector('[role="status"]').textContent, /Copied/);
+});
+
+test("save and report use the full diagnostics without opening the log", async () => {
+  const el = makeContainer();
+  const root = createRoot(el);
+  onCleanup(() => root.unmount());
+  const full = report("full native diagnostics");
+  let saved;
+  let opened;
+  act(() =>
+    root.render(
+      createElement(DiagnosticDetails, {
+        report: report(),
+        callbacks: {
+          onLoadDiagnostics: async () => full,
+          onSaveDiagnostics: (value) => {
+            saved = value;
+          },
+          onOpenExternalLink: (url) => {
+            opened = new URL(url);
+          },
+        },
+      }),
+    ),
+  );
+  const toggle = el.querySelector('[aria-expanded="false"]');
+  const save = el.querySelector('[aria-label="Save diagnostic report"]');
+  const issue = el.querySelector('[aria-label="Report a bug on GitHub"]');
+  await act(async () => click(issue));
+  assert.match(opened.searchParams.get("body"), /full native diagnostics/);
+  await act(async () => click(save));
+  assert.equal(saved, full);
+  assert.equal(toggle.getAttribute("aria-expanded"), "false");
 });

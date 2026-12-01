@@ -3,7 +3,6 @@ features in their product when that is simpler; products never import each other
 
 ## Boundaries
 
-- Preserve `legacy/` byte for byte when assembling the website.
 - Define cross-language values in `crates/dezoomify/src/model.rs`; import generated
   bindings and run `cargo xtask bindings generate` after boundary changes.
   Branch on error `kind` and structured facts.

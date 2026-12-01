@@ -3,13 +3,13 @@
 import type { Error as JobError } from "@dezoomify/wasm-bindings";
 import type { CSSProperties, ReactElement, ReactNode } from "react";
 import { useEffect, useId, useRef, useState } from "react";
-import { flushSync } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import type { JobActivity } from "./activity.ts";
 import { CloseIcon } from "./close-icon.tsx";
 import { CopyableText } from "./copyable-text.tsx";
-import { canRetry, causeOf, isDiscoveryFailure, plainMessageFor } from "./failure.ts";
+import { canRetry, causeOf, httpStatusOf, isDiscoveryFailure, plainMessageFor } from "./failure.ts";
 import { HistorySection } from "./history-view.tsx";
 import type { Presentation, ResolutionChoice } from "./presentation.ts";
 import { ProductGuide } from "./product-guide.tsx";
@@ -196,7 +196,7 @@ function IdleView({
       )}
       <div className="dz-entry-controls">
         <div className="dz-entry-source">
-          {showWelcome && (
+          {showWelcome && ctx.product === "desktop" && (
             <>
               <img className="dz-entry-mark" src={logoUrl} width={128} height={128} alt="" />
               <p className="dz-entry-intro">{t("view.welcome.tiles")}</p>
@@ -205,6 +205,7 @@ function IdleView({
           <UrlInput
             initialUrl={ctx?.initialUrl}
             selection={selection}
+            focusReady={options?.idleFocusReady}
             onSubmit={callbacks.onSubmitUrl}
           />
         </div>
@@ -228,16 +229,15 @@ function IdleView({
 interface JobDerived {
   paused: boolean;
   step: string;
-  detail?: string;
   sourceUrl: string;
   timeText: string;
   countsText: string;
   determinate: boolean;
+  tiles: boolean;
   current: number;
   total: number;
   active: number;
   donePct: number;
-  activePct: number;
 }
 
 function jobProgress(presentation: Presentation, ctx?: ViewContext) {
@@ -245,13 +245,11 @@ function jobProgress(presentation: Presentation, ctx?: ViewContext) {
   const total = presentation.progress?.total ?? 0;
   const pixels = presentation.progress?.unit === "pixels";
   const determinate = total > 0;
+  const tiles = determinate && !pixels;
   const donePct = determinate ? Math.max(0, Math.min(100, (current / total) * 100)) : 0;
-  const active =
-    determinate && !pixels
-      ? Math.max(0, Math.min(ctx?.currentProgress?.active ?? 0, Math.max(0, total - current)))
-      : 0;
-  const activePct = determinate ? (active / total) * 100 : 0;
-  return { current, total, pixels, determinate, donePct, active, activePct };
+  const activeTiles = presentation.progress?.activeTiles ?? ctx?.currentProgress?.active ?? 0;
+  const active = tiles ? Math.max(0, Math.min(activeTiles, Math.max(0, total - current))) : 0;
+  return { current, total, pixels, determinate, tiles, donePct, active };
 }
 
 function jobTiming(
@@ -306,6 +304,7 @@ function jobStep(
   if (paused) return t("view.job.paused");
   if (retrying > 0) return t("view.job.retryingTiles", { count: retrying });
   if (stalled) return t("view.job.waiting", { host: hostFromUrl(activity.url) });
+  if (presentation.detailKey) return t(presentation.detailKey, presentation.detailVars);
   return t(presentation.headlineKey, presentation.headlineVars);
 }
 
@@ -313,7 +312,7 @@ function deriveJob(presentation: Presentation, ctx?: ViewContext): JobDerived {
   // Clock readings are host-injected; hosts without timing get the zero epoch.
   const activity: JobActivity = ctx?.jobActivity ?? { now: 0 };
   const progress = jobProgress(presentation, ctx);
-  const { current, total, active, determinate, donePct, activePct } = progress;
+  const { current, total, active, determinate, tiles, donePct } = progress;
   const retrying = Math.max(0, Math.min(ctx?.currentProgress?.retrying ?? 0, active));
   const preparing = presentation.headlineKey === "view.step.saving";
   const paused = !preparing && (presentation.paused || activity.paused === true);
@@ -323,23 +322,19 @@ function deriveJob(presentation: Presentation, ctx?: ViewContext): JobDerived {
     progress,
     ctx?.currentProgress?.estimatedTotalMs,
   );
-  const detail = presentation.detailKey
-    ? t(presentation.detailKey, presentation.detailVars)
-    : undefined;
   const sourceUrl = ctx?.sourceUrl ?? activity.url ?? "";
   return {
     paused,
     step: jobStep(presentation, activity, paused, retrying, showStalled),
-    ...(detail ? { detail } : {}),
     sourceUrl,
     timeText,
     countsText: jobCounts(progress),
     determinate,
+    tiles,
     current,
     total,
     active,
     donePct,
-    activePct,
   };
 }
 
@@ -353,27 +348,48 @@ function progressValueText(d: JobDerived, presentation: Presentation): string {
   });
 }
 
-function SourceUrl({ url }: { url: string }) {
-  const scheme = url.match(/^https?:\/\//i)?.[0] ?? "";
-  const visible = url.slice(scheme.length);
-  const midpoint = Math.ceil(visible.length / 2);
+function JobProgressTrack({ job, text }: { job: JobDerived; text: string }) {
+  const track = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    if (!job.tiles || !track.current || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
+    observer.observe(track.current);
+    return () => observer.disconnect();
+  }, [job.tiles]);
+
+  const variant = job.tiles ? " dz-progress-tiles" : job.determinate ? "" : " dz-indeterminate";
+  // Keep four pixels of color and a two-pixel gap for each individually visible tile.
+  const segmented = job.tiles && width >= job.total * 6;
+  const tileStyle = job.tiles
+    ? ({
+        "--dz-tile-count": job.total,
+        "--dz-tiles-done": `${job.donePct}%`,
+        "--dz-tiles-active-end": `${((job.current + job.active) / job.total) * 100}%`,
+      } as CSSProperties)
+    : undefined;
   return (
-    <span
-      className="dz-source-url"
-      id="dz-job-source-url"
-      data-dz-anchor="address"
-      style={
-        { "--dz-source-midpoint": `${(midpoint / (visible.length || 1)) * 100}%` } as CSSProperties
-      }
+    <div
+      ref={track}
+      className={`dz-progress-track${variant}${segmented ? " dz-progress-segmented" : ""}`}
+      id="dz-job-track"
+      role="progressbar"
+      aria-valuenow={job.determinate ? job.current : undefined}
+      aria-valuemin={0}
+      aria-valuemax={job.total || 100}
+      aria-label={job.step}
+      aria-valuetext={text}
+      title={text}
+      style={tileStyle}
     >
-      <span className="dz-source-url-start">
-        <span className="dz-source-url-scheme">{scheme}</span>
-        {visible.slice(0, midpoint)}
-      </span>
-      <span className="dz-source-url-end">
-        <bdi dir="ltr">{visible.slice(midpoint)}</bdi>
-      </span>
-    </span>
+      {job.tiles ? null : (
+        <div
+          className="dz-progress-done"
+          id="dz-job-bar"
+          style={{ width: job.determinate ? `${job.donePct}%` : "35%" }}
+        />
+      )}
+    </div>
   );
 }
 
@@ -410,38 +426,34 @@ function JobView({
   const togglePause = d.paused ? callbacks.onResume : callbacks.onPause;
   const pauseLabel = t(d.paused ? "view.job.resume" : "view.job.pause");
   return (
-    <div
-      className={`dz-view-body dz-job-section${d.paused ? " dz-job-paused" : ""}`}
-      role="status"
-      aria-live="polite"
-    >
-      <div
-        className="dz-job-source-row"
-        id="dz-job-source-line"
-        style={{ display: d.sourceUrl ? "" : "none" }}
-        title={d.sourceUrl}
-      >
-        <span className="dz-job-source-label" data-dz-anchor="source">
-          {t("view.job.sourceLabel")}
-        </span>
-        <SourceUrl url={d.sourceUrl} />
-        <span className="dz-job-time" id="dz-job-time">
-          {d.timeText}
-        </span>
-      </div>
+    <div className={`dz-view-body dz-job-section${d.paused ? " dz-job-paused" : ""}`}>
+      {d.sourceUrl ? (
+        <div className="dz-job-source-row" id="dz-job-source-line">
+          <span className="dz-job-source-label" data-dz-anchor="source">
+            {t("view.job.sourceLabel")}
+          </span>
+          <bdi
+            className="dz-source-url"
+            id="dz-job-source-url"
+            data-dz-anchor="address"
+            title={d.sourceUrl}
+            dir="ltr"
+          >
+            {d.sourceUrl}
+          </bdi>
+        </div>
+      ) : null}
       <div className="dz-progress-header">
         <span className="dz-progress-status" data-dz-anchor="heading">
           <span className="dz-pulse" aria-hidden="true" />
-          <span id="dz-job-step-text">{d.step}</span>
-          {d.detail ? (
-            <span className="dz-progress-step-detail" id="dz-job-step-detail">
-              {d.detail}
-            </span>
-          ) : null}
+          <span id="dz-job-step-text" role="status">
+            {d.step}
+          </span>
         </span>
-        <span className="dz-progress-count" id="dz-job-counts">
-          {d.countsText}
-        </span>
+        <div className="dz-progress-metrics">
+          <span id="dz-job-counts">{d.countsText}</span>
+          <span id="dz-job-time">{d.timeText}</span>
+        </div>
       </div>
       <div className="dz-progress-rail">
         <div className="dz-progress-buttons">
@@ -470,31 +482,7 @@ function JobView({
             </svg>
           </button>
         </div>
-        <div
-          className={`dz-progress-track${d.determinate ? "" : " dz-indeterminate"}`}
-          id="dz-job-track"
-          role="progressbar"
-          aria-valuenow={d.current}
-          aria-valuemin={0}
-          aria-valuemax={d.total || 100}
-          aria-label={d.step}
-          aria-valuetext={progressText}
-          title={progressText}
-        >
-          <div
-            className="dz-progress-done"
-            id="dz-job-bar"
-            style={{ width: d.determinate ? `${d.donePct}%` : "35%" }}
-          />
-          <div
-            className="dz-progress-active"
-            id="dz-job-active"
-            style={{
-              left: d.determinate ? `${d.donePct}%` : "0%",
-              width: d.determinate ? `${d.activePct}%` : "0%",
-            }}
-          />
-        </div>
+        <JobProgressTrack job={d} text={progressText} />
       </div>
       {resolutionNoticeOf(presentation, callbacks, ctx, hostDocument)}
     </div>
@@ -502,6 +490,55 @@ function JobView({
 }
 
 // Display-only, completed, failed, cancelled, generic.
+
+const statusDigits = [
+  "111101101101111",
+  "010110010010111",
+  "111001111100111",
+  "111001011001111",
+  "101101111001001",
+  "111100111001111",
+  "111100111101111",
+  "111001001010010",
+  "111101111101111",
+  "111101111001111",
+];
+
+function OutcomeMark({ failed, status }: { failed: boolean; status?: number }) {
+  const digits =
+    status && status >= 100 && status <= 599 && Number.isInteger(status)
+      ? String(status).split("")
+      : null;
+  return (
+    <div className="dz-outcome-mark">
+      {digits ? (
+        <svg className="dz-outcome-code" viewBox="0 0 87 39" fill="currentColor" aria-hidden="true">
+          {digits.flatMap((digit, column) =>
+            Array.from(statusDigits[Number(digit)], (tile, cell) => {
+              if (tile === "0") return null;
+              const x = column * 32 + (cell % 3) * 8;
+              const y = Math.floor(cell / 3) * 8;
+              return <rect key={`${x}-${y}`} x={x} y={y} width="7" height="7" rx="0.75" />;
+            }),
+          )}
+        </svg>
+      ) : (
+        <svg
+          className="dz-outcome-symbol"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          {failed ? <path d="M12 6v7m0 4h.01" /> : <path d="m6 12 4 4 8-8" />}
+        </svg>
+      )}
+    </div>
+  );
+}
 
 function DisplayOnlyView({
   callbacks,
@@ -605,112 +642,103 @@ function CompletedView({
   const showSaveButton = output?.disposition === "browser-save-ready" && !!callbacks.onSave;
   const guidance = saved ? t("desktop.done.saved") : renderSaveGuidance(true);
   return (
-    <div className="dz-view-body dz-completed-section">
-      <div className="dz-completed-header" data-dz-anchor="heading">
-        <svg
-          className="dz-completed-icon"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
-          <polyline points="22 4 12 14.01 9 11.01" />
-        </svg>
-        <div>
-          <h2 className="dz-completed-title">{title}</h2>
+    <section className="dz-outcome dz-completed-section" aria-labelledby="dz-completed-title">
+      <div className="dz-outcome-main">
+        <OutcomeMark failed={false} />
+        <div className="dz-outcome-copy">
+          <h2
+            className="dz-outcome-title dz-completed-title"
+            id="dz-completed-title"
+            data-dz-anchor="heading"
+          >
+            {title}
+          </h2>
           <p className="dz-completed-summary">{summary}</p>
+          <p className="dz-completed-guidance">{guidance}</p>
+          {ctx?.discoveryFallback ? <p>{t("view.done.fallback")}</p> : null}
+          <div className="dz-actions-row dz-outcome-actions">
+            {callbacks.onOpenOutput ? (
+              <button
+                type="button"
+                className="dz-btn-tactile"
+                id="dz-btn-open"
+                disabled={outputAction !== null}
+                onClick={() => void runOutputAction("open", callbacks.onOpenOutput)}
+              >
+                {t("desktop.done.open")}
+              </button>
+            ) : null}
+            {callbacks.onRevealOutput ? (
+              <button
+                type="button"
+                className="dz-btn-secondary"
+                id="dz-btn-reveal"
+                disabled={outputAction !== null}
+                onClick={() => void runOutputAction("folder", callbacks.onRevealOutput)}
+              >
+                {t("desktop.done.reveal")}
+              </button>
+            ) : null}
+            {showSaveButton ? (
+              <button
+                type="button"
+                className="dz-btn-tactile"
+                id="dz-btn-save"
+                onClick={() => callbacks.onSave?.()}
+              >
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <polyline points="7 10 12 15 17 10" />
+                  <line x1="12" y1="15" x2="12" y2="3" />
+                </svg>
+                {t("view.done.saveNow")}
+              </button>
+            ) : null}
+            {callbacks.onReset ? (
+              <button
+                type="button"
+                className="dz-btn-secondary"
+                id="dz-btn-another"
+                onClick={() => callbacks.onReset?.()}
+              >
+                {t("view.done.another")}
+              </button>
+            ) : null}
+          </div>
+          {outputError ? (
+            <p id="dz-open-error" role="alert">
+              {t(
+                outputError.kind === "output-not-found"
+                  ? "desktop.done.missingError"
+                  : outputError.action === "folder"
+                    ? "desktop.done.folderError"
+                    : "desktop.done.openError",
+              )}{" "}
+              ({outputError.kind})
+            </p>
+          ) : null}
         </div>
       </div>
-      <p className="dz-completed-guidance">{guidance}</p>
-      {ctx?.discoveryFallback ? <p>{t("view.done.fallback")}</p> : null}
-      <div className="dz-actions-row">
-        {callbacks.onOpenOutput ? (
-          <button
-            type="button"
-            className="dz-btn-tactile"
-            id="dz-btn-open"
-            disabled={outputAction !== null}
-            onClick={() => void runOutputAction("open", callbacks.onOpenOutput)}
-          >
-            {t("desktop.done.open")}
-          </button>
-        ) : null}
-        {callbacks.onRevealOutput ? (
-          <button
-            type="button"
-            className="dz-btn-secondary"
-            id="dz-btn-reveal"
-            disabled={outputAction !== null}
-            onClick={() => void runOutputAction("folder", callbacks.onRevealOutput)}
-          >
-            {t("desktop.done.reveal")}
-          </button>
-        ) : null}
-        {showSaveButton ? (
-          <button
-            type="button"
-            className="dz-btn-tactile"
-            id="dz-btn-save"
-            style={{ minWidth: "180px" }}
-            onClick={() => callbacks.onSave?.()}
-          >
-            <svg
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-              <polyline points="7 10 12 15 17 10" />
-              <line x1="12" y1="15" x2="12" y2="3" />
-            </svg>
-            {t("view.done.saveNow")}
-          </button>
-        ) : null}
-        {callbacks.onReset ? (
-          <button
-            type="button"
-            className="dz-btn-secondary"
-            id="dz-btn-another"
-            onClick={() => callbacks.onReset?.()}
-          >
-            {t("view.done.another")}
-          </button>
-        ) : null}
-      </div>
-      {outputError ? (
-        <p id="dz-open-error" role="alert">
-          {t(
-            outputError.kind === "output-not-found"
-              ? "desktop.done.missingError"
-              : outputError.action === "folder"
-                ? "desktop.done.folderError"
-                : "desktop.done.openError",
-          )}{" "}
-          ({outputError.kind})
-        </p>
-      ) : null}
       {resolutionNoticeOf(presentation, callbacks, ctx, hostDocument)}
-    </div>
+    </section>
   );
 }
 
-function completionSummary(presentation: Presentation, saved: boolean): string {
+function completionSummary(presentation: Presentation, saved: boolean): string | null {
   const output = presentation.output;
   const canvas = output?.canvas;
   if (saved || !output?.format)
-    return canvas
-      ? t("desktop.done.size", { width: canvas.width, height: canvas.height })
-      : t("desktop.done.saved");
+    return canvas ? t("desktop.done.size", { width: canvas.width, height: canvas.height }) : null;
   return canvas
     ? renderCompletion(canvas.width, canvas.height, `image/${output?.format}`)
     : t("view.done.ready");
@@ -721,84 +749,82 @@ function FailedView({
   callbacks,
   ctx,
   hostDocument,
+  issueUrl,
 }: {
   presentation: Presentation;
   callbacks: ViewCallbacks;
   ctx?: ViewContext;
   hostDocument: Document;
+  issueUrl?: string;
 }) {
   const error: JobError = presentation.error ?? { kind: "internal" };
   const product = ctx?.product ?? "website";
   const discovery = isDiscoveryFailure(error);
-  const extensionDiscovery = product === "extension" && discovery;
   const helpUrl =
     product === "extension"
       ? "https://dezoomify.ophir.dev/help/finding-the-image-address.html"
       : "./help/finding-the-image-address.html";
-  const retry = canRetry(error) ? callbacks.onRetrySameUrl : undefined;
   const source = failureSource(ctx);
+  const { onCopyText, onReset } = callbacks;
   return (
-    <Notice
+    <section
       id="dz-failure"
-      className="dz-error-section"
-      tone="error"
-      title={t("view.fail.title")}
-      message={plainMessageFor(error, hostFromUrl(source), ctx?.product)}
-      messageId="dz-error-message"
-      details={
-        source ? (
-          <bdi className="dz-failure-source" title={source} data-dz-anchor="address">
+      className="dz-outcome dz-error-section"
+      aria-labelledby="dz-failure-title"
+    >
+      <div className="dz-outcome-main">
+        <OutcomeMark failed status={httpStatusOf(error)} />
+        <div className="dz-outcome-copy">
+          <div role="alert" aria-atomic="true">
+            <h2 id="dz-failure-title" className="dz-outcome-title" data-dz-anchor="heading">
+              {t("view.fail.title")}
+            </h2>
+            <p id="dz-error-message">{plainMessageFor(error, hostFromUrl(source), ctx?.product)}</p>
+          </div>
+          <FailureActions {...{ error, callbacks, ctx, hostDocument, issueUrl }} />
+        </div>
+      </div>
+      {source ? (
+        <CopyableText
+          className="dz-outcome-source"
+          label={t("view.desktop.handoffCopy")}
+          copiedMessage={t("desktop.copy.copied")}
+          failedMessage={t("view.desktop.handoffCopyFailed")}
+          onCopy={onCopyText && (() => onCopyText(source))}
+        >
+          <bdi className="dz-failure-source" dir="ltr" title={source} data-dz-anchor="address">
             {source}
           </bdi>
-        ) : null
-      }
-      actions={
-        retry || callbacks.onReset ? (
-          <NoticeActions>
-            {retry ? (
-              <NoticeAction primary id="dz-btn-try-again" onClick={retry}>
-                {t("view.fail.retry")}
-              </NoticeAction>
-            ) : null}
-            {callbacks.onReset ? (
-              <NoticeAction id="dz-btn-start-over" onClick={() => callbacks.onReset?.()}>
-                {t("view.display.startOver")}
-              </NoticeAction>
-            ) : null}
-          </NoticeActions>
-        ) : null
-      }
-    >
-      {extensionDiscovery && ctx?.diagnosticReport ? (
-        <p className="dz-failure-report">
-          <a
-            id="dz-card-report-bug"
-            href={diagnosticIssueUrl(ctx.diagnosticReport, error)}
-            target="_blank"
-            rel="noopener"
-          >
-            {t("view.fail.reportBug")}
+        </CopyableText>
+      ) : null}
+      <NoticeActions>
+        {onReset && (
+          <NoticeAction id="dz-btn-start-over" onClick={onReset}>
+            {t("view.display.startOver")}
+          </NoticeAction>
+        )}
+        {discovery && (
+          <a className="dz-btn-ghost" href={helpUrl} target="_blank" rel="noopener">
+            {t("view.fail.helpTitle")}
           </a>
-        </p>
-      ) : null}
-      {discovery ? (
-        <a className="dz-failure-help" href={helpUrl} target="_blank" rel="noopener">
-          {t("view.fail.helpTitle")}
-        </a>
-      ) : null}
-      <FailureProductGuides error={error} ctx={ctx} hostDocument={hostDocument} />
-    </Notice>
+        )}
+      </NoticeActions>
+    </section>
   );
 }
 
-function FailureProductGuides({
+function FailureActions({
   error,
+  callbacks,
   ctx,
   hostDocument,
+  issueUrl,
 }: {
   error: JobError;
+  callbacks: ViewCallbacks;
   ctx?: ViewContext;
   hostDocument: Document;
+  issueUrl?: string;
 }) {
   const product = ctx?.product ?? "website";
   const cause = causeOf(error);
@@ -813,32 +839,57 @@ function FailureProductGuides({
       cause.kind === "output-unavailable" ||
       cause.kind === "proxy-budget-exceeded" ||
       cause.kind === "size-limit");
-  if (!offerExtension && !offerDesktop) return null;
+  const retry = canRetry(error) ? callbacks.onRetrySameUrl : undefined;
   return (
-    <details className="dz-failure-options">
-      <summary>{t("view.display.waysTitle")}</summary>
-      <div className="dz-guidance-grid">
-        {offerExtension ? (
-          <ExtensionGuideButton
-            onOpen={(event) => showExtensionGuidance(hostDocument, event.currentTarget)}
-          />
-        ) : null}
-        {offerDesktop ? (
-          <DesktopGuideButton
-            onOpen={(event) =>
-              showDesktopAppGuidance(hostDocument, ctx?.platformHints, event.currentTarget)
-            }
-            description={t("view.fail.deskDescLimits")}
-          />
-        ) : null}
-      </div>
-    </details>
+    <NoticeActions className="dz-outcome-actions dz-failure-actions">
+      {retry && (
+        <NoticeAction primary id="dz-btn-try-again" onClick={retry}>
+          {t("view.fail.retry")}
+        </NoticeAction>
+      )}
+      {offerExtension && (
+        <NoticeAction
+          primary={!retry}
+          id="dz-card-extension"
+          aria-haspopup="dialog"
+          onClick={(event) => showExtensionGuidance(hostDocument, event.currentTarget)}
+        >
+          {t("view.fail.tryExtension")}
+        </NoticeAction>
+      )}
+      {issueUrl && (
+        <a
+          className={offerExtension ? "dz-btn-ghost" : "dz-btn-tactile"}
+          href={issueUrl}
+          target="_blank"
+          rel="noopener"
+        >
+          {t(offerExtension ? "view.fail.reportAfterExtension" : "view.fail.reportBug")}
+        </a>
+      )}
+      {offerDesktop && (
+        <NoticeAction
+          id="dz-card-desktop"
+          aria-haspopup="dialog"
+          onClick={(event) =>
+            showDesktopAppGuidance(hostDocument, ctx?.platformHints, event.currentTarget)
+          }
+        >
+          {t("view.display.deskTitle")}
+        </NoticeAction>
+      )}
+    </NoticeActions>
   );
 }
 
 function failureSource(ctx?: ViewContext): string {
   if (typeof ctx?.sourceUrl === "string") return ctx.sourceUrl;
   return typeof ctx?.jobActivity?.url === "string" ? ctx.jobActivity.url : "";
+}
+
+function discoveryIssueUrl({ phase, error }: Presentation, ctx?: ViewContext) {
+  if (phase !== "failed" || !error || !ctx?.diagnosticReport || ctx.product === "desktop") return;
+  if (isDiscoveryFailure(error)) return diagnosticIssueUrl(ctx.diagnosticReport, error);
 }
 
 function CancelledView({ callbacks }: { callbacks: ViewCallbacks }) {
@@ -870,6 +921,15 @@ function CancelledView({ callbacks }: { callbacks: ViewCallbacks }) {
 
 // Root renderer.
 
+const cardLayouts: Record<Presentation["phase"], string> = {
+  idle: "",
+  job: " dz-centered-card",
+  "display-only": "",
+  completed: " dz-centered-card dz-outcome-card",
+  failed: " dz-centered-card dz-outcome-card",
+  cancelled: "",
+};
+
 function SharedView({
   presentation,
   callbacks,
@@ -884,14 +944,19 @@ function SharedView({
   hostDocument: Document;
 }) {
   const phase = presentation.phase;
-  const diagnostics = ctx?.diagnosticReport ? (
-    <DiagnosticDetails
-      key={ctx.diagnosticReport.id}
-      report={ctx.diagnosticReport}
-      error={presentation.error ?? ctx?.discoveryFallback}
-      callbacks={callbacks}
-    />
-  ) : null;
+  const issueUrl = options?.replace ? undefined : discoveryIssueUrl(presentation, ctx);
+  const report =
+    ctx?.diagnosticReport && (phase !== "idle" || options?.replace) ? (
+      <DiagnosticDetails
+        key={ctx.diagnosticReport.id}
+        report={ctx.diagnosticReport}
+        error={presentation.error ?? ctx?.discoveryFallback}
+        hideIssueLink={Boolean(issueUrl)}
+        callbacks={callbacks}
+      />
+    ) : null;
+  const diagnostics =
+    report && options?.diagnosticsRoot ? createPortal(report, options.diagnosticsRoot) : report;
   if (options?.replace)
     return (
       <>
@@ -899,11 +964,9 @@ function SharedView({
         {diagnostics}
       </>
     );
+  const extensionPanel = ctx?.product === "extension" ? " dz-view--panel" : "";
   return (
-    <div
-      className={ctx?.product === "extension" ? "dz-card dz-view--panel" : "dz-card"}
-      data-view-phase={phase}
-    >
+    <div className={`dz-card${extensionPanel}${cardLayouts[phase]}`} data-view-phase={phase}>
       {phase === "idle" ? <IdleView callbacks={callbacks} ctx={ctx} options={options} /> : null}
       {phase === "job" ? (
         <JobView
@@ -931,11 +994,12 @@ function SharedView({
           callbacks={callbacks}
           ctx={ctx}
           hostDocument={hostDocument}
+          issueUrl={issueUrl}
         />
       ) : null}
       {phase === "cancelled" ? <CancelledView callbacks={callbacks} /> : null}
       {options?.after}
-      {phase !== "idle" ? diagnostics : null}
+      {diagnostics}
     </div>
   );
 }

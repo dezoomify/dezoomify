@@ -1,5 +1,5 @@
 import type { Error as JobError } from "@dezoomify/wasm-bindings";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { CopyableText } from "./copyable-text.tsx";
 import { type DiagnosticReport, formatDiagnosticReport } from "./diagnostics.ts";
 import { causeOf, plainMessageFor } from "./failure.ts";
@@ -86,19 +86,23 @@ export function DiagnosticDetails({
   report,
   callbacks,
   error,
+  hideIssueLink,
 }: {
   report: DiagnosticReport;
   callbacks: ViewCallbacks;
   error?: JobError;
+  hideIssueLink?: boolean;
 }) {
+  const contentId = useId();
+  const [open, setOpen] = useState(false);
   const [loaded, setLoaded] = useState<DiagnosticReport>();
   const [loadFailed, setLoadFailed] = useState(false);
-  const { onCopyText } = callbacks;
+  const { onCopyText, onOpenExternalLink, onLoadDiagnostics } = callbacks;
   const shown = loaded ?? report;
   async function load(): Promise<DiagnosticReport> {
-    if (!callbacks.onLoadDiagnostics) return report;
+    if (!onLoadDiagnostics) return report;
     try {
-      const result = await callbacks.onLoadDiagnostics();
+      const result = await onLoadDiagnostics();
       setLoaded(result);
       setLoadFailed(false);
       return result;
@@ -108,19 +112,26 @@ export function DiagnosticDetails({
     }
   }
   return (
-    <details
-      className="dz-details dz-section-divider"
-      data-dz-anchor="diagnostics"
-      onToggle={(event) => {
-        if (event.currentTarget.open) void load();
-      }}
-    >
-      <summary className="dz-summary">{t("view.job.techDetails")}</summary>
-      <div className="dz-actions-row">
+    <div className="dz-details dz-section-divider" data-dz-anchor="diagnostics">
+      <div className="dz-diagnostic-toolbar">
+        <button
+          type="button"
+          className="dz-summary"
+          aria-expanded={open}
+          aria-controls={contentId}
+          onClick={() => {
+            setOpen(!open);
+            if (!open) void load();
+          }}
+        >
+          {t("view.job.techDetails")}
+        </button>
         {callbacks.onSaveDiagnostics ? (
           <button
             type="button"
-            className="dz-btn-ghost"
+            className="dz-btn-ghost dz-diagnostic-save"
+            aria-label={t("view.diagnostics.save")}
+            title={t("view.diagnostics.save")}
             onClick={async () => {
               try {
                 await callbacks.onSaveDiagnostics?.(await load());
@@ -130,32 +141,49 @@ export function DiagnosticDetails({
             }}
           >
             <ToolIcon name="save" />
-            {t("view.diagnostics.save")}
+            <span className="dz-diagnostic-label">{t("view.diagnostics.save")}</span>
+            <span className="dz-diagnostic-short">{t("view.diagnostics.saveShort")}</span>
           </button>
         ) : null}
-        <a
-          className="dz-btn-ghost"
-          href={diagnosticIssueUrl(shown, error)}
-          target="_blank"
-          rel="noopener"
-        >
-          <ToolIcon name="external" />
-          {t("view.fail.reportBug")}
-        </a>
+        {!hideIssueLink && (
+          <a
+            className="dz-btn-ghost"
+            aria-label={t("view.fail.reportBug")}
+            title={t("view.fail.reportBug")}
+            href={diagnosticIssueUrl(shown, error)}
+            target="_blank"
+            rel="noopener"
+            onClick={
+              onLoadDiagnostics && onOpenExternalLink
+                ? async (event) => {
+                    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+                    event.preventDefault();
+                    onOpenExternalLink(diagnosticIssueUrl(await load(), error));
+                  }
+                : undefined
+            }
+          >
+            <ToolIcon name="external" />
+            <span className="dz-diagnostic-label">{t("view.fail.reportBug")}</span>
+            <span className="dz-diagnostic-short">{t("view.diagnostics.reportShort")}</span>
+          </a>
+        )}
       </div>
       {loadFailed ? <p role="alert">{t("view.diagnostics.loadFailed")}</p> : null}
-      <CopyableText
-        className="dz-diagnostics"
-        buttonId="dz-btn-copy-diagnostics"
-        label={t("desktop.copy.diagnostics")}
-        copiedMessage={t("desktop.copy.copied")}
-        failedMessage={t("view.diagnostics.copyFailed")}
-        onCopy={onCopyText && (async () => onCopyText(formatDiagnosticReport(await load())))}
-      >
-        <pre className="dz-log" id="dz-job-diagnostics">
-          {formatDiagnosticReport(shown)}
-        </pre>
-      </CopyableText>
-    </details>
+      <div id={contentId} hidden={!open}>
+        <CopyableText
+          className="dz-diagnostics"
+          buttonId="dz-btn-copy-diagnostics"
+          label={t("desktop.copy.diagnostics")}
+          copiedMessage={t("desktop.copy.copied")}
+          failedMessage={t("view.diagnostics.copyFailed")}
+          onCopy={onCopyText && (async () => onCopyText(formatDiagnosticReport(await load())))}
+        >
+          <pre className="dz-log" id="dz-job-diagnostics">
+            {formatDiagnosticReport(shown)}
+          </pre>
+        </CopyableText>
+      </div>
+    </div>
   );
 }

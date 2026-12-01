@@ -118,11 +118,7 @@ export function mountDesktop({ languages = ["en"], subscribeOpenSource } = {}) {
     if (!root.querySelector(".dz-error-section")) {
       await act(async () => invocations.at(-1)?.resolve(output));
     }
-    click(
-      root.querySelector(
-        "#dz-btn-start-over, #dz-btn-another, #dz-btn-reset, .dz-error-section .dz-actions-row button:last-child",
-      ),
-    );
+    click(root.querySelector("#dz-btn-start-over, #dz-btn-another, #dz-btn-reset"));
     await flush();
   }
   return { app, root, native, invocations, historyStore, start, reset };

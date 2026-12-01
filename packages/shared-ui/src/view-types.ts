@@ -56,10 +56,14 @@ export interface ViewContext {
 
 /** Host-owned React content rendered inside or instead of the generic card. */
 export interface ViewRenderOptions {
+  /** Delay the idle input's automatic focus until the host is ready. */
+  idleFocusReady?: Promise<void>;
   /** Rendered inside the idle card, between the URL input and the history list. */
   idleBeforeHistory?: ReactNode;
   after?: ReactNode;
   replace?: ReactElement;
+  /** Place diagnostics after host-owned content such as the website preview. */
+  diagnosticsRoot?: HTMLElement;
 }
 
 export type ViewPhase = Presentation["phase"];

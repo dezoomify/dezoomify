@@ -145,6 +145,7 @@ fn full_output_uses_lazy_geometry_and_honest_disposition() {
     assert!(host.progress.borrow().iter().any(|progress| {
         progress.source_url.as_deref() == Some("https://images.test/image.dzi")
     }));
+    assert_four_tile_progress(&host.progress.borrow());
     assert_eq!(
         host.acquired.borrow()[3].placement.position,
         Point { x: 256, y: 256 }
@@ -153,6 +154,17 @@ fn full_output_uses_lazy_geometry_and_honest_disposition() {
         support::resource_uri(&host.acquired.borrow()[3].source)
             .ends_with("/image_files/9/1_1.jpg")
     );
+}
+
+fn assert_four_tile_progress(progress: &[Progress]) {
+    let tile_counts: Vec<_> = progress
+        .iter()
+        .filter_map(|progress| Some((progress.completed, progress.active_tiles?)))
+        .collect();
+    assert_eq!(tile_counts.first(), Some(&(0, 0)));
+    assert!(tile_counts.contains(&(0, 4)));
+    assert!(tile_counts.contains(&(2, 2)));
+    assert_eq!(tile_counts.last(), Some(&(4, 0)));
 }
 
 #[test]

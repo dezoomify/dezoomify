@@ -1,0 +1,164 @@
+.dz-outcome-card {
+  container: outcome / inline-size;
+}
+
+.dz-outcome {
+  --dz-outcome-tile: var(--dz-error-accent);
+  display: grid;
+  gap: var(--dz-workspace-gap);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.dz-completed-section {
+  --dz-outcome-tile: light-dark(var(--dz-success-accent), var(--dz-notice-accent));
+}
+
+.dz-outcome-main {
+  display: grid;
+  grid-template-columns: clamp(5rem, 27cqi, 15rem) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(var(--dz-space-3), 4cqi, 2.5rem);
+}
+
+.dz-outcome-title {
+  margin: 0 0 var(--dz-space-2);
+  font-size: clamp(1.65rem, 5cqi, 3.25rem);
+  font-weight: 680;
+  letter-spacing: -0.045em;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+
+.dz-completed-title {
+  color: light-dark(var(--dz-success-text), var(--dz-notice-text));
+}
+
+.dz-outcome-copy p {
+  max-inline-size: 60ch;
+  margin: 0;
+  color: var(--dz-text-secondary);
+  line-height: 1.5;
+}
+
+.dz-outcome-copy p + :where(p) {
+  margin-block-start: var(--dz-space-1);
+}
+
+.dz-outcome-copy .dz-completed-summary {
+  color: var(--dz-text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.dz-outcome-actions {
+  margin-block-start: var(--dz-workspace-gap);
+}
+
+.dz-outcome .dz-actions-row:empty,
+.dz-completed-summary:empty {
+  display: none;
+}
+
+.dz-outcome-actions + p {
+  margin-block-start: var(--dz-space-2);
+}
+
+@media (prefers-color-scheme: dark) {
+  .dz-outcome-actions .dz-btn-tactile {
+    --dz-btn-gradient: var(--dz-text-primary);
+    --dz-btn-hover-gradient: #fff9f2;
+    --dz-btn-text: var(--dz-page-bg);
+    --dz-btn-border: var(--dz-text-primary);
+    --dz-btn-hover-border: var(--dz-btn-hover-gradient);
+  }
+}
+
+.dz-outcome-mark {
+  --dz-tile-size: clamp(0.5rem, 1.8cqi, 0.875rem);
+  --dz-tile-rule: color-mix(in srgb, currentColor 13%, transparent);
+  --dz-grid-tile: center / var(--dz-tile-size) var(--dz-tile-size);
+  --dz-corner: color-mix(in srgb, currentColor 58%, transparent);
+  position: relative;
+  display: grid;
+  place-items: center;
+  inline-size: 100%;
+  aspect-ratio: 4 / 3;
+  min-block-size: 4.5rem;
+  padding: var(--dz-space-2);
+  border: 1px solid var(--dz-tile-rule);
+  background:
+    linear-gradient(to right, var(--dz-tile-rule) 1px, transparent 1px) var(--dz-grid-tile),
+    linear-gradient(to bottom, var(--dz-tile-rule) 1px, transparent 1px) var(--dz-grid-tile);
+  background-color: color-mix(in srgb, currentColor 4%, transparent);
+  color: var(--dz-outcome-tile);
+}
+
+.dz-outcome-mark::before,
+.dz-outcome-mark::after {
+  content: "";
+  position: absolute;
+  inline-size: var(--dz-tile-size);
+  block-size: var(--dz-tile-size);
+  border: solid var(--dz-corner);
+}
+
+.dz-outcome-mark::before {
+  inset: -1px auto auto -1px;
+  border-width: 1px 0 0 1px;
+}
+
+.dz-outcome-mark::after {
+  inset: auto -1px -1px auto;
+  border-width: 0 1px 1px 0;
+}
+
+.dz-outcome-code {
+  inline-size: 72%;
+}
+
+.dz-outcome-symbol {
+  inline-size: clamp(1.75rem, 6cqi, 3.25rem);
+}
+
+.dz-outcome-source {
+  align-items: center;
+  padding-inline-start: var(--dz-space-3);
+  border-color: var(--dz-divider);
+  background: var(--dz-btn-secondary-bg);
+}
+
+.dz-failure-source {
+  overflow: hidden;
+  color: var(--dz-text-secondary);
+  font: 0.8125rem / 1.4 var(--dz-font-mono);
+  text-overflow: ellipsis;
+  user-select: all;
+  white-space: nowrap;
+}
+
+.dz-failure-actions .dz-btn-ghost {
+  text-decoration: underline;
+}
+
+@container outcome (max-width: 34rem) {
+  .dz-error-section .dz-outcome-copy {
+    display: contents;
+  }
+
+  .dz-failure-actions {
+    grid-column: 1 / -1;
+    margin-block-start: 0;
+  }
+
+  .dz-failure-actions > * {
+    flex: auto;
+  }
+}
+
+@media (forced-colors: active) {
+  .dz-outcome-mark,
+  .dz-outcome-mark::before,
+  .dz-outcome-mark::after {
+    border-color: CanvasText;
+  }
+}

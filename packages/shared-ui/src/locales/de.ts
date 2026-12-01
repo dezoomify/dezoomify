@@ -35,18 +35,18 @@ export const de = {
   "page.footer.faq": "Häufige Fragen",
   "page.footer.privacy": "Datenschutz",
   "page.footer.terms": "Nutzungsbedingungen",
-  "page.legacy.title": "Suchen Sie das bisherige Dezoomify?",
-  "page.legacy.link": "Alte Version öffnen",
   "page.preview.zoomOut": "Verkleinern",
   "page.preview.zoomIn": "Vergrößern",
   "page.preview.reset": "Zoom auf 100 Prozent zurücksetzen",
   "page.preview.fit": "Einpassen",
   "page.preview.fitLabel": "Bild in die Vorschau einpassen",
   "view.diagnostics.save": "Diagnosebericht speichern",
+  "view.diagnostics.saveShort": "Bericht speichern",
+  "view.diagnostics.reportShort": "Fehler melden",
   "view.diagnostics.copyFailed":
     "Kopieren fehlgeschlagen. Markieren und kopieren Sie die Details unten.",
   "view.diagnostics.loadFailed":
-    "Der vollständige Bericht konnte nicht gelesen werden. Die verfügbaren Details stehen unten.",
+    "Der vollständige Bericht konnte nicht gelesen werden. Einige Details fehlen möglicherweise.",
   "view.retry.title": "Download angehalten",
   "view.retry.summary": "{done} von {total} Kacheln wurden heruntergeladen.",
   "view.retry.explanation":
@@ -150,7 +150,6 @@ export const de = {
   "view.step.preflighting": "Bildgröße wird geprüft…",
   "view.step.downloading": "Kacheln werden heruntergeladen…",
   "view.step.saving": "Endbild wird zusammengesetzt…",
-  "view.step.contactingDetail": "Quellwebsite wird kontaktiert…",
   // Live job section.
   "view.job.techDetails": "Diagnose",
   "view.job.manyImages": "{count} Bilder",
@@ -203,8 +202,8 @@ export const de = {
     "Klicke mit der rechten Maustaste auf das Bild und versuche es mit Bild speichern unter.",
   // Failure section.
   "view.fail.title": "Download fehlgeschlagen",
-  "view.fail.deskDescLimits":
-    "Größere Bilder direkt von der Quellwebsite über Ihre eigene Internetverbindung speichern.",
+  "view.fail.tryExtension": "Browsererweiterung ausprobieren",
+  "view.fail.reportAfterExtension": "Noch kein Bild? Auf GitHub melden",
   "view.fail.helpTitle": "Hilfe bei der Bildsuche",
   "view.fail.reportBug": "Fehler auf GitHub melden",
   "view.fail.retry": "Erneut versuchen",
@@ -221,7 +220,7 @@ export const de = {
   "view.job.pixels": "{count} px",
   "view.job.megapixels": "{count} Mpx",
   "view.job.gigapixels": "{count} Gpx",
-  "view.job.preparation": "{percent}% der Pixel vorbereitet. Das Bild wird fertig gespeichert.",
+  "view.job.preparation": "Bild wird zusammengesetzt… {percent} %",
   "view.welcome.title": "So funktioniert Dezoomify",
   "view.welcome.tiles":
     "Manche hochauflösenden Bilder sind nur in einem Bildbetrachter zugänglich. Fügen Sie die Adresse der Seite ein. Dezoomify lädt die Bildkacheln und setzt sie zu einer einzigen Bilddatei zusammen.",
@@ -304,9 +303,8 @@ export const de = {
   "desktop.tile.failed":
     "Eine Kachel von {host} konnte nicht geladen werden. Prüfen Sie das Quellbild und versuchen Sie es erneut.",
   "view.discovery.none":
-    "Unter dieser Adresse wurde kein zoombares Bild gefunden. Versuchen Sie eine Seite mit Betrachter oder die Browsererweiterung.",
-  "view.discovery.noneExtension":
-    "Auf dieser Seite wurde kein zoombares Bild gefunden. Melden Sie einen Fehler mit den Diagnosedaten oder folgen Sie der Anleitung, um die Bildadresse zu finden.",
+    "Kein zoombares Bild gefunden. Die Erweiterung kann die geladene Seite durchsuchen.",
+  "view.discovery.noneExtension": "Auf dieser Seite wurde kein zoombares Bild gefunden.",
   "desktop.plan.none":
     "Dieses Bild hat von {host} aus keine speicherbare Größe. Versuchen Sie ein anderes Bild oder eine kleinere Max. Breite.",
   "desktop.transport.stalled":

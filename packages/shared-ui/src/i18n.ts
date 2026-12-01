@@ -116,17 +116,16 @@ const en = {
   "page.footer.faq": "Frequently asked questions",
   "page.footer.privacy": "Privacy",
   "page.footer.terms": "Terms",
-  "page.legacy.title": "Looking for the old Dezoomify?",
-  "page.legacy.link": "Open the legacy site",
   "page.preview.zoomOut": "Zoom out",
   "page.preview.zoomIn": "Zoom in",
   "page.preview.reset": "Reset zoom to 100 percent",
   "page.preview.fit": "Fit",
   "page.preview.fitLabel": "Fit image inside preview",
   "view.diagnostics.save": "Save diagnostic report",
+  "view.diagnostics.saveShort": "Save report",
+  "view.diagnostics.reportShort": "Report issue",
   "view.diagnostics.copyFailed": "Could not copy. Select and copy the details below.",
-  "view.diagnostics.loadFailed":
-    "Could not read the full report. The available details are shown below.",
+  "view.diagnostics.loadFailed": "Could not read the full report. Some details may be missing.",
   "view.retry.title": "Download paused",
   "view.retry.summary": "{done} of {total} tiles downloaded.",
   "view.retry.explanation":
@@ -226,7 +225,6 @@ const en = {
   "view.step.preflighting": "Checking the image size…",
   "view.step.downloading": "Downloading tiles…",
   "view.step.saving": "Assembling the image…",
-  "view.step.contactingDetail": "Contacting the source site…",
   // Live job section.
   "view.job.techDetails": "Diagnostics",
   "view.job.manyImages": "{count} images",
@@ -279,8 +277,8 @@ const en = {
   "view.display.guidance": "Right-click the image and try Save Image As.",
   // Failure section.
   "view.fail.title": "Download failed",
-  "view.fail.deskDescLimits":
-    "Save larger images directly from the source site using your own internet connection.",
+  "view.fail.tryExtension": "Try the browser extension",
+  "view.fail.reportAfterExtension": "Still no image? Report on GitHub",
   "view.fail.helpTitle": "Help finding an image",
   "view.fail.reportBug": "Report a bug on GitHub",
   "view.fail.retry": "Try again",
@@ -299,7 +297,7 @@ const en = {
   "view.job.pixels": "{count} px",
   "view.job.megapixels": "{count} Mpx",
   "view.job.gigapixels": "{count} Gpx",
-  "view.job.preparation": "{percent}% of pixels prepared. Finishing the saved image.",
+  "view.job.preparation": "Assembling the image… {percent}%",
   "view.welcome.title": "How Dezoomify works",
   "view.welcome.tiles":
     "Some high-resolution images are only available through a viewer. Paste the address of the viewer page. Dezoomify retrieves the image tiles and joins them into a single file.",
@@ -382,9 +380,8 @@ const en = {
   "desktop.tile.failed":
     "Could not retrieve a tile from {host}. Check the source image and try again.",
   "view.discovery.none":
-    "No zoomable image was found at this address. Try a page that contains a zoom viewer, or try the browser extension.",
-  "view.discovery.noneExtension":
-    "No zoomable image was found on this page. Report a bug with the diagnostics, or follow the guide to find the image address.",
+    "No zoomable image was found at this address. The extension can search the page after it loads.",
+  "view.discovery.noneExtension": "No zoomable image was found on this page.",
   "desktop.plan.none":
     "This image has no usable size to save from {host}. Try a different image or a smaller Max width.",
   "desktop.transport.stalled": "Couldn’t reach {host}. Check your connection and try again.",

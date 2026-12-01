@@ -14,10 +14,6 @@
   <body>
     <header class="dz-nav dz-workspace-nav">
       <nav class="dz-site-nav" aria-label="Main navigation">
-        <a href="./index.html" class="dz-brand" aria-label="Dezoomify" title="Online zoomable image save">
-          <img src="./favicon.svg" width="24" height="24" alt="" />
-          <span>Dezoomify</span>
-        </a>
         <div class="dz-product-links">
           <a class="dz-btn-ghost" id="dz-nav-btn-extension" href="./help/browser-extension.html" aria-labelledby="dz-extension-name">
             <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 8h5V6a2 2 0 0 1 4 0v2h5v4h2a2 2 0 0 1 0 4h-2v4h-5v-2a2 2 0 0 0-4 0v2H4z"/></svg>
@@ -42,39 +38,36 @@
       </nav>
     </header>
 
-    <main class="dz-workspace">
-      <div id="app" role="region" aria-live="polite"></div>
-      <div id="preview-region" hidden inert>
-        <div class="dz-preview-clip">
-          <div id="canvas-wrapper" class="dz-canvas-container">
-            <div id="preview-controls" class="dz-preview-controls">
-              <button type="button" class="dz-btn-secondary dz-btn-icon" id="preview-zoom-out" aria-label="Zoom out">
-                <svg aria-hidden="true" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M4.5 9h9" /></svg>
-              </button>
-              <span id="preview-zoom-label" class="dz-preview-zoom-label" aria-live="polite">100%</span>
-              <button type="button" class="dz-btn-secondary dz-btn-icon" id="preview-zoom-in" aria-label="Zoom in">
-                <svg aria-hidden="true" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M4.5 9h9m-4.5-4.5v9" /></svg>
-              </button>
-              <button type="button" class="dz-btn-secondary" id="preview-zoom-100" aria-label="Reset zoom to 100 percent">100%</button>
-              <button type="button" class="dz-btn-secondary" id="preview-zoom-fit" aria-label="Fit image inside preview">Fit</button>
-            </div>
-            <div id="canvas-stack" class="dz-canvas-stack">
-              <canvas id="rendering-canvas" width="0" height="0"></canvas>
+    <main class="dz-workspace" id="workspace" data-loading>
+      <div class="dz-workspace-content">
+        <h1 class="dz-entry-brand">
+          <img src="./favicon.svg" width="128" height="128" alt="" />
+          <span class="dz-entry-brand-name"><span>Dezoomify</span></span>
+        </h1>
+        <div id="app" role="region" aria-live="polite"></div>
+        <div id="preview-region" hidden inert>
+          <div class="dz-preview-clip">
+            <div id="canvas-wrapper" class="dz-canvas-container">
+              <div id="preview-controls" class="dz-preview-controls">
+                <button type="button" class="dz-btn-secondary dz-btn-icon" id="preview-zoom-out" aria-label="Zoom out">
+                  <svg aria-hidden="true" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M4.5 9h9" /></svg>
+                </button>
+                <span id="preview-zoom-label" class="dz-preview-zoom-label" aria-live="polite">100%</span>
+                <button type="button" class="dz-btn-secondary dz-btn-icon" id="preview-zoom-in" aria-label="Zoom in">
+                  <svg aria-hidden="true" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M4.5 9h9m-4.5-4.5v9" /></svg>
+                </button>
+                <button type="button" class="dz-btn-secondary" id="preview-zoom-100" aria-label="Reset zoom to 100 percent">100%</button>
+                <button type="button" class="dz-btn-secondary" id="preview-zoom-fit" aria-label="Fit image inside preview">Fit</button>
+              </div>
+              <div id="canvas-stack" class="dz-canvas-stack">
+                <canvas id="rendering-canvas" width="0" height="0"></canvas>
+              </div>
             </div>
           </div>
         </div>
       </div>
+      <div id="workspace-diagnostics"></div>
     </main>
-
-    <aside id="dz-legacy-notice" class="dz-legacy-notice" aria-labelledby="dz-legacy-notice-title">
-      <div>
-        <strong id="dz-legacy-notice-title">Looking for the old Dezoomify?</strong>
-        <p><a id="dz-legacy-notice-link" href="/legacy/">Open the legacy site</a></p>
-      </div>
-      <button type="button" class="dz-btn-ghost dz-btn-icon" id="dz-legacy-notice-close" aria-label="Close">
-        <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="m4 4 8 8m0-8-8 8" /></svg>
-      </button>
-    </aside>
 
     <script type="module" src="./src/main.ts"></script>
   </body>

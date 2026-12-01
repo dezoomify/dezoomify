@@ -1,0 +1,52 @@
+:root {
+  --dz-workspace-gap: clamp(0.625rem, calc((100svh - 30rem) * 0.15), var(--dz-space-5));
+}
+
+@media (max-width: 22rem) and (max-height: 44rem) {
+  :root {
+    --dz-workspace-gap: 0.625rem;
+  }
+}
+
+.dz-main:has(.dz-centered-card) {
+  margin-block: var(--dz-workspace-gap);
+  justify-content: center;
+}
+
+.dz-main > :has(> .dz-view--panel > .dz-details),
+.dz-view--panel:has(> .dz-details),
+.dz-centered-card:has(> .dz-details) {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+}
+
+.dz-view--panel:has(> .dz-details) > :first-child {
+  margin-block-end: auto;
+}
+
+.dz-centered-card.dz-view--panel {
+  padding: clamp(var(--dz-space-3), 4vmin, 2.5rem);
+}
+
+.dz-centered-card:has(> .dz-details) > :first-child {
+  margin-block: auto;
+}
+
+.dz-centered-card > .dz-details {
+  margin-block-start: var(--dz-workspace-gap);
+}
+
+@media (min-width: 52rem) and (min-height: 44rem) and (forced-colors: none) {
+  :is(.dz-main, .dz-workspace):has(.dz-centered-card) {
+    --dz-registration-ink: color-mix(in srgb, var(--dz-text-muted) 16%, transparent);
+    --dz-registration-rule: linear-gradient(var(--dz-registration-ink), var(--dz-registration-ink));
+    background:
+      var(--dz-registration-rule) right 0 top 8px / 4.5rem 1px,
+      var(--dz-registration-rule) right 8px top 0 / 1px 2rem,
+      var(--dz-registration-rule) right 15px top 15px / 5px 5px,
+      var(--dz-registration-rule) right 22px top 15px / 5px 5px,
+      var(--dz-registration-rule) right 15px top 22px / 5px 5px;
+    background-repeat: no-repeat;
+  }
+}
