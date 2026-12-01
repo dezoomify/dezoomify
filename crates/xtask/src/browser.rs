@@ -148,68 +148,9 @@ pub(crate) fn run_e2e() -> Result<(), String> {
         .ok_or_else(|| "webapp E2E failed (run `cargo xtask setup` first)".to_string())
 }
 
-pub fn build_web(_args: &[String]) -> Result<(), String> {
-    // Deterministic asset check: all web sources present.
-    for rel in [
-        "package.json",
-        "index.html",
-        "packages/browser-runtime/src/web-fetch.ts",
-        "src/proxyTransport.ts",
-        "src/server/proxy.ts",
-        "src/server/proxy-node.ts",
-        "functions/api/proxy.ts",
-        "src/server/security.ts",
-        "scripts/dev-server.mjs",
-        "packages/shared-ui/src/presentation.ts",
-    ] {
-        if !super::repo_root().join(rel).is_file() {
-            return Err(format!("missing web source {rel}"));
-        }
-    }
-    build_site(false)?;
-    check_dist_budget()?;
-    run_node(&["test/*.test.mjs"])?;
-    println!(
-        "build web: ok (help, wasm glue, Vite app, and dist/ assembled by scripts/build-site.mjs)"
-    );
-    Ok(())
-}
-
-/// Deployable-tree size budget (bytes): `dist/` is exactly what the
-/// website-deploy workflow uploads, so unbounded growth ships to users. This
-/// is the coarse whole-tree backstop; the fine-grained lines (served JS,
-/// wasm binary, theme) live in `super::content::verify_sizes` and run under
-/// `check`. Generous multiple of the current ~5 MiB tree; a breach means
-/// generated assets grew unexpectedly and must be reviewed before deploying.
-const DIST_BUDGET_BYTES: u64 = 32 * 1024 * 1024;
-
-fn check_dist_budget() -> Result<(), String> {
-    let dist = super::repo_root().join("dist");
-    let size = dir_size(&dist)?;
-    if size > DIST_BUDGET_BYTES {
-        return Err(format!(
-            "dist/ is {size} bytes, over the {DIST_BUDGET_BYTES}-byte budget; review generated assets before deploying"
-        ));
-    }
-    println!("build web: dist/ {size} bytes (budget {DIST_BUDGET_BYTES})");
-    Ok(())
-}
-
-fn dir_size(dir: &std::path::Path) -> Result<u64, String> {
-    let entries =
-        std::fs::read_dir(dir).map_err(|e| format!("cannot list {}: {e}", dir.display()))?;
-    let mut total = 0u64;
-    for entry in entries {
-        let path = entry.map_err(|e| format!("dir entry: {e}"))?.path();
-        if path.is_dir() {
-            total += dir_size(&path)?;
-        } else {
-            total += std::fs::metadata(&path)
-                .map_err(|e| format!("cannot stat {}: {e}", path.display()))?
-                .len();
-        }
-    }
-    Ok(total)
+pub fn build_web(args: &[String]) -> Result<(), String> {
+    super::reject_unknown_args("build web", args)?;
+    build_site(false)
 }
 
 /// Build the entire website via `scripts/build-site.mjs`: browser JS

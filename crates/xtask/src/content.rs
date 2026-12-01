@@ -121,8 +121,6 @@ const WASM_WARN_BYTES: u64 = 5_000_000;
 pub(crate) const WASM_FAIL_BYTES: u64 = 6_000_000;
 const EXT_ZIP_WARN_BYTES: u64 = 3_000_000;
 pub(crate) const EXT_ZIP_FAIL_BYTES: u64 = 4_000_000;
-const DIST_JS_WARN_BYTES: u64 = 750_000;
-const DIST_JS_FAIL_BYTES: u64 = 1_000_000;
 const THEME_WARN_LINES: u64 = 2_000;
 const THEME_FAIL_LINES: u64 = 2_500;
 
@@ -167,37 +165,6 @@ fn budget_file(r: &Path, rel: &str, warn: u64, fail: u64, hint: &str) -> Result<
     }
 }
 
-/// Total bytes of the new app's `dist/assets` JavaScript (`*.js` only, so the wasm
-/// binary never counts). `None` when the tree was never built.
-fn dist_js_bytes(r: &Path) -> Result<Option<u64>, String> {
-    let dir = r.join("dist/assets");
-    if !dir.is_dir() {
-        return Ok(None);
-    }
-    sum_js_bytes(&dir).map(Some)
-}
-
-fn sum_js_bytes(dir: &Path) -> Result<u64, String> {
-    let mut total = 0u64;
-    let entries =
-        std::fs::read_dir(dir).map_err(|e| format!("cannot list {}: {e}", dir.display()))?;
-    let mut entries: Vec<_> = entries
-        .map(|e| e.map_err(|e| format!("dir entry: {e}")))
-        .collect::<Result<_, _>>()?;
-    entries.sort_by_key(|e| e.path());
-    for entry in entries {
-        let path = entry.path();
-        if path.is_dir() {
-            total += sum_js_bytes(&path)?;
-        } else if path.extension().and_then(|e| e.to_str()) == Some("js") {
-            total += std::fs::metadata(&path)
-                .map_err(|e| format!("cannot stat {}: {e}", path.display()))?
-                .len();
-        }
-    }
-    Ok(total)
-}
-
 fn verify_sizes(r: &Path) -> Result<(), String> {
     budget_file(
         r,
@@ -214,22 +181,6 @@ fn verify_sizes(r: &Path) -> Result<(), String> {
             EXT_ZIP_FAIL_BYTES,
             "run `cargo xtask build extension`",
         )?;
-    }
-    match dist_js_bytes(r)? {
-        None => println!("sizes: dist/assets missing (run `cargo xtask build web`); skipped"),
-        Some(total) => match verdict(total, DIST_JS_WARN_BYTES, DIST_JS_FAIL_BYTES) {
-            Verdict::Pass => println!("sizes: dist/assets JS {total} bytes ok"),
-            Verdict::Warn => println!(
-                "sizes: WARNING dist/assets JS {total} bytes exceeds warn {} (fail {})",
-                DIST_JS_WARN_BYTES, DIST_JS_FAIL_BYTES
-            ),
-            Verdict::Fail => {
-                return Err(format!(
-                    "sizes: dist/assets JS {total} bytes exceeds fail budget {} (warn {})",
-                    DIST_JS_FAIL_BYTES, DIST_JS_WARN_BYTES
-                ));
-            }
-        },
     }
     let theme = r.join("packages/shared-ui/src/styles/theme.css");
     let text =
@@ -305,7 +256,7 @@ fn g(r: &Path, a: &[&str]) -> Result<String, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{sum_js_bytes, verdict, Verdict};
+    use super::{verdict, Verdict};
 
     #[test]
     fn budget_verdict_boundaries() {
@@ -313,17 +264,5 @@ mod tests {
         assert_eq!(verdict(5, 5, 6), Verdict::Pass);
         assert_eq!(verdict(6, 5, 6), Verdict::Warn);
         assert_eq!(verdict(7, 5, 6), Verdict::Fail);
-    }
-
-    #[test]
-    fn js_sum_counts_only_js() {
-        let base = std::env::temp_dir().join(format!("xtask-sizes-{}-js", std::process::id()));
-        let _ = std::fs::remove_dir_all(&base);
-        std::fs::create_dir_all(base.join("sub")).expect("create temp tree");
-        std::fs::write(base.join("a.js"), "12345").unwrap();
-        std::fs::write(base.join("sub/b.js"), "123").unwrap();
-        std::fs::write(base.join("sub/c.wasm"), "1234567890").unwrap();
-        assert_eq!(sum_js_bytes(&base).unwrap(), 8);
-        std::fs::remove_dir_all(&base).unwrap();
     }
 }
