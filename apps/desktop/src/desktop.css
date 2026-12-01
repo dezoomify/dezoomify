@@ -93,36 +93,13 @@ body {
   overflow-wrap: anywhere;
 }
 
-/* Loading view: tabular counts and a smooth architectural track.
- * Crisp radius only, never pills. */
-#root .dz-tile-counts,
-#root .dz-progress-percent,
-#root .dz-pending-time {
-  font-variant-numeric: tabular-nums;
-}
-
-#root .dz-progress-track,
-#root .dz-remaining-track {
+#root .dz-progress-track {
   border-radius: var(--dz-radius);
 }
 
-#root .dz-progress-bar,
-#root .dz-remaining-bar {
-  border-radius: var(--dz-radius);
-}
-
-#root .dz-job-detail,
-#root .dz-tile-counts,
-#root .dz-pending-line,
 #root .dz-notice-message,
 #root .dz-completed-summary {
   text-align: left;
-}
-
-/* Tabular counts stay tabular in desktop panels. */
-#dz-desktop-aux .dz-tile-counts,
-#dz-desktop-aux .dz-progress-percent {
-  font-variant-numeric: tabular-nums;
 }
 
 /* Desktop settings panel: flat flow inside the single status card. Transparent,

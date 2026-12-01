@@ -17,6 +17,9 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const DIST = path.join(ROOT, "dist");
+const DIST_MAX_BYTES = 32 * 1024 * 1024;
+const JS_WARN_BYTES = 750_000;
+const JS_MAX_BYTES = 1_000_000;
 
 // _routes.json in the output directory keeps every other path static-only.
 const ROUTES = { version: 1, include: ["/api/proxy"], exclude: [] };
@@ -41,6 +44,26 @@ function hasViteAssets() {
   return [/^index-.+\.js$/, /^dezoomify-wasm-.+\.js$/, /^dezoomify-wasm_bg-.+\.wasm$/].every(
     (pattern) => names.some((name) => pattern.test(name)),
   );
+}
+
+function checkSizeBudgets() {
+  const assetPrefix = path.join(DIST, "assets") + path.sep;
+  let total = 0;
+  let javascript = 0;
+  for (const entry of fs.readdirSync(DIST, { recursive: true, withFileTypes: true })) {
+    if (entry.isDirectory()) continue;
+    const file = path.join(entry.parentPath, entry.name);
+    const bytes = fs.statSync(file).size;
+    total += bytes;
+    if (file.startsWith(assetPrefix) && file.endsWith(".js")) javascript += bytes;
+  }
+  if (total > DIST_MAX_BYTES)
+    throw new Error(`dist/ is ${total} bytes, over the ${DIST_MAX_BYTES}-byte budget`);
+  if (javascript > JS_MAX_BYTES)
+    throw new Error(`dist/assets JS is ${javascript} bytes, over the ${JS_MAX_BYTES}-byte budget`);
+  if (javascript > JS_WARN_BYTES)
+    console.warn(`dist/assets JS is ${javascript} bytes, over the ${JS_WARN_BYTES}-byte warning`);
+  console.log(`build-site: dist/ assembled (${total} bytes, ${javascript} bytes of JavaScript)`);
 }
 
 function main() {
@@ -81,9 +104,7 @@ function main() {
   if (!hasViteAssets()) {
     throw new Error("assembled dist/assets is missing the entry bundle or WASM assets");
   }
-  const count = spawnSync("find", [DIST, "-type", "f"], { encoding: "utf8" });
-  const files = count.stdout.trim().split("\n").length;
-  console.log(`build-site: dist/ assembled (${files} files)`);
+  checkSizeBudgets();
 }
 
 main();

@@ -55,20 +55,13 @@ export interface ProxyOutcome {
   preview?: string;
 }
 
-/** Request activity and repaint callbacks from the browser application. */
-export interface WebFetchHooks {
-  onRequestStart(): number;
-  onRequestEnd(id: number, ok: boolean): void;
-  onUpdate(): void;
-}
-
 export interface WebFetchDeps {
   diagnostics?: DiagnosticRecorder;
   fetchImpl?: typeof fetch;
   proxyTransport: {
     fetchViaProxy(request: ResourceRequest, signal: AbortSignal): Promise<ProxyOutcome>;
   };
-  hooks: WebFetchHooks;
+  onAttemptFinished?(): void;
   sleepFn?: (ms: number) => Promise<void>;
 }
 
@@ -153,7 +146,6 @@ async function sleepUnlessAborted(
 export function createWebFetcher(deps: WebFetchDeps): WebFetcher {
   const fetchImpl = deps.fetchImpl ?? globalThis.fetch;
   const sleepFn = deps.sleepFn ?? sleep;
-  const hooks = deps.hooks;
   let activeTransport: ErrorTransport | null = null;
 
   async function fetchDirect(
@@ -164,16 +156,9 @@ export function createWebFetcher(deps: WebFetchDeps): WebFetcher {
     const url = request.uri;
     const started = performance.now();
     deps.diagnostics?.count("requests");
-    const reqId = hooks.onRequestStart();
     const deadline = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
     const requestSignal = AbortSignal.any([signal, deadline]);
     let responseStatus: number | undefined;
-    let ended = false;
-    const end = (ok: boolean) => {
-      if (ended) return;
-      ended = true;
-      hooks.onRequestEnd(reqId, ok);
-    };
     const report = (fields: Record<string, unknown>, finalUrl?: string) => {
       if (signal.aborted) return;
       deps.diagnostics?.record(
@@ -202,10 +187,9 @@ export function createWebFetcher(deps: WebFetchDeps): WebFetcher {
       responseStatus = res.status;
       return await readDirectResponse(res, range);
     } catch (e) {
-      end(false);
       return failedDirect(e);
     } finally {
-      hooks.onUpdate();
+      deps.onAttemptFinished?.();
     }
     async function readDirectResponse(
       res: Response,
@@ -218,7 +202,6 @@ export function createWebFetcher(deps: WebFetchDeps): WebFetcher {
         // CORS can expose the body without the header needed to locate it.
         // The relay can validate that header without accepting unlocated bytes.
         void res.body?.cancel().catch(() => {});
-        end(false);
         deps.diagnostics?.count("request_failures");
         report(
           { outcome: "unreadable-headers", header: "content-range", http: res.status },
@@ -227,7 +210,6 @@ export function createWebFetcher(deps: WebFetchDeps): WebFetcher {
         return { outcome: "network-error" };
       }
       const bytes = (await readRequestedBytes(res, range, maxBytes, requestSignal)).buffer;
-      end(true);
       const contentType = res.headers.get("content-type") || undefined;
       deps.diagnostics?.count("bytes_fetched", bytes.byteLength);
       report(
@@ -253,7 +235,6 @@ export function createWebFetcher(deps: WebFetchDeps): WebFetcher {
       // stalls. Only cancellation by the caller overrides an HTTP refusal.
       signal.throwIfAborted();
       const retryAfter = retryAfterMs(res.headers.get("retry-after"));
-      end(false);
       deps.diagnostics?.count("request_failures");
       report(
         {
@@ -306,7 +287,6 @@ export function createWebFetcher(deps: WebFetchDeps): WebFetcher {
     if (signal.aborted) throw cancelledFailure();
     const started = performance.now();
     deps.diagnostics?.count("requests");
-    const reqId = hooks.onRequestStart();
     const deadline = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
     try {
       const res = await deps.proxyTransport.fetchViaProxy(
@@ -330,13 +310,11 @@ export function createWebFetcher(deps: WebFetchDeps): WebFetcher {
       });
       if (res.ok) deps.diagnostics?.count("bytes_fetched", res.bytes?.byteLength ?? 0);
       else deps.diagnostics?.count("request_failures");
-      hooks.onRequestEnd(reqId, res.ok);
       if (res.code === "TRANSPORT_CANCELLED" && deadline.aborted && !signal.aborted) {
         return { ok: false, status: 0, code: "PROXY_NETWORK_ERROR" };
       }
       return res;
     } catch (e) {
-      hooks.onRequestEnd(reqId, false);
       if (signal.aborted) throw cancelledFailure();
       deps.diagnostics?.count("request_failures");
       deps.diagnostics?.record("debug", "proxy-failed", {
@@ -346,7 +324,7 @@ export function createWebFetcher(deps: WebFetchDeps): WebFetcher {
       });
       return { ok: false, status: 502, code: "PROXY_NETWORK_ERROR" };
     } finally {
-      hooks.onUpdate();
+      deps.onAttemptFinished?.();
     }
   }
 

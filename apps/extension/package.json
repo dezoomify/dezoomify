@@ -9,8 +9,7 @@
     "typecheck": "wxt prepare && tsc --noEmit",
     "postinstall": "wxt prepare",
     "build": "wxt build --browser chrome && wxt build --browser firefox",
-    "package": "wxt zip",
-    "publish:store": "bash ./scripts/chrome-webstore-publish.sh"
+    "package": "wxt zip"
   },
   "dependencies": {
     "@dezoomify/browser-runtime": "workspace:*",

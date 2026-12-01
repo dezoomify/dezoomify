@@ -3,6 +3,7 @@
 //! Each target builds into `target/release-dist/<version>/<target>/`.
 
 use super::common::{expected_artifact_name, git_commit, plan_dir, read_plan, stage_args, Plan};
+use crate::extension::{build_store_artifact, StoreBrowser};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -51,8 +52,8 @@ fn release_build(plan: &Plan, target: &str) -> Result<PathBuf, String> {
         "desktop-linux-x86_64" | "desktop-windows-x86_64" | "desktop-macos-aarch64" => {
             build_desktop_artifact(target, &entry.os, &out)?
         }
-        "extension-chromium" => build_extension_artifact("chromium", &out)?,
-        "extension-firefox" => build_extension_artifact("firefox", &out)?,
+        "extension-chromium" => build_store_artifact(StoreBrowser::Chromium, &out)?,
+        "extension-firefox" => build_store_artifact(StoreBrowser::Firefox, &out)?,
         other => return Err(format!("target '{other}' has no build recipe")),
     }
     if !out.is_file() || std::fs::metadata(&out).map_err(|e| e.to_string())?.len() == 0 {
@@ -93,24 +94,9 @@ fn build_cli_artifact(target_os: &str, out: &Path) -> Result<(), String> {
     Ok(())
 }
 
-fn build_extension_artifact(browser: &str, out: &Path) -> Result<(), String> {
-    crate::extension::build_extension(&[])?;
-    let source = crate::repo_root()
-        .join("target/extension")
-        .join(format!("dezoomify-{browser}.zip"));
-    std::fs::copy(&source, out).map_err(|e| {
-        format!(
-            "copy WXT extension package {} to {}: {e}",
-            source.display(),
-            out.display()
-        )
-    })?;
-    Ok(())
-}
-
 /// Desktop release artifact: runs the canonical `cargo xtask build desktop`
-/// pipeline (lean shell, frontend, window shell, icons, host bundler), then
-/// copies the installer plus the signed updater bundle and signature to `out`'s directory.
+/// pipeline, then copies the installer, signed updater bundle, and signature
+/// to `out`'s directory.
 fn build_desktop_artifact(target: &str, target_os: &str, out: &Path) -> Result<(), String> {
     let host_ok = match target_os {
         "linux" => cfg!(target_os = "linux"),

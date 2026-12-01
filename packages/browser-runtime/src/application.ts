@@ -110,7 +110,6 @@ export interface BrowserApplicationOptions {
   onReset?(): void;
   onStatus?(presentation: Presentation, url: string): void;
   onComplete?(output: Completion): void;
-  openSource?(): void;
 }
 
 export function createBrowserApplication(options: BrowserApplicationOptions) {
@@ -153,7 +152,7 @@ export function createBrowserApplication(options: BrowserApplicationOptions) {
         jobActivity: activity.state,
       } as ViewContext,
     };
-    activity.reset(url, 30000);
+    activity.reset(url);
     diagnostics.context({ input: url });
     return attempt;
   }
@@ -461,7 +460,6 @@ export function createBrowserApplication(options: BrowserApplicationOptions) {
       presented_error: shown.error?.kind ?? "",
     });
     const report = a?.diagnostics.report();
-    updateCurrentProgress(a, shown, report);
     renderView(
       options.root,
       shown,
@@ -503,23 +501,6 @@ export function createBrowserApplication(options: BrowserApplicationOptions) {
     options.onStatus?.(shown, a?.url ?? "");
   }
 
-  function updateCurrentProgress(
-    a: ReturnType<typeof invocation> | undefined,
-    shown: Presentation,
-    report: ReturnType<DiagnosticRecorder["report"]> | undefined,
-  ): void {
-    if (a)
-      a.view.currentProgress =
-        shown.phase === "job"
-          ? {
-              active: Math.min(
-                a.activity.state.pendingRequests ?? report?.counters.requests_pending ?? 0,
-                Math.max(0, (a.progress?.total ?? 0) - (a.progress?.completed ?? 0)),
-              ),
-            }
-          : undefined;
-  }
-
   function callbacksFor(a: ReturnType<typeof invocation> | undefined) {
     const outputCapabilities = a?.output ? a.capabilities : undefined;
     return {
@@ -547,12 +528,8 @@ export function createBrowserApplication(options: BrowserApplicationOptions) {
       onSave: a?.capabilities?.saveOutput,
       onOpenOutput: outputCapabilities?.openOutput,
       onRevealOutput: outputCapabilities?.revealOutput,
-      onOpenSource: options.openSource,
       onCopyText: copyDiagnosticText,
       onSaveDiagnostics: saveDiagnosticReport,
-      onOpenExternalLink: (url: string) => {
-        location.href = url;
-      },
       onClearHistory: () => {
         history.clear();
         update();
