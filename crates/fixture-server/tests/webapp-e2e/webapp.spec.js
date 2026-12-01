@@ -318,6 +318,36 @@ for (const fixture of formats) {
   });
 }
 
+test("the image picker supports selecting URLs, cancelling, and clicking anywhere on a row", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 320 });
+  await page.goto(ADDR + "/");
+  const heading = page.getByRole("heading", { name: "Choose an image" });
+  const cancel = page.getByRole("button", { name: "Cancel", exact: true });
+  const first = page.getByRole("button", { name: "Choose Two pages - First (image 1)" });
+  const openPicker = async () => {
+    await page.locator("#dz-url-input").fill(ADDR + "/fixtures/iiif/catalog/manifest.json");
+    await page.getByRole("button", { name: "Find image" }).click();
+    await expect(heading).toBeFocused();
+  };
+  await openPicker();
+  await expect(cancel).toBeInViewport({ ratio: 1 });
+  const address = first.getByText(ADDR + "/fixtures/iiif/catalog/first/info.json");
+  const { x, y, width, height } = await address.boundingBox();
+  await page.mouse.move(x + 2, y + height / 2);
+  await page.mouse.down();
+  await page.mouse.move(x + width - 2, y + height / 2, { steps: 8 });
+  await page.mouse.up();
+  expect(await page.evaluate(() => getSelection().toString())).toContain("http");
+  await expect(heading).toBeVisible();
+  await first.press("Escape");
+  await expect(page.getByRole("textbox", { name: "Source" })).toBeVisible();
+  await expect(page.getByText("Cancelled", { exact: true })).toBeVisible();
+
+  await openPicker();
+  await first.click({ position: { x: 12, y: 4 } });
+  await expect(page.getByRole("button", { name: "Save image" })).toBeVisible();
+});
+
 test("discovery centers one status and shows a source address that fits", async ({ page }) => {
   const source = `${ADDR}/held-source`;
   const release = Promise.withResolvers();

@@ -1,6 +1,7 @@
 @import "./controls.css";
 @import "./diagnostics.css";
 @import "./history.css";
+@import "./image-picker.css";
 @import "./motion.css";
 @import "./workspace-layout.css";
 @import "./outcomes.css";
@@ -16,12 +17,18 @@
   --dz-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
   /* Authentic Dezoomify Palette (Light Theme - Warm Parchment & Cultural Heritage) */
-  --dz-page-bg: #fcfeff;
-  --dz-surface-gradient: linear-gradient(180deg, #f7eded 0%, #f7eeee 100%);
+  --dz-page-bg: #f3ebe1;
+  --dz-page-finish:
+    radial-gradient(circle, rgb(96 70 48 / 9%) 0.5px, transparent 0.8px) 0 0 / 4px 4px,
+    linear-gradient(165deg, #fbf7f1, var(--dz-page-bg) 78%, #ece3d8) no-repeat;
+  --dz-surface-gradient: linear-gradient(180deg, #fcf4f4, #f7eded);
   --dz-surface-border: #a19797;
+  --dz-top-highlight: inset 0 1px rgba(255, 255, 255, 0.65);
+  --dz-recess-bg: #f8f2eb;
+  --dz-recess-shadow: inset 0 1px 3px rgba(66, 49, 45, 0.17);
   /* Natural warm elevation shadow (No sci-fi purple neon aura) */
   --dz-surface-shadow: 0 4px 20px rgba(130, 115, 110, 0.12), 0 1px 3px rgba(0, 0, 0, 0.05);
-  --dz-footer-bg: rgba(247, 237, 237, 0.7);
+  --dz-footer-bg: linear-gradient(180deg, #f7efe8, #ece2d8);
 
   --dz-text-primary: #1c1917;
   --dz-text-secondary: #44403c;
@@ -34,11 +41,13 @@
   --dz-link-subtle: #57534e;
 
   /* Tactile Parchment Button */
-  --dz-btn-gradient: linear-gradient(180deg, #fff9f9 0%, #dfd8d8 100%);
+  --dz-btn-gradient: linear-gradient(180deg, #fff9f9, #f7eeee 48%, #eee5e5 52%, #dfd8d8);
   --dz-btn-border: #8c8080;
-  --dz-btn-hover-gradient: linear-gradient(180deg, #ffffff 0%, #d4cccc 100%);
+  --dz-btn-hover-gradient: linear-gradient(180deg, #fff, #f8efef 48%, #ece2e2 52%, #d4cccc);
   --dz-btn-hover-border: #736767;
+  --dz-btn-pressed-bg: #e8dfdf;
   --dz-btn-text: #1c1917;
+  --dz-btn-shadow: var(--dz-top-highlight), 0 1px 1px rgba(66, 49, 45, 0.15);
 
   /* Secondary Button (Tactile & Understated) */
   --dz-btn-secondary-bg: rgba(0, 0, 0, 0.04);
@@ -76,8 +85,12 @@
   :root {
     /* Art Gallery at Night / Archival Atelier Palette (Warm Charcoal & Dark Walnut) */
     --dz-page-bg: #181615;
-    --dz-surface-gradient: linear-gradient(180deg, #252220 0%, #1e1c1a 100%);
+    --dz-page-finish: none;
+    --dz-surface-gradient: linear-gradient(180deg, #292623, #201d1b);
     --dz-surface-border: #3f3935;
+    --dz-top-highlight: inset 0 1px rgba(255, 255, 255, 0.075);
+    --dz-recess-bg: #151312;
+    --dz-recess-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.65);
     --dz-surface-shadow: 0 6px 28px rgba(0, 0, 0, 0.45), 0 1px 3px rgba(0, 0, 0, 0.3);
     --dz-footer-bg: rgba(24, 22, 21, 0.9);
 
@@ -92,11 +105,13 @@
     --dz-link-subtle: #9c9288;
 
     /* Tactile Dark Bronze / Aged Wood Button */
-    --dz-btn-gradient: linear-gradient(180deg, #332e2a 0%, #25211e 100%);
+    --dz-btn-gradient: linear-gradient(180deg, #3a342f, #332d29 48%, #2e2925 52%, #25211e);
     --dz-btn-border: #9e9188;
-    --dz-btn-hover-gradient: linear-gradient(180deg, #3d3732 0%, #2c2825 100%);
+    --dz-btn-hover-gradient: linear-gradient(180deg, #443d37, #3e3732 48%, #37312c 52%, #2c2825);
     --dz-btn-hover-border: #b0a197;
+    --dz-btn-pressed-bg: #2e2925;
     --dz-btn-text: #ece5dd;
+    --dz-btn-shadow: var(--dz-top-highlight), 0 1px 1px rgba(0, 0, 0, 0.35);
 
     /* Secondary Button (Aged Bronze Tone) */
     --dz-btn-secondary-bg: rgba(255, 255, 255, 0.05);
@@ -136,6 +151,7 @@ html {
   height: 100%;
   margin: 0;
   padding: 0;
+  background-color: var(--dz-page-bg);
 }
 
 body {
@@ -144,7 +160,7 @@ body {
   padding: 0;
   display: flex;
   flex-direction: column;
-  background-color: var(--dz-page-bg);
+  background: var(--dz-page-finish) var(--dz-page-bg);
   color: var(--dz-text-primary);
   font-family: var(--dz-font-sans);
   font-size: 15px;
@@ -216,7 +232,7 @@ abbr[title] {
   flex-shrink: 0;
   background: var(--dz-surface-gradient);
   border-bottom: 1px solid var(--dz-surface-border);
-  box-shadow: var(--dz-surface-shadow);
+  box-shadow: var(--dz-top-highlight), var(--dz-surface-shadow);
   position: sticky;
   top: 0;
   z-index: 50;
@@ -226,7 +242,7 @@ abbr[title] {
 .dz-workspace-nav {
   padding-block: var(--dz-space-1);
   border-color: var(--dz-divider);
-  box-shadow: none;
+  box-shadow: var(--dz-top-highlight);
 }
 
 .dz-brand {
@@ -283,7 +299,7 @@ abbr[title] {
   background: var(--dz-surface-gradient);
   border: 1px solid var(--dz-surface-border);
   border-radius: var(--dz-radius-large);
-  box-shadow: var(--dz-surface-shadow);
+  box-shadow: var(--dz-top-highlight), var(--dz-surface-shadow);
   padding: clamp(2rem, 5vw, 4.5rem);
   color: var(--dz-text-primary);
 }
@@ -411,9 +427,10 @@ abbr[title] {
   align-items: center;
   gap: var(--dz-space-1);
   padding: var(--dz-control-inset);
-  background: color-mix(in srgb, var(--dz-page-bg) 94%, var(--dz-surface-border));
+  background: var(--dz-recess-bg);
   border: 1px solid var(--dz-surface-border);
   border-radius: var(--dz-control-group-radius);
+  box-shadow: var(--dz-recess-shadow);
 }
 
 .dz-form:has(.dz-url-field:focus) {
@@ -859,6 +876,7 @@ abbr[title] {
   border: 1px solid var(--dz-surface-border);
   border-radius: var(--dz-radius-large);
   box-shadow:
+    var(--dz-top-highlight),
     0 16px 40px rgba(0, 0, 0, 0.35),
     var(--dz-surface-shadow);
   width: min(100%, 640px);
@@ -1122,7 +1140,7 @@ abbr[title] {
   bottom: 0.75rem;
   transform: translateX(-50%);
   z-index: 2;
-  box-shadow: var(--dz-surface-shadow);
+  box-shadow: var(--dz-top-highlight), var(--dz-surface-shadow);
   white-space: nowrap;
 }
 
@@ -1254,85 +1272,6 @@ abbr[title] {
   gap: var(--dz-space-3);
   width: 100%;
   min-width: 0;
-}
-
-/* Image catalog selection. */
-.dz-image-picker {
-  text-align: left;
-  min-width: 0;
-}
-
-/* The heading receives focus to announce a new catalog, without a control outline. */
-#dz-image-picker-title:focus {
-  outline: none;
-  box-shadow: none;
-}
-
-.dz-image-catalog-count {
-  color: var(--dz-text-secondary);
-  font-size: 0.85rem;
-}
-
-.dz-image-list {
-  list-style: none;
-  padding: 0;
-  margin: 1.5rem 0;
-}
-
-.dz-image-row {
-  display: flex;
-  gap: 1.25rem;
-  padding: 1.25rem 0;
-  border-bottom: 1px solid var(--dz-surface-border);
-}
-
-.dz-image-thumbnail {
-  width: 160px;
-  height: 160px;
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--dz-text-muted);
-  font-size: 0.85rem;
-  text-align: center;
-  background: var(--dz-btn-secondary-bg);
-}
-
-.dz-image-thumbnail img {
-  max-width: 100%;
-  max-height: 100%;
-  object-fit: contain;
-}
-
-.dz-image-description {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.65rem;
-}
-
-.dz-image-description h3 {
-  margin: 0;
-}
-
-.dz-image-url {
-  overflow-wrap: anywhere;
-  font-family: var(--dz-font-mono);
-  font-size: 0.8rem;
-  user-select: text;
-}
-
-.dz-image-size {
-  color: var(--dz-text-secondary);
-  font-size: 0.9rem;
-}
-
-@media (max-width: 480px) {
-  .dz-image-row {
-    flex-direction: column;
-  }
 }
 
 .dz-modal-body {
