@@ -18,7 +18,7 @@
   }
 }
 
-:where(a, button, input, summary) {
+:where(a, button, input, select, summary, textarea) {
   touch-action: manipulation;
 }
 
@@ -64,14 +64,22 @@
 .dz-btn-secondary {
   background: var(--dz-btn-secondary-bg);
   color: var(--dz-text-primary);
-  border-color: var(--dz-divider);
+  border-color: var(--dz-btn-secondary-border);
   box-shadow: var(--dz-top-highlight);
 }
 
-:is(.dz-btn-secondary, .dz-btn-ghost):is(:hover, :active):not(:disabled),
-.dz-btn-ghost[popovertarget]:has(+ :popover-open) {
+.dz-btn-secondary:is(:hover, :active):not(:disabled) {
   background: var(--dz-btn-secondary-hover-bg);
+}
+
+.dz-btn-ghost:is(:hover, :active, [aria-pressed="true"]):not(:disabled),
+.dz-btn-ghost[popovertarget]:has(+ :popover-open) {
+  background: var(--dz-ghost-hover-bg, var(--dz-hover-tint));
   color: var(--dz-text-primary);
+}
+
+.dz-btn-ghost--flush {
+  --dz-ghost-hover-bg: transparent;
 }
 
 .dz-btn-tactile:is(:hover, :active):not(:disabled) {
@@ -93,6 +101,22 @@
   box-shadow: none;
 }
 
+.dz-btn-text {
+  padding: 0;
+  border: 0;
+  border-radius: var(--dz-radius);
+  background: none;
+  color: var(--dz-link-color);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.dz-btn-text:disabled {
+  color: var(--dz-text-muted);
+  cursor: default;
+}
+
 .dz-btn-icon {
   flex: none;
   inline-size: var(--dz-control-size);
@@ -100,13 +124,72 @@
   padding: 0;
 }
 
-.dz-copy-field {
-  display: flex;
-  align-items: flex-start;
+.dz-btn-icon--compact {
+  --dz-control-size: 1.5rem;
+  --dz-icon-size: 0.875rem;
+}
+
+@media (any-pointer: coarse) {
+  .dz-btn-icon--compact {
+    --dz-control-size: var(--dz-touch-size);
+  }
+}
+
+.dz-control-group {
   min-inline-size: 0;
   padding: var(--dz-control-inset);
   border: 1px solid var(--dz-surface-border);
   border-radius: var(--dz-control-group-radius);
+  background: var(--dz-recess-bg);
+  box-shadow: var(--dz-recess-shadow);
+}
+
+.dz-control-group--pill {
+  border-radius: 100vmax;
+}
+
+.dz-field {
+  min-inline-size: 0;
+  min-block-size: var(--dz-control-size);
+  max-inline-size: 100%;
+  padding: var(--dz-space-2);
+  color: var(--dz-text-primary);
+  font: var(--dz-control-font) / 1.25 var(--dz-font-sans);
+  border: 1px solid var(--dz-surface-border);
+  border-radius: var(--dz-radius);
+  background: var(--dz-recess-bg);
+  box-shadow: var(--dz-recess-shadow);
+}
+
+.dz-field::placeholder {
+  color: var(--dz-text-muted);
+}
+
+.dz-field--inset {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.dz-field--mono {
+  font-family: var(--dz-font-mono);
+}
+
+.dz-range {
+  min-inline-size: 0;
+  min-block-size: var(--dz-control-size);
+  margin: 0;
+  accent-color: var(--dz-link-color);
+  cursor: pointer;
+}
+
+.dz-range:disabled {
+  cursor: default;
+}
+
+.dz-copy-field {
+  display: flex;
+  align-items: flex-start;
 }
 
 .dz-copy-field > :first-child {
@@ -160,8 +243,68 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--dz-space-2);
+  gap: var(--dz-actions-gap, var(--dz-space-2));
   min-inline-size: 0;
+}
+
+.dz-disclosure {
+  justify-content: start;
+  text-align: start;
+}
+
+.dz-disclosure::-webkit-details-marker {
+  display: none;
+}
+
+.dz-disclosure::before {
+  content: "";
+  flex: none;
+  margin-inline: 0.125rem;
+  inline-size: 0.4rem;
+  block-size: 0.4rem;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(-45deg);
+}
+
+details[open] > .dz-disclosure::before,
+.dz-disclosure[aria-expanded="true"]::before {
+  transform: rotate(45deg);
+}
+
+.dz-menu {
+  min-inline-size: 0;
+  margin: 0;
+  padding: var(--dz-control-inset);
+  overflow: auto;
+  border: 1px solid var(--dz-surface-border);
+  border-radius: var(--dz-control-group-radius);
+  background: var(--dz-page-bg);
+  box-shadow: var(--dz-surface-shadow);
+}
+
+.dz-menu-action {
+  display: flex;
+  inline-size: 100%;
+  justify-content: start;
+  text-align: start;
+}
+
+.dz-dialog-surface {
+  color: var(--dz-text-primary);
+  background: var(--dz-surface-gradient);
+  border: 1px solid var(--dz-surface-border);
+  border-radius: var(--dz-radius-large);
+  box-shadow:
+    var(--dz-top-highlight),
+    0 16px 40px rgb(0 0 0 / 35%),
+    var(--dz-surface-shadow);
+}
+
+.dz-dialog-surface::backdrop,
+.dz-dialog-backdrop {
+  background: rgb(18 16 15 / 70%);
+  backdrop-filter: blur(4px);
 }
 
 .dz-section-divider {

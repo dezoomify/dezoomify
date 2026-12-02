@@ -66,7 +66,7 @@
 }
 
 .dz-welcome a:is(:hover, :focus-visible) {
-  background: var(--dz-btn-secondary-hover-bg);
+  background: var(--dz-hover-tint);
   color: var(--dz-link-color);
 }
 
@@ -135,19 +135,7 @@
 }
 
 .dz-history-row:is(:hover, :focus-within) {
-  background: var(--dz-btn-secondary-hover-bg);
-}
-
-.dz-history-main,
-.dz-history-output {
-  padding: 0;
-  border: 0;
-  border-radius: var(--dz-radius);
-  background: none;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-  text-align: start;
+  background: var(--dz-hover-tint);
 }
 
 .dz-history-main,
@@ -205,15 +193,6 @@
 
 .dz-history-result :is([data-status="failed"], [role="alert"]) {
   color: var(--dz-error-text);
-}
-
-.dz-history-output {
-  color: var(--dz-link-color);
-}
-
-.dz-history-output:disabled {
-  color: var(--dz-text-muted);
-  cursor: default;
 }
 
 .dz-history-main:hover .dz-history-name,

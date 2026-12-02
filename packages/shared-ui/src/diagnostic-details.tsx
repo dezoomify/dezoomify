@@ -113,10 +113,10 @@ export function DiagnosticDetails({
   }
   return (
     <div className="dz-details dz-section-divider" data-dz-anchor="diagnostics">
-      <div className="dz-diagnostic-toolbar">
+      <div className="dz-actions-row dz-diagnostic-toolbar">
         <button
           type="button"
-          className="dz-summary"
+          className="dz-btn-ghost dz-disclosure dz-summary"
           aria-expanded={open}
           aria-controls={contentId}
           onClick={() => {

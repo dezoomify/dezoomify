@@ -668,7 +668,7 @@ export function createDesktopApplication(
       "section",
       {
         id: "dz-desktop-aux",
-        className: "dz-view-body dz-desktop-aux",
+        className: "dz-view-body dz-section-divider",
         "aria-label": t("desktop.panel.jobActions"),
       },
       createElement(

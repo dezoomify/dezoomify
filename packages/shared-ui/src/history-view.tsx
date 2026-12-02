@@ -98,7 +98,7 @@ function HistoryEntryRow({
     <li className="dz-history-row">
       <button
         type="button"
-        className="dz-history-main"
+        className="dz-btn-text dz-history-main"
         title={entry.url}
         aria-label={t("view.history.useAddress", { image })}
         onClick={() => onSelect(entry)}
@@ -146,7 +146,7 @@ function HistoryResult({
       {saved ? (
         <button
           type="button"
-          className="dz-history-output"
+          className="dz-btn-text dz-history-output"
           title={saved.filename}
           disabled={entry.opening || entry.outputState === "deleted"}
           aria-label={t("view.history.openImage", { image: saved.filename })}

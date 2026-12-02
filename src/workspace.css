@@ -208,6 +208,56 @@ body:has(.dz-workspace :is([data-view-phase="idle"], .dz-centered-card)) {
   margin-block-start: var(--dz-workspace-gap);
 }
 
+.dz-canvas-container {
+  position: relative;
+  width: 100%;
+  max-height: 75vh;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: repeating-conic-gradient(#e7dede 0% 25%, #f7eded 0% 50%) 50% / 24px 24px;
+  border: 1px solid var(--dz-surface-border);
+  border-radius: var(--dz-radius);
+  box-shadow: var(--dz-surface-shadow);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 2rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  .dz-canvas-container {
+    background: repeating-conic-gradient(#24201e 0% 25%, #1a1817 0% 50%) 50% / 24px 24px;
+  }
+}
+
+.dz-preview-controls {
+  max-inline-size: calc(100% - var(--dz-space-3));
+  position: absolute;
+  left: 50%;
+  bottom: var(--dz-space-3);
+  transform: translateX(-50%);
+  z-index: 2;
+}
+
+.dz-canvas-container canvas {
+  display: block;
+  max-width: none;
+  height: auto;
+  margin: auto;
+  cursor: grab;
+  touch-action: none;
+}
+
+.dz-canvas-container canvas:active {
+  cursor: grabbing;
+}
+
+.dz-canvas-stack {
+  position: relative;
+  flex: 0 0 auto;
+  overflow: visible;
+}
+
 .dz-workspace:has(.dz-centered-card) .dz-canvas-container {
   --dz-preview-chrome: 20rem;
   margin-block-start: var(--dz-space-3);

@@ -5,7 +5,7 @@
 // display-only path stays display-only; preview never promises a clean save.
 // The host document is injected so node tests drive the transform math
 // without a DOM.
-export const PREVIEW_ZOOM_STEP = 1.25;
+const PREVIEW_ZOOM_STEP = 1.25;
 const PREVIEW_WHEEL_STEP_PIXELS = 100;
 
 export interface PreviewTransform {
@@ -43,7 +43,6 @@ export interface PreviewDocumentLike {
     | (PreviewElementLike & {
         hidden?: boolean | string;
         inert?: boolean;
-        textContent?: string | null;
         isConnected?: boolean;
       })
     | null;
@@ -52,14 +51,17 @@ export interface PreviewDocumentLike {
 export interface PreviewControls {
   getTransform(): PreviewTransform;
   resetTransform(doc?: PreviewDocumentLike | null): PreviewTransform;
-  zoomBy(factor: unknown, doc?: PreviewDocumentLike | null): PreviewTransform;
-  setScale(scale: unknown, doc?: PreviewDocumentLike | null): PreviewTransform;
-  initControls(doc: PreviewDocumentLike): void;
+  setScale(scale: number, doc?: PreviewDocumentLike | null): PreviewTransform;
+  refreshBounds(doc: PreviewDocumentLike): void;
+  initGestures(doc: PreviewDocumentLike): void;
 }
 
 /** Programmatic zoom anchors at the viewport center; wheel zoom anchors at the pointer. */
-export function createPreviewControls(): PreviewControls {
+export function createPreviewControls(
+  onZoom?: (level: { value: number; min: number; max: number }) => void,
+): PreviewControls {
   let transform: PreviewTransform = { scale: 1, tx: 0, ty: 0 };
+  let minimum = 1;
   let wired = false;
 
   function getTransform(): PreviewTransform {
@@ -73,8 +75,6 @@ export function createPreviewControls(): PreviewControls {
       if (!canvas) return;
       canvas.style.transformOrigin = "center center";
       canvas.style.transform = `translate(${transform.tx}px, ${transform.ty}px) scale(${transform.scale})`;
-      const label = doc.getElementById("preview-zoom-label");
-      if (label) label.textContent = `${Math.round(transform.scale * 100)}%`;
     } catch {
       // Preview transform must never break the job.
     }
@@ -120,19 +120,20 @@ export function createPreviewControls(): PreviewControls {
   }
 
   function resetTransform(doc?: PreviewDocumentLike | null): PreviewTransform {
-    transform = { scale: fitScale(doc), tx: 0, ty: 0 };
+    minimum = fitScale(doc);
+    transform = { scale: minimum, tx: 0, ty: 0 };
     applyTransform(doc);
+    onZoom?.({ value: transform.scale, min: minimum, max: 1 });
     return getTransform();
   }
 
-  function zoomBy(factor: unknown, doc?: PreviewDocumentLike | null): PreviewTransform {
-    const value = typeof factor === "number" ? factor : Number(factor);
-    return setScale(transform.scale * (Number.isFinite(value) ? value : 1), doc);
+  function refreshBounds(doc: PreviewDocumentLike): void {
+    if (transform.scale === minimum) resetTransform(doc);
+    else setScale(transform.scale, doc);
   }
 
-  function setScale(scale: unknown, doc?: PreviewDocumentLike | null): PreviewTransform {
-    const value = typeof scale === "number" ? scale : Number(scale);
-    return scaleAt(Number.isFinite(value) ? value : 1, doc);
+  function setScale(scale: number, doc?: PreviewDocumentLike | null): PreviewTransform {
+    return scaleAt(Number.isFinite(scale) ? scale : 1, doc);
   }
 
   // Anchor is in CSS pixels relative to the viewport center. Keep its image
@@ -142,7 +143,8 @@ export function createPreviewControls(): PreviewControls {
     doc?: PreviewDocumentLike | null,
     anchor: PreviewPoint = { x: 0, y: 0 },
   ): PreviewTransform {
-    const next = Math.max(fitScale(doc), Math.min(1, scale));
+    minimum = fitScale(doc);
+    const next = Math.max(minimum, Math.min(1, scale));
     const ratio = next / transform.scale;
     transform = {
       scale: next,
@@ -151,6 +153,7 @@ export function createPreviewControls(): PreviewControls {
     };
     clampTranslation(doc);
     applyTransform(doc);
+    onZoom?.({ value: transform.scale, min: minimum, max: 1 });
     return getTransform();
   }
 
@@ -171,7 +174,7 @@ export function createPreviewControls(): PreviewControls {
     applyTransform(doc);
   }
 
-  function initControls(doc: PreviewDocumentLike): void {
+  function initGestures(doc: PreviewDocumentLike): void {
     if (wired) return;
     try {
       const wrapper = doc.getElementById("canvas-wrapper");
@@ -179,15 +182,6 @@ export function createPreviewControls(): PreviewControls {
       if (!wrapper || !canvas) return;
       wired = true;
       resetTransform(doc);
-
-      doc
-        .getElementById("preview-zoom-in")
-        ?.addEventListener("click", () => zoomBy(PREVIEW_ZOOM_STEP, doc));
-      doc
-        .getElementById("preview-zoom-out")
-        ?.addEventListener("click", () => zoomBy(1 / PREVIEW_ZOOM_STEP, doc));
-      doc.getElementById("preview-zoom-fit")?.addEventListener("click", () => resetTransform(doc));
-      doc.getElementById("preview-zoom-100")?.addEventListener("click", () => setScale(1, doc));
 
       // Wheel zoom (ctrl/pinch friendly): scale around the pointer via
       // transform only; no pixel reads so tainted canvases stay viewable.
@@ -247,7 +241,7 @@ export function createPreviewControls(): PreviewControls {
     }
   }
 
-  return { getTransform, resetTransform, zoomBy, setScale, initControls };
+  return { getTransform, resetTransform, setScale, refreshBounds, initGestures };
 }
 
 /** Show or hide the assembled canvas plus its preview toolbar. */
