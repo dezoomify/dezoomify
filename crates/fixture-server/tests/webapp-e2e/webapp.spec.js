@@ -430,6 +430,14 @@ test("direct acquisition shows its preview while tile responses are held", async
     const zoomIn = page.getByRole("button", { name: "Zoom in" });
     const zoom = page.getByRole("slider", { name: "Zoom level" });
     await expect(zoomOut).toBeDisabled();
+    await page.mouse.move(0, 0);
+    const rest = decodePngPixels(await zoomIn.screenshot({ scale: "css" }));
+    await zoomIn.hover();
+    const hovered = decodePngPixels(await zoomIn.screenshot({ scale: "css" }));
+    const midline = Math.floor(rest.height / 2);
+    expect(pixelAt(hovered, 6, midline), "hover leaves the pill visible around the icon").toEqual(
+      pixelAt(rest, 6, midline),
+    );
     const fitTransform = await canvas.evaluate((el) => getComputedStyle(el).transform);
     await zoomIn.click();
     await expect(zoomOut).toBeEnabled();

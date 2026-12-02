@@ -74,8 +74,12 @@
 
 .dz-btn-ghost:is(:hover, :active, [aria-pressed="true"]):not(:disabled),
 .dz-btn-ghost[popovertarget]:has(+ :popover-open) {
-  background: var(--dz-hover-tint);
+  background: var(--dz-ghost-hover-bg, var(--dz-hover-tint));
   color: var(--dz-text-primary);
+}
+
+.dz-btn-ghost--flush {
+  --dz-ghost-hover-bg: transparent;
 }
 
 .dz-btn-tactile:is(:hover, :active):not(:disabled) {

@@ -26,7 +26,7 @@ export function mountZoomControl(
   });
   host.classList.add("dz-zoom-control", "dz-control-group", "dz-control-group--pill");
   host.innerHTML = `
-    <button type="button" class="dz-btn-ghost dz-btn-icon" disabled>
+    <button type="button" class="dz-btn-ghost dz-btn-ghost--flush dz-btn-icon" disabled>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
         <circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.2 15.2 5.3 5.3M7.5 10.5h6"/>
       </svg>
@@ -34,7 +34,7 @@ export function mountZoomControl(
     <div class="dz-slider">
       <input class="dz-range dz-slider-input" type="range" min="0" max="${SLIDER_MAX}" step="1" value="0" disabled>
     </div>
-    <button type="button" class="dz-btn-ghost dz-btn-icon" disabled>
+    <button type="button" class="dz-btn-ghost dz-btn-ghost--flush dz-btn-icon" disabled>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
         <circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.2 15.2 5.3 5.3M7.5 10.5h6m-3-3v6"/>
       </svg>
