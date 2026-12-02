@@ -5,49 +5,12 @@
 }
 
 .dz-diagnostic-toolbar {
-  display: flex;
-  align-items: center;
-  gap: var(--dz-space-1);
+  --dz-actions-gap: var(--dz-space-1);
 }
 
 .dz-summary {
-  display: flex;
-  align-items: center;
-  gap: var(--dz-space-2);
-  min-block-size: var(--dz-control-size);
   margin-inline-end: auto;
-  padding: var(--dz-space-2) var(--dz-space-1) var(--dz-space-2) 0;
-  font: 600 var(--dz-control-font) / 1.25 var(--dz-font-sans);
-  text-align: start;
-  color: var(--dz-text-secondary);
-  background: transparent;
-  border: 0;
-  border-radius: var(--dz-radius);
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.dz-summary:active {
-  background: var(--dz-btn-secondary-hover-bg);
-}
-
-.dz-summary::before {
-  content: "";
-  flex: none;
-  margin-inline: 0.125rem;
-  width: 0.4rem;
-  height: 0.4rem;
-  border: solid currentColor;
-  border-width: 0 1.5px 1.5px 0;
-  transform: rotate(-45deg);
-}
-
-.dz-summary[aria-expanded="true"]::before {
-  transform: rotate(45deg);
-}
-
-.dz-diagnostic-toolbar > button {
-  flex-shrink: 0;
+  padding-inline-start: var(--dz-space-1);
 }
 
 .dz-diagnostic-short {
@@ -79,8 +42,6 @@
   --dz-log-end-inset: calc(var(--dz-control-inset) + var(--dz-space-4));
   position: relative;
   align-items: stretch;
-  background: linear-gradient(var(--dz-btn-secondary-bg), var(--dz-btn-secondary-bg))
-    var(--dz-page-bg);
   border-color: var(--dz-divider);
   margin-block-start: var(--dz-space-2);
 }
@@ -89,12 +50,6 @@
   position: absolute;
   inset-block-start: var(--dz-control-inset);
   inset-inline-end: var(--dz-log-end-inset);
-  background: inherit;
-}
-
-.dz-diagnostics > .dz-btn-copy:is(:hover, :active) {
-  background: linear-gradient(var(--dz-btn-secondary-hover-bg), var(--dz-btn-secondary-hover-bg))
-    var(--dz-page-bg);
 }
 
 /* Wrap the opening lines around the button and give the rest of the log the full width. */

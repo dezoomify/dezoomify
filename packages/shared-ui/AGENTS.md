@@ -6,9 +6,9 @@
   for control sizes, type, color, and focus. Edit the [logo](../../favicon.svg)
   once and regenerate its browser and desktop icons from the repository root
   with `node scripts/gen-web-icons.mjs` and `node scripts/gen-desktop-icons.mjs`.
-- Use the shared [controls](src/styles/controls.css) for text and icon actions.
-  Icon-only actions need an accessible name. Use the shared action row for
-  wrapping and let the parent set space between sections.
+- Use the shared [controls](src/styles/controls.css) for buttons, fields,
+  control groups, menus, and dialogs. Icon-only actions need an accessible
+  name. Let the parent set layout and space between sections.
 - Keep the default view uncluttered, with automatic format detection. Use
   left-aligned copy, visible keyboard focus, and accessible controls. Give errors
   a plain explanation and a next action before collapsible diagnostics. Show the

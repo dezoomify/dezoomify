@@ -42,7 +42,7 @@ export function ImagePicker({
         if (!event.repeat) onCancel();
       }}
     >
-      <header className="dz-image-picker-head" data-dz-anchor="heading">
+      <header className="dz-actions-row dz-image-picker-head" data-dz-anchor="heading">
         <h2 id="dz-image-picker-title" tabIndex={-1} ref={heading}>
           {t("view.images.title")}
         </h2>
@@ -144,7 +144,7 @@ export function ImagePicker({
           );
         })}
       </ul>
-      <div className="dz-image-picker-foot">
+      <div className="dz-actions-row dz-image-picker-foot">
         <span className="dz-image-catalog-count">
           {t("view.images.count", { count: catalog.entries.length })}
         </span>

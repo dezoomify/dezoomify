@@ -27,29 +27,8 @@ body {
   margin-bottom: 1.75rem;
 }
 
-/* Desktop aux panel: plain flow inside the single status card.
- * Transparent, no nested bordered box, only a top separator rhythm. */
 #dz-desktop-aux {
-  background: transparent;
-  border: none;
-  border-top: 1px solid var(--dz-surface-border);
-  box-shadow: none;
-  border-radius: 0;
-  margin-top: 1.5rem;
-  padding-top: 1.25rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  text-align: left;
-}
-
-#dz-desktop-aux .dz-notice-title {
-  color: var(--dz-text-primary);
-  text-align: left;
-}
-
-#dz-desktop-aux .dz-notice-message {
-  text-align: left;
+  margin-block-start: var(--dz-space-5);
 }
 
 #root.dz-main:has(> .dz-centered-card):not(:has(.dz-batch-results)) {
@@ -82,10 +61,6 @@ body {
   }
 }
 
-#dz-desktop-aux .dz-actions-row {
-  margin-top: 0.5rem;
-}
-
 /* Cancellation cleanup stays in the main flow. */
 #dz-cancel-cleanup-note {
   text-align: left;
@@ -93,55 +68,9 @@ body {
   overflow-wrap: anywhere;
 }
 
-#root .dz-progress-track {
-  border-radius: var(--dz-radius);
-}
-
 #root .dz-notice-message,
 #root .dz-completed-summary {
   text-align: left;
-}
-
-/* Desktop settings panel: flat flow inside the single status card. Transparent,
- * no nested bordered box. The quick strip is always visible; every advanced
- * control lives in the native dialog (see `.dz-settings-dialog` below) with a
- * labelled name and a crisp focus ring. */
-#dz-desktop-settings {
-  background: transparent;
-  border: none;
-  border-top: 1px solid var(--dz-surface-border);
-  box-shadow: none;
-  border-radius: 0;
-  margin-top: 1.75rem;
-  padding-top: 1rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  text-align: left;
-}
-
-#dz-desktop-settings input,
-#dz-desktop-settings textarea,
-#dz-desktop-settings select {
-  width: 100%;
-  font: inherit;
-  color: var(--dz-text-primary);
-  background: #ffffff;
-  border: 1.5px solid var(--dz-surface-border);
-  border-radius: var(--dz-radius);
-  padding: 0.5rem 0.7rem;
-}
-
-@media (prefers-color-scheme: dark) {
-  #dz-desktop-settings input,
-  #dz-desktop-settings textarea,
-  #dz-desktop-settings select {
-    background: #1c1a18;
-  }
-}
-
-#dz-desktop-settings .dz-actions-row {
-  margin-top: 0.5rem;
 }
 
 #dz-settings-error {
@@ -152,8 +81,6 @@ body {
 /* Compact desktop job options. The URL remains the only large field. */
 #dz-desktop-settings {
   margin-top: 1.1rem;
-  padding-top: 0;
-  border-top: 0;
   container: quick-settings / inline-size;
 }
 
@@ -171,7 +98,7 @@ body {
 
 #dz-desktop-settings .dz-quick-options {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) repeat(3, max-content) 36px;
+  grid-template-columns: minmax(0, 1fr) repeat(3, max-content) var(--dz-control-size);
   gap: 0.45rem;
   align-items: center;
   width: 100%;
@@ -181,14 +108,8 @@ body {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  min-height: 36px;
-  min-width: 0;
-  gap: 0;
   position: relative;
-  background: color-mix(in srgb, var(--dz-page-bg) 82%, var(--dz-surface-border));
-  border: 1px solid color-mix(in srgb, var(--dz-surface-border) 72%, transparent);
-  border-radius: var(--dz-radius);
-  color: var(--dz-text-muted);
+  padding: 0 var(--dz-control-inset);
   font-size: 0.75rem;
   font-weight: 500;
 }
@@ -197,79 +118,52 @@ body {
   display: flex;
   align-items: center;
   gap: 0.3rem;
-  padding: 0 0.4rem 0 0.55rem;
+  padding-inline: var(--dz-space-1);
   white-space: nowrap;
 }
 
 #dz-desktop-settings .dz-quick-choice {
   min-width: 0;
 }
-#dz-desktop-settings .dz-quick-choice > summary {
+
+#dz-desktop-settings .dz-quick-trigger {
   display: flex;
   justify-content: space-between;
-  gap: 0.4rem;
-  padding: 0.45rem;
-  color: var(--dz-text-primary);
-  font: 550 0.8125rem / normal var(--dz-font-sans);
-  text-transform: none;
-  letter-spacing: 0;
-  cursor: pointer;
-  list-style: none;
+  inline-size: 100%;
+  min-inline-size: 0;
+  padding-inline: var(--dz-space-2);
 }
-#dz-desktop-settings summary::-webkit-details-marker {
+
+#dz-desktop-settings .dz-quick-trigger::-webkit-details-marker {
   display: none;
 }
+
+#dz-desktop-settings .dz-quick-button {
+  display: block;
+  overflow: hidden;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 #dz-desktop-settings .dz-choice-selected {
-  min-width: 0;
+  min-inline-size: 0;
   overflow-wrap: anywhere;
 }
 #dz-desktop-settings .dz-quick-menu {
-  margin: 0;
   position: absolute;
-  top: calc(100% + 6px);
+  top: calc(100% + var(--dz-space-1));
   left: 0;
   z-index: 20;
   min-width: min(280px, calc(100vw - 2rem));
   max-height: 50vh;
-  overflow-y: auto;
-  padding: 0.35rem;
-  background: var(--dz-page-bg);
-  border: 1px solid var(--dz-surface-border);
-  border-radius: var(--dz-radius);
-  box-shadow: 0 4px 20px rgba(130, 115, 110, 0.18);
-  text-transform: none;
-  letter-spacing: 0;
 }
 #dz-desktop-settings .dz-quick-option:nth-child(n + 3) .dz-quick-menu {
   left: auto;
   right: 0;
 }
-#dz-desktop-settings .dz-quick-menu-row {
-  display: flex;
-  align-items: center;
-}
-#dz-desktop-settings .dz-quick-menu-row > button {
-  display: flex;
-  align-items: center;
+#dz-desktop-settings .dz-quick-menu-action {
   justify-content: space-between;
-  flex: 1;
-  gap: 1rem;
-  min-height: 36px;
-  padding: 0.5rem;
-  border: 0;
-  background: transparent;
-  color: var(--dz-text-primary);
-  font: 500 0.8rem / 1.3 var(--dz-font-sans);
-  text-align: left;
-  cursor: pointer;
-}
-#dz-desktop-settings .dz-quick-menu-row > button:enabled:hover,
-#dz-desktop-settings .dz-quick-menu-row > button[aria-pressed="true"] {
-  background: var(--dz-btn-secondary-hover-bg);
-}
-#dz-desktop-settings .dz-quick-menu-row > button:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
 }
 #dz-desktop-settings .dz-choice-hint {
   color: var(--dz-text-muted);
@@ -278,20 +172,6 @@ body {
   text-align: right;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-}
-#dz-desktop-settings .dz-quick-info {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 24px;
-  min-height: 0;
-  margin: 0;
-  padding: 0;
-  background: transparent;
-  border: 0;
-  color: var(--dz-text-muted);
-  cursor: pointer;
 }
 #dz-desktop-settings .dz-settings-explanation {
   padding-top: 0.5rem;
@@ -323,73 +203,6 @@ body {
   color: var(--dz-text-secondary);
 }
 
-#dz-desktop-settings .dz-quick-option select,
-#dz-desktop-settings .dz-quick-button,
-#dz-desktop-settings .dz-settings-more {
-  width: 100%;
-  min-height: 34px;
-  margin: 0;
-  padding: 0 1.55rem 0 0.55rem;
-  overflow: hidden;
-  color: var(--dz-text-primary);
-  background-color: transparent;
-  border: 0;
-  border-left: 1px solid color-mix(in srgb, var(--dz-surface-border) 78%, transparent);
-  border-radius: 0;
-  font: 550 0.8125rem / 1 var(--dz-font-sans);
-  letter-spacing: 0;
-  text-align: left;
-  text-overflow: ellipsis;
-  text-transform: none;
-  white-space: nowrap;
-}
-
-#dz-desktop-settings .dz-quick-option select {
-  appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath fill='%23a89d94' d='M0 0h10L5 6z'/%3E%3C/svg%3E");
-  background-position: right 0.55rem center;
-  background-repeat: no-repeat;
-  background-size: 9px 5px;
-  cursor: pointer;
-}
-
-#dz-desktop-settings .dz-quick-button {
-  padding-right: 0.5rem;
-  cursor: pointer;
-}
-
-#dz-desktop-settings .dz-settings-more {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  background-color: color-mix(in srgb, var(--dz-page-bg) 82%, var(--dz-surface-border));
-  border: 1px solid color-mix(in srgb, var(--dz-surface-border) 72%, transparent);
-  border-radius: var(--dz-radius);
-  color: var(--dz-text-secondary);
-  cursor: pointer;
-  font-size: 0.85rem;
-  text-align: center;
-}
-
-#dz-desktop-settings .dz-quick-option select:hover,
-#dz-desktop-settings .dz-quick-button:hover,
-#dz-desktop-settings .dz-settings-more:hover {
-  background: var(--dz-btn-secondary-hover-bg);
-}
-
-@media (prefers-color-scheme: dark) {
-  #dz-desktop-settings .dz-quick-option select {
-    color-scheme: dark;
-  }
-
-  #dz-desktop-settings .dz-quick-option select option {
-    color: var(--dz-text-primary);
-    background-color: #211e1b;
-  }
-}
-
 #dz-desktop-settings .dz-settings-dialog {
   width: min(700px, calc(100vw - 2rem));
   max-width: none;
@@ -398,16 +211,6 @@ body {
   margin: auto;
   padding: 0;
   overflow: hidden;
-  color: var(--dz-text-primary);
-  background: var(--dz-surface-gradient);
-  border: 1px solid var(--dz-surface-border);
-  border-radius: var(--dz-radius-large);
-  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.5);
-}
-
-#dz-desktop-settings .dz-settings-dialog::backdrop {
-  background: rgba(12, 11, 10, 0.72);
-  backdrop-filter: blur(2px);
 }
 
 #dz-desktop-settings .dz-settings-sheet {
@@ -435,23 +238,6 @@ body {
   margin: 0;
   font-size: 1.05rem;
   letter-spacing: -0.01em;
-}
-
-#dz-desktop-settings .dz-settings-close,
-#dz-desktop-settings .dz-compact-action,
-#dz-desktop-settings .dz-settings-reset {
-  min-height: 32px;
-  padding: 0.35rem 0.75rem;
-  color: var(--dz-text-primary);
-  background: var(--dz-btn-secondary-bg);
-  border: 1px solid var(--dz-btn-secondary-border);
-  border-radius: var(--dz-radius);
-  font: 600 0.8rem / 1 var(--dz-font-sans);
-  cursor: pointer;
-}
-
-#dz-desktop-settings .dz-settings-close {
-  color: var(--dz-link-color);
 }
 
 #dz-desktop-settings .dz-preference-row {
@@ -494,38 +280,8 @@ body {
   font-size: 0.73rem;
 }
 
-#dz-desktop-settings .dz-compression-control input[type="range"] {
+#dz-desktop-settings .dz-compression-control .dz-range {
   grid-column: 1 / -1;
-  appearance: none;
-  width: 100%;
-  height: 2px;
-  margin: 0.25rem 0;
-  padding: 0;
-  background: var(--dz-surface-border);
-  border: 0;
-  cursor: pointer;
-}
-
-#dz-desktop-settings .dz-compression-control input::-webkit-slider-thumb {
-  appearance: none;
-  width: 10px;
-  height: 10px;
-  border: 0;
-  border-radius: 50%;
-  background: var(--dz-accent-blue);
-}
-
-#dz-desktop-settings .dz-compression-control input::-moz-range-thumb {
-  width: 10px;
-  height: 10px;
-  border: 0;
-  border-radius: 50%;
-  background: var(--dz-accent-blue);
-}
-
-#dz-desktop-settings .dz-compression-control input:disabled {
-  opacity: 0.4;
-  cursor: default;
 }
 
 #dz-desktop-settings .dz-compression-control output {
@@ -547,29 +303,14 @@ body {
   color: var(--dz-text-muted);
 }
 
-#dz-desktop-settings .dz-size-control input,
 #dz-desktop-settings .dz-number-control {
-  width: 84px;
-  height: 34px;
-  padding: 0.3rem 0.45rem;
-  color: var(--dz-text-primary);
-  background: color-mix(in srgb, var(--dz-page-bg) 70%, var(--dz-surface-border));
-  border: 1px solid var(--dz-surface-border);
-  border-radius: var(--dz-radius);
-  font: 0.82rem var(--dz-font-sans);
+  inline-size: 84px;
   font-variant-numeric: tabular-nums;
 }
 
 #dz-desktop-settings .dz-headers-disclosure {
   padding: 1rem 0;
   border-bottom: 1px solid var(--dz-surface-border);
-}
-
-#dz-desktop-settings .dz-headers-disclosure summary {
-  cursor: pointer;
-  color: var(--dz-text-primary);
-  font-size: 0.86rem;
-  font-weight: 650;
 }
 
 #dz-desktop-settings .dz-headers-disclosure p {
@@ -579,25 +320,17 @@ body {
 }
 
 #dz-desktop-settings .dz-headers-disclosure textarea {
-  width: 100%;
-  height: 76px;
-  padding: 0.55rem 0.65rem;
+  inline-size: 100%;
   resize: vertical;
-  color: var(--dz-text-primary);
-  background: color-mix(in srgb, var(--dz-page-bg) 70%, var(--dz-surface-border));
-  border: 1px solid var(--dz-surface-border);
-  border-radius: var(--dz-radius);
-  font: 0.8rem var(--dz-font-mono);
 }
 
 #dz-desktop-settings .dz-settings-reset {
   margin-top: 1rem;
-  color: var(--dz-text-muted);
 }
 
 @container quick-settings (max-width: 50rem) {
   #dz-desktop-settings .dz-quick-options {
-    grid-template-columns: repeat(2, minmax(0, 1fr)) 36px;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) var(--dz-control-size);
   }
 
   #dz-desktop-settings .dz-settings-more {
@@ -616,6 +349,26 @@ body {
   }
 }
 
+@container quick-settings (max-width: 26rem) {
+  #dz-desktop-settings .dz-quick-options {
+    grid-template-columns: minmax(0, 1fr) var(--dz-control-size);
+  }
+
+  #dz-desktop-settings .dz-quick-option {
+    grid-column: 1;
+  }
+
+  #dz-desktop-settings .dz-settings-more {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  #dz-desktop-settings .dz-quick-option:nth-child(n) .dz-quick-menu {
+    left: 0;
+    right: auto;
+  }
+}
+
 @media (max-width: 720px) {
   #dz-desktop-settings .dz-preference-row {
     grid-template-columns: 1fr;
@@ -628,35 +381,6 @@ body {
   #root.dz-main {
     margin-top: 2rem;
   }
-  #dz-desktop-settings .dz-settings-summary-value {
-    display: none;
-  }
-}
-
-/* Crisp 2px architectural focus for every desktop-only action: submit, save,
- * cancel, reset, retry approval, settings inputs, browse, help/about, and
- * confirm. Shared actions (Dezoomify/Cancel/Save buttons, URL input) already
- * use the same token in theme.css; these rules cover the desktop aux,
- * settings and help DOM. One token only, no blur, no neon halo. */
-#dz-desktop-aux button:focus-visible,
-#dz-desktop-aux input:focus-visible,
-#dz-desktop-aux textarea:focus-visible,
-#dz-desktop-aux a:focus-visible,
-#dz-desktop-aux summary:focus-visible,
-#dz-desktop-settings button:focus-visible,
-#dz-desktop-settings input:focus-visible,
-#dz-desktop-settings textarea:focus-visible,
-#dz-desktop-settings a:focus-visible,
-#dz-desktop-settings summary:focus-visible {
-  outline: none;
-  box-shadow: var(--dz-focus-ring);
-}
-
-#dz-desktop-settings input:focus,
-#dz-desktop-settings textarea:focus {
-  outline: none;
-  border-color: var(--dz-accent-blue);
-  box-shadow: var(--dz-focus-ring);
 }
 
 /* Catalogs and batches occupy the window; only their lists scroll. Keep the
@@ -713,22 +437,6 @@ body:has(.dz-image-picker, .dz-batch-results) {
   letter-spacing: -0.025em;
 }
 
-#root .dz-batch-head .dz-actions-row {
-  margin: 0;
-}
-
-#root .dz-batch-results button {
-  min-height: 30px;
-  min-width: 0;
-  padding: 0.35rem 0.75rem;
-  font-size: 0.78rem;
-}
-
-#root .dz-batch-results button:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
 .dz-batch-totals {
   display: flex;
   flex-wrap: wrap;
@@ -754,27 +462,8 @@ body:has(.dz-image-picker, .dz-batch-results) {
 }
 
 .dz-batch-progress {
-  appearance: none;
   flex: 0 0 auto;
-  width: 100%;
-  height: 3px;
   margin: 0 0 1rem;
-  overflow: hidden;
-  border: 0;
-  border-radius: 0;
-  background: var(--dz-progress-track);
-}
-
-.dz-batch-progress::-webkit-progress-bar {
-  background: var(--dz-progress-track);
-}
-
-.dz-batch-progress::-webkit-progress-value {
-  background: var(--dz-progress-bar);
-}
-
-.dz-batch-progress::-moz-progress-bar {
-  background: var(--dz-progress-bar);
 }
 
 .dz-image-list,
@@ -795,7 +484,6 @@ body:has(.dz-image-picker, .dz-batch-results) {
 }
 
 .dz-batch-list:focus-visible {
-  outline: 2px solid var(--dz-accent-blue);
   outline-offset: -2px;
 }
 
@@ -812,7 +500,7 @@ body:has(.dz-image-picker, .dz-batch-results) {
 }
 
 .dz-batch-item:nth-child(even) {
-  background: color-mix(in srgb, var(--dz-btn-secondary-bg) 45%, transparent);
+  background: color-mix(in srgb, var(--dz-subtle-tint) 45%, transparent);
 }
 
 .dz-batch-item h3 {
@@ -865,7 +553,7 @@ body:has(.dz-image-picker, .dz-batch-results) {
 }
 
 .dz-batch-item[data-state="running"] {
-  background: var(--dz-btn-secondary-bg);
+  background: var(--dz-subtle-tint);
   box-shadow: inset 2px 0 var(--dz-link-color);
 }
 
@@ -900,11 +588,8 @@ body:has(.dz-image-picker, .dz-batch-results) {
 }
 
 .dz-batch-actions {
-  display: flex;
-  flex-wrap: wrap;
   grid-column: 4;
   grid-row: 1;
-  gap: 0.5rem;
 }
 
 #root .dz-card:has(.dz-batch-results) .dz-job-section {
@@ -1001,10 +686,6 @@ body:has(.dz-image-picker, .dz-batch-results) {
   .dz-batch-icon,
   .dz-batch-status {
     transition: color var(--dz-motion-fast) var(--dz-motion-ease);
-  }
-
-  .dz-batch-progress::-webkit-progress-value {
-    transition: width var(--dz-motion-fast) var(--dz-motion-ease);
   }
 }
 

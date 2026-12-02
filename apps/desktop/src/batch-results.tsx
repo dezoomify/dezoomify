@@ -73,7 +73,7 @@ export function BatchResults({
       )}
       {running && (
         <progress
-          className="dz-batch-progress"
+          className="dz-meter dz-batch-progress"
           value={settled}
           max={batch.items.length || 1}
           aria-label={t("desktop.batch.runningTitle")}
@@ -177,7 +177,7 @@ function SavedOutputActions({
   }
   return (
     <>
-      <div className="dz-batch-actions">
+      <div className="dz-actions-row dz-batch-actions">
         <button
           type="button"
           className="dz-btn-secondary"
