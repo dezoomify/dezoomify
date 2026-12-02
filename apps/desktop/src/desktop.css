@@ -31,17 +31,6 @@ body {
   margin-block-start: var(--dz-space-5);
 }
 
-#root.dz-main:has(> .dz-centered-card):not(:has(.dz-batch-results)) {
-  margin-block: var(--dz-workspace-gap);
-  justify-content: center;
-}
-
-#root.dz-main:has(.dz-card > .dz-details):not(:has(.dz-centered-card, .dz-batch-results)) {
-  flex: 1 1 0;
-  min-height: 0;
-  margin-block: 1.25rem 0.75rem;
-}
-
 :where(#root .dz-card:has(> .dz-details):not(.dz-centered-card, :has(.dz-batch-results))) {
   display: flex;
   flex-direction: column;
@@ -88,12 +77,6 @@ body {
 #dz-desktop-settings:has(.dz-quick-choice[open]) {
   position: relative;
   z-index: 1;
-}
-
-#root.dz-main:has(> .dz-card[data-view-phase="idle"]) {
-  flex: 1 1 0;
-  min-height: 0;
-  margin-block: var(--dz-workspace-top) 0.75rem;
 }
 
 #dz-desktop-settings .dz-quick-options {
@@ -398,6 +381,23 @@ body:has(.dz-image-picker, .dz-batch-results) {
   margin: 0;
   padding: 1.5rem 1.75rem 0;
   box-sizing: border-box;
+}
+
+#root.dz-main:has(> .dz-centered-card):not(:has(.dz-batch-results)) {
+  margin-block: var(--dz-workspace-gap);
+  justify-content: center;
+}
+
+#root.dz-main:has(> .dz-card[data-view-phase="idle"]) {
+  flex: 1 1 0;
+  min-height: 0;
+  margin-block: var(--dz-workspace-top) 0.75rem;
+}
+
+#root.dz-main:has(.dz-card > .dz-details):not(:has(.dz-centered-card, .dz-batch-results)) {
+  flex: 1 1 0;
+  min-height: 0;
+  margin-block: 1.25rem 0.75rem;
 }
 
 #root .dz-card:has(.dz-batch-results),

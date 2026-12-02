@@ -68,6 +68,10 @@
   touch-action: manipulation;
 }
 
+.dz-workspace:has(.dz-centered-card) {
+  margin-block: var(--dz-workspace-gap);
+}
+
 .dz-workspace:has(#app:empty, #app > [data-view-phase="idle"]) {
   margin-block-start: clamp(var(--dz-space-3), 8svh, 5rem);
 }
@@ -91,10 +95,6 @@
   font-weight: 680;
   line-height: 1.15;
   letter-spacing: -0.035em;
-
-  &:has(+ #app > :not([data-view-phase="idle"])) {
-    display: none;
-  }
 }
 
 .dz-entry-brand img {
@@ -123,6 +123,10 @@
   :is(.dz-history-section, .dz-welcome) {
     visibility: hidden;
   }
+}
+
+.dz-entry-brand:has(+ #app > :not([data-view-phase="idle"])) {
+  display: none;
 }
 
 .dz-workspace .dz-history-section {
@@ -182,10 +186,6 @@
 
 body:has(.dz-workspace :is([data-view-phase="idle"], .dz-centered-card)) {
   min-block-size: 100svh;
-}
-
-.dz-workspace:has(.dz-centered-card) {
-  margin-block: var(--dz-workspace-gap);
 }
 
 .dz-workspace-content {
