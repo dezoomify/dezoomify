@@ -140,9 +140,8 @@
   box-shadow: var(--dz-recess-shadow);
 }
 
-.dz-control-group--raised {
-  background: var(--dz-surface-gradient);
-  box-shadow: var(--dz-top-highlight), var(--dz-surface-shadow);
+.dz-control-group--pill {
+  border-radius: 100vmax;
 }
 
 .dz-field {

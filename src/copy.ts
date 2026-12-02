@@ -12,11 +12,6 @@ export function localizeWebsite(document: Document): void {
     ["#dz-donate-name", "page.nav.donate"],
     [".donate .dz-nav-short", "page.nav.donateShort"],
     [".donate", "page.nav.donateTitle", "title"],
-    ["#preview-zoom-out", "page.preview.zoomOut", "aria-label"],
-    ["#preview-zoom-in", "page.preview.zoomIn", "aria-label"],
-    ["#preview-zoom-100", "page.preview.reset", "aria-label"],
-    ["#preview-zoom-fit", "page.preview.fit"],
-    ["#preview-zoom-fit", "page.preview.fitLabel", "aria-label"],
   ];
   for (const [selector, key, attribute] of labels) {
     for (const element of document.querySelectorAll(selector)) {

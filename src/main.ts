@@ -12,11 +12,13 @@ import {
   isValidInputUrl,
   jobPageTitle,
   mountHelpNavigation,
+  mountZoomControl,
   pickLocale,
   setLocale,
   showDesktopAppGuidance,
   showExtensionGuidance,
   suggestedNameFor,
+  t,
   type ViewPhase,
 } from "@dezoomify/shared-ui";
 import { localizeWebsite } from "./copy.ts";
@@ -28,7 +30,23 @@ setLocale(pickLocale(navigator.languages?.length ? navigator.languages : navigat
 document.documentElement.lang = getLocale();
 localizeWebsite(document);
 
-const preview = createPreviewControls();
+const zoomHost = document.getElementById("preview-controls");
+const updateZoom = zoomHost
+  ? mountZoomControl(
+      zoomHost,
+      {
+        out: t("page.preview.zoomOut"),
+        level: t("page.preview.zoomLevel"),
+        in: t("page.preview.zoomIn"),
+      },
+      (value) => preview.setScale(value, document),
+      getLocale(),
+    )
+  : undefined;
+const preview = createPreviewControls(updateZoom);
+zoomHost?.addEventListener("wheel", (event) => {
+  event.stopPropagation();
+});
 const proxyTransport = createProxyTransport(fetch, PROXY_MAX_BYTES);
 const historyStore = {
   getItem: (key: string) => localStorage.getItem(key),
@@ -143,7 +161,9 @@ const app = root
   : undefined;
 
 if (app) {
-  preview.initControls(document);
+  preview.initGestures(document);
+  const viewport = document.getElementById("canvas-wrapper");
+  if (viewport) new ResizeObserver(() => preview.refreshBounds(document)).observe(viewport);
   const openHash = () => {
     const url = parseHash(location.hash);
     if (url && url !== app.currentUrl() && isValidInputUrl(url)) app.submit(url);

@@ -12,19 +12,11 @@ body {
   height: 100%;
 }
 
-#viewer-controls {
-  margin: 12px;
+#viewer-zoom,
+#fullscreen {
+  margin: var(--dz-space-3);
 }
 
-.viewer-controls {
-  --dz-actions-gap: var(--dz-space-1);
-  flex-wrap: nowrap;
-}
-
-.viewer-controls svg {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.7;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+#viewer-zoom {
+  inline-size: min(20rem, calc(100vw - 5.5rem));
 }

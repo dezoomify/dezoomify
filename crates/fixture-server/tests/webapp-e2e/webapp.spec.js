@@ -426,24 +426,30 @@ test("direct acquisition shows its preview while tile responses are held", async
     // Completion must follow the held responses, independently of machine speed.
     await expect(page.locator(".dz-completed-section")).toBeVisible({ timeout: 60000 });
     await expect(page.locator(".dz-completed-section")).toContainText(/512/);
-    await page.mouse.move(0, 0);
-    const fit = page.getByRole("button", { name: "Fit image inside preview" });
-    const another = page.getByRole("button", { name: "Dezoomify another image" });
-    const fitPixels = decodePngPixels(await fit.screenshot({ scale: "css" }));
-    const anotherPixels = decodePngPixels(await another.screenshot({ scale: "css" }));
-    expect(fitPixels.height).toBe(anotherPixels.height);
-    const midline = Math.floor(fitPixels.height / 2);
-    expect(pixelAt(fitPixels, 6, midline), "button fill on the toolbar and page").toEqual(
-      pixelAt(anotherPixels, 6, midline),
-    );
-    expect(pixelAt(fitPixels, 0, midline), "button outline on the toolbar and page").toEqual(
-      pixelAt(anotherPixels, 0, midline),
-    );
+    const zoomOut = page.getByRole("button", { name: "Zoom out" });
+    const zoomIn = page.getByRole("button", { name: "Zoom in" });
+    const zoom = page.getByRole("slider", { name: "Zoom level" });
+    await expect(zoomOut).toBeDisabled();
+    const fitTransform = await canvas.evaluate((el) => getComputedStyle(el).transform);
+    await zoomIn.click();
+    await expect(zoomOut).toBeEnabled();
+    await expect.poll(() => canvas.evaluate((el) => getComputedStyle(el).transform))
+      .not.toBe(fitTransform);
+    await zoom.press("End");
+    await expect(zoom).toHaveAttribute("aria-valuetext", "100%");
+    await expect(zoomIn).toBeDisabled();
+    await zoom.press("Home");
+    await expect(zoomOut).toBeDisabled();
+    await expect.poll(() => canvas.evaluate((el) => getComputedStyle(el).transform))
+      .toBe(fitTransform);
+    await zoom.click();
+    await expect(zoomOut).toBeEnabled();
+    await expect(zoomIn).toBeEnabled();
     const diagnostics = page.getByRole("button", { name: "Diagnostics", exact: true });
     const previewBottom = await page.locator("#canvas-wrapper").evaluate((el) => el.getBoundingClientRect().bottom);
     expect(await diagnostics.evaluate((el) => el.getBoundingClientRect().top)).toBeGreaterThan(previewBottom);
-    for (const control of ["#preview-zoom-fit", "#preview-zoom-100"]) {
-      await page.locator(control).click();
+    for (const key of ["End", "Home"]) {
+      await zoom.press(key);
       const preview = await page.locator("#canvas-wrapper").boundingBox();
       const workspace = await page.getByRole("main").boundingBox();
       expect(preview.x).toBeCloseTo(workspace.x, 0);
@@ -451,6 +457,9 @@ test("direct acquisition shows its preview while tile responses are held", async
       const root = page.locator("html");
       expect(await root.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
     }
+    await page.locator("#canvas-wrapper").hover({ position: { x: 25, y: 25 } });
+    await page.mouse.wheel(0, -100);
+    await expect(zoomOut).toBeEnabled();
     const report = await page.locator("#dz-job-diagnostics").textContent();
     assert.match(report, /^Outcome: .*completed/);
     assert.ok(report.includes(`canonical: ${url}`));

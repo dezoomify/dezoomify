@@ -232,21 +232,11 @@ body:has(.dz-workspace :is([data-view-phase="idle"], .dz-centered-card)) {
 
 .dz-preview-controls {
   max-inline-size: calc(100% - var(--dz-space-3));
-  justify-content: center;
   position: absolute;
   left: 50%;
   bottom: var(--dz-space-3);
   transform: translateX(-50%);
   z-index: 2;
-  white-space: nowrap;
-}
-
-.dz-preview-zoom-label {
-  min-width: 3.25rem;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-  font-size: 0.88rem;
-  color: var(--dz-text-secondary);
 }
 
 .dz-canvas-container canvas {

@@ -1,0 +1,97 @@
+.dz-zoom-control {
+  --dz-surface-border: #332718;
+  --dz-recess-bg: linear-gradient(#67533a, #302517);
+  --dz-recess-shadow: inset 0 1px 1px #bda07a, 0 3px 9px #0008;
+  --dz-text-secondary: #f0d7b3;
+  --dz-text-primary: #ffebcf;
+  --dz-link-color: #ffe6ae;
+  --dz-hover-tint: #f0d7b326;
+  --dz-icon-size: 1.375rem;
+  display: flex;
+  align-items: center;
+  gap: var(--dz-space-1);
+  inline-size: min(20rem, 100%);
+  padding-inline: var(--dz-space-2);
+}
+
+.dz-slider {
+  display: grid;
+  position: relative;
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.dz-zoom-control > .dz-btn-icon {
+  border-radius: 50%;
+}
+
+.dz-slider::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0.6rem;
+  inset-block-end: 0.25rem;
+  block-size: 0.25rem;
+  background: repeating-linear-gradient(to right, #f0d7b364 0 1px, transparent 1px 8.33%);
+  pointer-events: none;
+}
+
+.dz-slider-input {
+  --dz-slider-track-size: 0.5rem;
+  --dz-slider-thumb-size: 0.95rem;
+  --dz-slider-rail: linear-gradient(to right, #d6b78b var(--dz-slider-position, 0%), transparent 0)
+    #231a11;
+  --dz-slider-thumb: linear-gradient(135deg, #f7deba, #b79065);
+  appearance: none;
+  inline-size: 100%;
+  background: transparent;
+  direction: ltr;
+}
+
+.dz-slider-input::-webkit-slider-runnable-track {
+  block-size: var(--dz-slider-track-size);
+  border-radius: 100vmax;
+  background: var(--dz-slider-rail);
+  box-shadow:
+    inset 0 1px 2px #0008,
+    0 1px #bda07a66;
+}
+
+.dz-slider-input::-moz-range-track {
+  block-size: var(--dz-slider-track-size);
+  border-radius: 100vmax;
+  background: var(--dz-slider-rail);
+  box-shadow:
+    inset 0 1px 2px #0008,
+    0 1px #bda07a66;
+}
+
+.dz-slider-input::-webkit-slider-thumb {
+  appearance: none;
+  inline-size: var(--dz-slider-thumb-size);
+  block-size: var(--dz-slider-thumb-size);
+  margin-block-start: calc((var(--dz-slider-track-size) - var(--dz-slider-thumb-size)) / 2);
+  border: 1px solid #f7deba;
+  border-radius: 50%;
+  background: var(--dz-slider-thumb);
+  box-shadow: 0 2px 3px #0009;
+}
+
+.dz-slider-input::-moz-range-thumb {
+  box-sizing: border-box;
+  inline-size: var(--dz-slider-thumb-size);
+  block-size: var(--dz-slider-thumb-size);
+  border: 1px solid #f7deba;
+  border-radius: 50%;
+  background: var(--dz-slider-thumb);
+  box-shadow: 0 2px 3px #0009;
+}
+
+@media (forced-colors: active) {
+  .dz-slider-input {
+    appearance: auto;
+  }
+
+  .dz-slider::after {
+    display: none;
+  }
+}
