@@ -136,33 +136,30 @@ function QuickChoice({
         }
       }}
     >
-      <summary aria-label={`${label}: ${selected.label}`}>
+      <summary className="dz-btn-ghost dz-quick-trigger" aria-label={`${label}: ${selected.label}`}>
         <span className="dz-choice-selected">{selected.label}</span>
         <span aria-hidden="true">▾</span>
       </summary>
-      <fieldset className="dz-quick-menu" aria-label={label}>
+      <fieldset className="dz-menu dz-quick-menu" aria-label={label}>
         {children}
         {choices.map((choice) => (
-          <div className="dz-quick-menu-row" key={choice.value}>
-            <button
-              type="button"
-              disabled={choice.disabled}
-              aria-pressed={value === choice.value}
-              onClick={(event) => {
-                onChange(
-                  choice.value,
-                  ref.current?.querySelector("summary") ?? event.currentTarget,
-                );
-                if (ref.current) {
-                  ref.current.open = false;
-                  ref.current.querySelector("summary")?.focus();
-                }
-              }}
-            >
-              <span>{choice.label}</span>
-              <span className="dz-choice-hint">{choice.hint}</span>
-            </button>
-          </div>
+          <button
+            key={choice.value}
+            type="button"
+            className="dz-btn-ghost dz-menu-action dz-quick-menu-action"
+            disabled={choice.disabled}
+            aria-pressed={value === choice.value}
+            onClick={(event) => {
+              onChange(choice.value, ref.current?.querySelector("summary") ?? event.currentTarget);
+              if (ref.current) {
+                ref.current.open = false;
+                ref.current.querySelector("summary")?.focus();
+              }
+            }}
+          >
+            <span>{choice.label}</span>
+            <span className="dz-choice-hint">{choice.hint}</span>
+          </button>
         ))}
       </fieldset>
     </details>
@@ -179,12 +176,12 @@ function QuickOption({
   children: ReactNode;
 }) {
   return (
-    <div className="dz-quick-option">
+    <div className="dz-control-group dz-quick-option">
       <span className="dz-quick-label">
         {label}
         <button
           type="button"
-          className="dz-quick-info"
+          className="dz-btn-ghost dz-btn-icon dz-btn-icon--compact"
           aria-label={`${label}: ${t("desktop.quick.info")}`}
           onClick={(event) => onInfo(event.currentTarget)}
         >
@@ -282,7 +279,7 @@ export function DesktopSettingsView({ settings, error, onChange, onReset }: Prop
         >
           <button
             type="button"
-            className="dz-quick-button"
+            className="dz-btn-ghost dz-quick-trigger dz-quick-button"
             title={settings.output_dir ?? t("desktop.quick.chooseFolder")}
             onClick={() => void chooseDirectory("output_dir")}
           >
@@ -353,7 +350,7 @@ export function DesktopSettingsView({ settings, error, onChange, onReset }: Prop
 
         <button
           type="button"
-          className="dz-settings-more"
+          className="dz-btn-secondary dz-btn-icon dz-settings-more"
           aria-label={t("desktop.quick.more")}
           onClick={(event) => openDialog(event.currentTarget)}
         >
@@ -389,7 +386,7 @@ export function DesktopSettingsView({ settings, error, onChange, onReset }: Prop
             </h2>
             <button
               type="button"
-              className="dz-settings-close"
+              className="dz-btn-secondary dz-settings-close"
               onClick={() => setDialogOpen(false)}
             >
               {t("desktop.advanced.done")}
@@ -495,7 +492,7 @@ export function DesktopSettingsView({ settings, error, onChange, onReset }: Prop
                 description={t("desktop.advanced.retriesDesc")}
               >
                 <input
-                  className="dz-number-control"
+                  className="dz-field dz-number-control"
                   type="number"
                   min="0"
                   max="100"
@@ -511,7 +508,7 @@ export function DesktopSettingsView({ settings, error, onChange, onReset }: Prop
               >
                 <button
                   type="button"
-                  className="dz-compact-action"
+                  className="dz-btn-secondary"
                   title={settings.cache_dir ?? undefined}
                   onClick={() => void chooseDirectory("cache_dir")}
                 >
@@ -520,9 +517,14 @@ export function DesktopSettingsView({ settings, error, onChange, onReset }: Prop
               </PreferenceRow>
 
               <details className="dz-headers-disclosure">
-                <summary>{t("desktop.advanced.headers")}</summary>
-                <p>{t("desktop.advanced.headersDesc")}</p>
+                <summary className="dz-btn-ghost dz-disclosure" id="dz-settings-headers-label">
+                  {t("desktop.advanced.headers")}
+                </summary>
+                <p id="dz-settings-headers-description">{t("desktop.advanced.headersDesc")}</p>
                 <textarea
+                  className="dz-field dz-field--mono"
+                  aria-labelledby="dz-settings-headers-label"
+                  aria-describedby="dz-settings-headers-description"
                   rows={3}
                   placeholder="Referer: https://example.com/viewer"
                   value={headersDraft}
@@ -539,7 +541,11 @@ export function DesktopSettingsView({ settings, error, onChange, onReset }: Prop
                   {error}
                 </p>
               ) : null}
-              <button type="button" className="dz-settings-reset" onClick={onReset}>
+              <button
+                type="button"
+                className="dz-btn-secondary dz-settings-reset"
+                onClick={onReset}
+              >
                 {t("desktop.settings.reset")}
               </button>
             </>
@@ -560,6 +566,7 @@ function DimensionInputs({
   return (
     <div className="dz-size-control">
       <input
+        className="dz-field dz-number-control"
         type="number"
         min="1"
         max={formatLimit(settings.output_format)}
@@ -574,6 +581,7 @@ function DimensionInputs({
       />
       <span aria-hidden="true">×</span>
       <input
+        className="dz-field dz-number-control"
         type="number"
         min="1"
         max={formatLimit(settings.output_format)}
@@ -648,6 +656,7 @@ function CompressionControl({
       </output>
       <input
         id={id}
+        className="dz-range"
         type="range"
         min="0"
         max="100"

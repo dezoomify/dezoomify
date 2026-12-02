@@ -17,13 +17,8 @@ body {
 }
 
 .viewer-controls {
-  display: flex;
-  gap: var(--dz-space-1);
-  padding: var(--dz-control-inset);
-  background: var(--dz-surface-gradient);
-  border: 1px solid var(--dz-surface-border);
-  border-radius: var(--dz-control-group-radius);
-  box-shadow: var(--dz-surface-shadow);
+  --dz-actions-gap: var(--dz-space-1);
+  flex-wrap: nowrap;
 }
 
 .viewer-controls svg {

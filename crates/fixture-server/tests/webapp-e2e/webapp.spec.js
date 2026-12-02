@@ -382,6 +382,7 @@ test("discovery centers one status and shows a source address that fits", async 
 
 test("direct acquisition shows its preview while tile responses are held", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
   const tiles = (url) => url.href.includes("pyramid_files");
   const releaseTiles = Promise.withResolvers();
   await page.route(tiles, async (route) => {
@@ -425,6 +426,19 @@ test("direct acquisition shows its preview while tile responses are held", async
     // Completion must follow the held responses, independently of machine speed.
     await expect(page.locator(".dz-completed-section")).toBeVisible({ timeout: 60000 });
     await expect(page.locator(".dz-completed-section")).toContainText(/512/);
+    await page.mouse.move(0, 0);
+    const fit = page.getByRole("button", { name: "Fit image inside preview" });
+    const another = page.getByRole("button", { name: "Dezoomify another image" });
+    const fitPixels = decodePngPixels(await fit.screenshot({ scale: "css" }));
+    const anotherPixels = decodePngPixels(await another.screenshot({ scale: "css" }));
+    expect(fitPixels.height).toBe(anotherPixels.height);
+    const midline = Math.floor(fitPixels.height / 2);
+    expect(pixelAt(fitPixels, 6, midline), "button fill on the toolbar and page").toEqual(
+      pixelAt(anotherPixels, 6, midline),
+    );
+    expect(pixelAt(fitPixels, 0, midline), "button outline on the toolbar and page").toEqual(
+      pixelAt(anotherPixels, 0, midline),
+    );
     const diagnostics = page.getByRole("button", { name: "Diagnostics", exact: true });
     const previewBottom = await page.locator("#canvas-wrapper").evaluate((el) => el.getBoundingClientRect().bottom);
     expect(await diagnostics.evaluate((el) => el.getBoundingClientRect().top)).toBeGreaterThan(previewBottom);

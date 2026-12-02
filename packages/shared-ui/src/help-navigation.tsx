@@ -57,18 +57,28 @@ function HelpNavigation({ website }: { website: boolean }) {
           </>
         )}
       </button>
-      <section id={id} ref={panel} popover="auto" aria-label={label} className="dz-help-links">
+      <section
+        id={id}
+        ref={panel}
+        popover="auto"
+        aria-label={label}
+        className="dz-menu dz-help-links"
+      >
         {!website && (
-          <a className="dz-btn-ghost" href="./help/" onClick={dismiss}>
+          <a className="dz-btn-ghost dz-menu-action" href="./help/" onClick={dismiss}>
             {t("page.nav.help")}
           </a>
         )}
-        <a className="dz-btn-ghost" href="./help/troubleshooting.html" onClick={dismiss}>
+        <a
+          className="dz-btn-ghost dz-menu-action"
+          href="./help/troubleshooting.html"
+          onClick={dismiss}
+        >
           {t("page.footer.faq")}
         </a>
         <hr />
         <a
-          className="dz-btn-ghost"
+          className="dz-btn-ghost dz-menu-action"
           href="https://github.com/dezoomify/dezoomify"
           target="_blank"
           rel="noopener"
@@ -78,7 +88,7 @@ function HelpNavigation({ website }: { website: boolean }) {
         </a>
         {!website && (
           <a
-            className="dz-btn-ghost"
+            className="dz-btn-ghost dz-menu-action"
             href="https://github.com/sponsors/lovasoa/"
             target="_blank"
             rel="noopener"
@@ -87,10 +97,10 @@ function HelpNavigation({ website }: { website: boolean }) {
             {t("page.nav.donate")}
           </a>
         )}
-        <a className="dz-btn-ghost" href="./privacy.html" onClick={dismiss}>
+        <a className="dz-btn-ghost dz-menu-action" href="./privacy.html" onClick={dismiss}>
           {t("page.footer.privacy")}
         </a>
-        <a className="dz-btn-ghost" href="./terms.html" onClick={dismiss}>
+        <a className="dz-btn-ghost dz-menu-action" href="./terms.html" onClick={dismiss}>
           {t("page.footer.terms")}
         </a>
       </section>

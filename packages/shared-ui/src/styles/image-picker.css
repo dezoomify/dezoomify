@@ -16,11 +16,8 @@
 
 .dz-image-picker-head,
 .dz-image-picker-foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  --dz-actions-gap: var(--dz-space-2) var(--dz-space-3);
   justify-content: space-between;
-  gap: var(--dz-space-2) var(--dz-space-3);
 }
 
 #dz-image-picker-title {
@@ -42,7 +39,6 @@
 
 .dz-image-list:focus-visible,
 .dz-image-choice:focus-visible {
-  outline: 2px solid var(--dz-link-color);
   outline-offset: -2px;
 }
 
@@ -187,12 +183,6 @@
   color: var(--dz-text-secondary);
   font-size: 0.85rem;
   font-variant-numeric: tabular-nums;
-}
-
-.dz-image-picker-cancel {
-  min-block-size: var(--dz-touch-size);
-  border-color: var(--dz-surface-border);
-  border-radius: var(--dz-radius-large);
 }
 
 .dz-image-picker-cancel kbd {

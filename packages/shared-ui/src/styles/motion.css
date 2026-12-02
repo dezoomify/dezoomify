@@ -6,7 +6,9 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .dz-help-links {
-    --dz-menu-collapsed: inset(0 0 calc(100% - 2px) calc(100% - 2rem) round var(--dz-radius));
+    --dz-menu-collapsed: inset(
+      0 0 calc(100% - 2px) calc(100% - 2rem) round var(--dz-control-group-radius)
+    );
     clip-path: var(--dz-menu-collapsed);
     pointer-events: none;
     transition:
@@ -16,7 +18,7 @@
   }
 
   .dz-help-links:popover-open {
-    clip-path: inset(-1.5rem round var(--dz-radius));
+    clip-path: inset(-1.5rem round var(--dz-control-group-radius));
     pointer-events: auto;
   }
 
@@ -76,7 +78,7 @@
     block-size: auto;
   }
 
-  .dz-summary::before {
+  .dz-disclosure::before {
     transition: transform var(--dz-motion-fast) var(--dz-motion-ease);
   }
 
@@ -87,6 +89,10 @@
 
   :where(.dz-progress-track:not(.dz-indeterminate)) > .dz-progress-done {
     transition: width var(--dz-motion-fast) linear;
+  }
+
+  .dz-meter::-webkit-progress-value {
+    transition: width var(--dz-motion-fast) var(--dz-motion-ease);
   }
 
   :where(button, .dz-help-links a, .dz-history-row) {

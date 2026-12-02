@@ -65,7 +65,7 @@ export function UrlInput({
   };
 
   return (
-    <form className="dz-form" onSubmit={submit}>
+    <form className="dz-form dz-control-group" onSubmit={submit}>
       <label className="dz-source-label" htmlFor="dz-url-input" data-dz-anchor="source">
         <svg
           aria-hidden="true"
@@ -86,7 +86,7 @@ export function UrlInput({
           ref={inputRef}
           type="url"
           id="dz-url-input"
-          className="dz-url-field"
+          className="dz-field dz-field--inset dz-url-field"
           placeholder={t("view.input.placeholder")}
           required
           defaultValue={initialUrl ?? ""}

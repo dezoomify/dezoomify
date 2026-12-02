@@ -40,13 +40,13 @@ export function CopyableText({
 
   return (
     <>
-      <div className={`dz-copy-field ${className}`}>
+      <div className={`dz-control-group dz-copy-field ${className}`}>
         {children}
         {onCopy ? (
           <button
             id={buttonId}
             type="button"
-            className="dz-btn-ghost dz-btn-icon dz-btn-copy"
+            className="dz-btn-secondary dz-btn-icon dz-btn-copy"
             aria-label={label}
             aria-disabled={pending}
             title={copied ? copiedMessage : label}

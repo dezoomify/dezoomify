@@ -44,7 +44,12 @@ function ExtensionGuideButton({
 }) {
   if (product === "extension") return null;
   return (
-    <button type="button" className="dz-guidance-item" id="dz-card-extension" onClick={onOpen}>
+    <button
+      type="button"
+      className="dz-btn-ghost dz-guidance-item"
+      id="dz-card-extension"
+      onClick={onOpen}
+    >
       <div className="dz-guidance-item-header">
         <svg
           className="dz-guidance-icon"
@@ -75,7 +80,12 @@ function DesktopGuideButton({
   description: string;
 }) {
   return (
-    <button type="button" className="dz-guidance-item" id="dz-card-desktop" onClick={onOpen}>
+    <button
+      type="button"
+      className="dz-btn-ghost dz-guidance-item"
+      id="dz-card-desktop"
+      onClick={onOpen}
+    >
       <div className="dz-guidance-item-header">
         <svg
           className="dz-guidance-icon"
@@ -445,7 +455,7 @@ function JobView({
         </div>
       </div>
       <div className="dz-progress-rail">
-        <div className="dz-progress-buttons">
+        <div className="dz-actions-row dz-progress-buttons">
           {acquisitionControls && togglePause && (
             <button
               type="button"
@@ -1068,7 +1078,7 @@ function ModalCard({
     <div
       ref={dialog}
       tabIndex={-1}
-      className="dz-modal-backdrop"
+      className="dz-dialog-backdrop dz-modal-backdrop"
       role="dialog"
       aria-modal="true"
       aria-labelledby="dz-modal-title"
@@ -1235,6 +1245,7 @@ function DesktopHandoffBody({
                 onCopy={onCopy && (() => onCopy(sourceUrl))}
               >
                 <input
+                  className="dz-field dz-field--inset dz-field--mono"
                   id={urlId}
                   type="text"
                   readOnly
@@ -1323,7 +1334,7 @@ export function showDesktopAppGuidance(
               <strong>{t("view.desktop.cliTitle")}</strong>
             </div>
             <p className="dz-modal-cli-desc">{t("view.desktop.cliDesc")}</p>
-            <div className="dz-modal-cli-links">
+            <div className="dz-actions-row">
               <a
                 href={RELEASES_URL}
                 target="_blank"

@@ -63,16 +63,6 @@
   margin-block-start: var(--dz-space-2);
 }
 
-@media (prefers-color-scheme: dark) {
-  .dz-outcome-actions .dz-btn-tactile {
-    --dz-btn-gradient: var(--dz-text-primary);
-    --dz-btn-hover-gradient: #fff9f2;
-    --dz-btn-text: var(--dz-page-bg);
-    --dz-btn-border: var(--dz-text-primary);
-    --dz-btn-hover-border: var(--dz-btn-hover-gradient);
-  }
-}
-
 .dz-outcome-mark {
   --dz-tile-size: clamp(0.5rem, 1.8cqi, 0.875rem);
   --dz-tile-rule: color-mix(in srgb, currentColor 13%, transparent);
@@ -124,7 +114,7 @@
   align-items: center;
   padding-inline-start: var(--dz-space-3);
   border-color: var(--dz-divider);
-  background: var(--dz-btn-secondary-bg);
+  background: var(--dz-subtle-tint);
 }
 
 .dz-failure-source {
