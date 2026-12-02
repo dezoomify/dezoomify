@@ -37,11 +37,6 @@
   padding: var(--dz-space-1);
 }
 
-.dz-image-list:focus-visible,
-.dz-image-choice:focus-visible {
-  outline-offset: -2px;
-}
-
 .dz-image-row + .dz-image-row {
   margin-block-start: var(--dz-space-2);
 }
@@ -64,6 +59,16 @@
   cursor: pointer;
   user-select: none;
   scroll-margin-block-end: 4.5rem;
+}
+
+.dz-image-list:focus-visible,
+.dz-image-choice:focus-visible {
+  outline-offset: -2px;
+}
+
+.dz-image-choice:disabled {
+  opacity: 0.65;
+  cursor: default;
 }
 
 .dz-image-thumbnail {
@@ -165,11 +170,6 @@
   background: linear-gradient(180deg, #f0ca98, #cb955d);
   box-shadow: var(--dz-top-highlight);
   color: #38210f;
-}
-
-.dz-image-choice:disabled {
-  opacity: 0.65;
-  cursor: default;
 }
 
 .dz-image-picker-foot {

@@ -371,10 +371,6 @@ abbr[title] {
   color: var(--dz-link-subtle);
 }
 
-.dz-license-text a:visited {
-  color: var(--dz-link-subtle);
-}
-
 /* Form Container */
 .dz-entry-controls {
   width: 100%;
@@ -1054,6 +1050,7 @@ abbr[title] {
   transition: color var(--dz-motion-fast) ease;
 }
 
+.dz-license-text a:visited,
 .dz-site-footer a:visited,
 .dz-footer a:visited {
   color: var(--dz-link-subtle);
