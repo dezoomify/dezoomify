@@ -216,9 +216,12 @@ export const fr = {
   "view.welcome.tiles":
     "Certaines images en haute résolution ne sont accessibles qu'à travers une visionneuse. Dezoomify utilise son adresse pour récupérer les fragments de l'image et reconstituer le fichier complet.",
   "view.welcome.website": "Site web",
-  "view.welcome.webUse": "Facile à utiliser, rien à installer. Mais ne peut pas accéder à certaines images dont la visionneuse n'est pas compatible.",
-  "view.welcome.extensionUse": "S'intègre avec votre navigateur pour extraire l'image depuis une visionneuse déjà ouverte. Plus puissant.",
-  "view.welcome.desktopUse": "Peut enregistrer des images gigantesques, dans n'importe quel format de fichier, y compris PDF.",
+  "view.welcome.webUse":
+    "Facile à utiliser, rien à installer. Mais ne peut pas accéder à certaines images dont la visionneuse n'est pas compatible.",
+  "view.welcome.extensionUse":
+    "S'intègre avec votre navigateur pour extraire l'image depuis une visionneuse déjà ouverte. Plus puissant.",
+  "view.welcome.desktopUse":
+    "Peut enregistrer des images gigantesques, dans n'importe quel format de fichier, y compris PDF.",
   // Recent images, including unsuccessful attempts.
   "view.history.title": "Images récentes",
   "view.history.localOnly": "Conservé uniquement sur cet appareil.",
