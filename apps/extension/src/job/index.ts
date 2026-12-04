@@ -102,6 +102,20 @@ const app = createBrowserApplication({
     let fetchResource: ReturnType<typeof createResourceFetcher> | undefined;
     let observe: ReturnType<ReturnType<typeof createSourceAccess>["observations"]> | undefined;
 
+    async function prepareRenderedCanvas() {
+      const image = await source?.renderedCanvas(context.signal).catch((error: unknown) => {
+        context.signal.throwIfAborted();
+        context.diagnostics.record("debug", "rendered-canvas-unavailable", { error });
+        return undefined;
+      });
+      if (!image) return undefined;
+      const { blob, width, height } = image;
+      const disposition = manual.prepare(blob, "rendered-canvas.png", context.signal);
+      context.view.renderedCanvasPreview = manual.url;
+      context.diagnostics.record("info", "rendered-canvas", { width, height, bytes: blob.size });
+      return { canvas: { width, height }, disposition };
+    }
+
     return {
       async inputs() {
         if (!source) {
@@ -195,13 +209,11 @@ const app = createBrowserApplication({
         return fetchResource.preview(request, signal);
       },
       async recoverDiscovery(error) {
-        if (
-          !downloads ||
-          !["discovery-failed", "malformed-metadata", "no-image-found"].includes(error.kind)
-        )
+        if (!["discovery-failed", "malformed-metadata", "no-image-found"].includes(error.kind))
           return undefined;
         const image = await source?.originalImage(context.signal);
-        if (!image) return undefined;
+        if (!image) return prepareRenderedCanvas();
+        if (!downloads) return undefined;
         context.diagnostics.record("warn", "discovery-fallback", error);
         context.diagnostics.record("info", "source-image", { ...image });
         downloadId = await saveExtensionUrl(downloads, image.url, undefined, context.signal);
@@ -242,6 +254,7 @@ const app = createBrowserApplication({
         });
         return "browser-save-initiated" as const;
       },
+      saveOutput: manual.saveOutput,
       ...(downloads
         ? {
             async openOutput() {
@@ -251,7 +264,7 @@ const app = createBrowserApplication({
               if (downloadId !== undefined) await downloads.show(downloadId);
             },
           }
-        : { saveOutput: manual.saveOutput }),
+        : {}),
       transport: () => "browser-session",
     };
   },

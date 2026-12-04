@@ -502,7 +502,8 @@ export function createBrowserApplication(options: BrowserApplicationOptions) {
   }
 
   function callbacksFor(a: ReturnType<typeof invocation> | undefined) {
-    const outputCapabilities = a?.output ? a.capabilities : undefined;
+    const outputCapabilities =
+      a?.output && a.output.disposition !== "browser-save-ready" ? a.capabilities : undefined;
     return {
       onSubmitUrl: submit,
       onCancel: cancel,

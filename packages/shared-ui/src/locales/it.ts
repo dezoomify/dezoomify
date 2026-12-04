@@ -185,6 +185,10 @@ export const it = {
   // Completion section.
   "view.done.ready": "La tua immagine è pronta.",
   "view.done.readyTitle": "Pronta da salvare",
+  "view.done.renderedCanvasNote":
+    "Questa anteprima mostra ciò che il visualizzatore ha disegnato. Potrebbe mostrare solo una parte dell’originale.",
+  "view.done.renderedCanvasPreview": "Anteprima del rendering",
+  "view.done.saveRenderedCanvas": "Salva il rendering",
   "view.done.saveNow": "Salva ora l’immagine",
   "view.done.another": "Dezoomifica un’altra immagine",
   "view.done.guidance":

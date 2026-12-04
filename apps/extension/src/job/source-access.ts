@@ -25,6 +25,7 @@ import type {
 import type { PublicPath, WxtBrowser } from "wxt/browser";
 import { transportError } from "../runtime/fetch.ts";
 import { findOriginalImage, type LoadedImage } from "./loaded-image.ts";
+import { canvasFromReply, canvasLimits, captureCanvas } from "./rendered-canvas.ts";
 import {
   isHandle,
   isRecord,
@@ -867,6 +868,7 @@ export function createSourceAccess(
   return {
     scan,
     originalImage,
+    renderedCanvas,
     observations,
     fetch,
     loadViewerTile,
@@ -912,6 +914,27 @@ export function createSourceAccess(
       if (validImage(reply?.image) && reply?.image) return reply.image;
     }
     return undefined;
+  }
+
+  function renderedCanvas(signal: AbortSignal) {
+    return bounded(async (owned) => {
+      const { frames } = await inventory(owned);
+      for (const frame of frames) {
+        try {
+          const reply = await injectUnchecked(
+            { func: captureCanvas, args: [canvasLimits] },
+            owned,
+            frame,
+          );
+          const image = canvasFromReply(reply);
+          if (image) return image;
+        } catch {
+          assertLive();
+          owned.throwIfAborted();
+        }
+      }
+      return undefined;
+    }, signal);
   }
 
   async function liveImages(frame: SourceFrame, images: LoadedImage[], signal: AbortSignal) {

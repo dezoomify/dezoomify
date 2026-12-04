@@ -262,6 +262,10 @@ const en = {
   // Completion section.
   "view.done.ready": "Your image is ready.",
   "view.done.readyTitle": "Ready to save",
+  "view.done.renderedCanvasNote":
+    "This preview shows what the viewer rendered. It may show only part of the original.",
+  "view.done.renderedCanvasPreview": "Rendered canvas preview",
+  "view.done.saveRenderedCanvas": "Save rendered canvas",
   "view.done.saveNow": "Save image now",
   "view.done.another": "Dezoomify another image",
   "view.done.guidance":

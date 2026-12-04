@@ -186,6 +186,10 @@ export const de = {
   // Completion section.
   "view.done.ready": "Ihr Bild ist bereit.",
   "view.done.readyTitle": "Bereit zum Speichern",
+  "view.done.renderedCanvasNote":
+    "Diese Vorschau zeigt die Darstellung des Viewers. Sie kann nur einen Teil des Originals enthalten.",
+  "view.done.renderedCanvasPreview": "Vorschau der Viewer-Darstellung",
+  "view.done.saveRenderedCanvas": "Darstellung speichern",
   "view.done.saveNow": "Bild jetzt speichern",
   "view.done.another": "Weiteres Bild dezoomifizieren",
   "view.done.guidance":

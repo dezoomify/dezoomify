@@ -655,6 +655,7 @@ function CompletedView({
           <p className="dz-completed-summary">{summary}</p>
           <p className="dz-completed-guidance">{guidance}</p>
           {ctx?.discoveryFallback ? <p>{t("view.done.fallback")}</p> : null}
+          <RenderedCanvasPreview url={ctx?.renderedCanvasPreview} />
           <div className="dz-actions-row dz-outcome-actions">
             {callbacks.onOpenOutput ? (
               <button
@@ -700,7 +701,7 @@ function CompletedView({
                   <polyline points="7 10 12 15 17 10" />
                   <line x1="12" y1="15" x2="12" y2="3" />
                 </svg>
-                {t("view.done.saveNow")}
+                {saveOutputLabel(ctx)}
               </button>
             ) : null}
             {callbacks.onReset ? (
@@ -730,6 +731,24 @@ function CompletedView({
       </div>
       {resolutionNoticeOf(presentation, callbacks, ctx, hostDocument)}
     </section>
+  );
+}
+
+function saveOutputLabel(ctx?: ViewContext) {
+  return t(ctx?.renderedCanvasPreview ? "view.done.saveRenderedCanvas" : "view.done.saveNow");
+}
+
+function RenderedCanvasPreview({ url }: { url?: string }) {
+  if (!url) return null;
+  return (
+    <>
+      <p>{t("view.done.renderedCanvasNote")}</p>
+      <img
+        src={url}
+        alt={t("view.done.renderedCanvasPreview")}
+        style={{ maxWidth: "100%", maxHeight: "16rem" }}
+      />
+    </>
   );
 }
 
