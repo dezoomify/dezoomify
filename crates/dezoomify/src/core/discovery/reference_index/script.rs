@@ -109,11 +109,7 @@ impl Collector<'_> {
     }
 
     fn field(&self, property: &ObjectProperty<'_>) -> Option<String> {
-        if property.key.is_computed()
-            || property.method
-            || property.shorthand
-            || !self.valid(property.span)
-        {
+        if property.key.is_computed() || property.shorthand || !self.valid(property.span) {
             return None;
         }
         if self.json {
