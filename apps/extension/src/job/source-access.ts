@@ -892,8 +892,26 @@ export function createSourceAccess(
         images.push(...(await liveImages(frame, candidates, owned)));
       }
       const reply = await injectUnchecked({ func: findOriginalImage, args: [images] }, owned);
-      return originalFromReply(reply);
+      return originalFromReply(reply) ?? findFramedImage(owned);
     }, signal);
+  }
+
+  async function findFramedImage(signal: AbortSignal) {
+    const { frames } = await inventory(signal);
+    for (const frame of frames) {
+      if (frame.frameId === 0) continue;
+      const reply = await injectUnchecked(
+        { func: findOriginalImage, args: [] },
+        signal,
+        frame,
+      ).catch(() => {
+        assertLive();
+        signal.throwIfAborted();
+        return undefined;
+      });
+      if (validImage(reply?.image) && reply?.image) return reply.image;
+    }
+    return undefined;
   }
 
   async function liveImages(frame: SourceFrame, images: LoadedImage[], signal: AbortSignal) {

@@ -777,6 +777,8 @@ test("packaged browser format matrices", { concurrency: 2 }, async (matrix) => {
 for (const [browser, run, scenario] of [
   ["chromium", runChromiumJob, "loaded-image"],
   ["firefox", runFirefoxJob, "loaded-image-data"],
+  ["chromium", runChromiumJob, "loaded-image-frame"],
+  ["firefox", runFirefoxJob, "loaded-image-frame"],
   ["chromium", runChromiumJob, "loaded-image-link"],
   ["firefox", runFirefoxJob, "loaded-image-link"],
   ["chromium", runChromiumJob, "loaded-image-viewer"],

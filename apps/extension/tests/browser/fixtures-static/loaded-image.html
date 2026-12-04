@@ -32,6 +32,12 @@
         });
         viewer.addOnceHandler('open', ready);
         delete window.OpenSeadragon;
+      } else if (location.search === '?frame') {
+        artwork.remove();
+        const frame = document.createElement('iframe');
+        frame.onload = ready;
+        frame.src = '/loaded-image-frame.html';
+        document.body.append(frame);
       } else if (location.search === '?link') {
         artwork.remove();
         const link = document.createElement('a');
