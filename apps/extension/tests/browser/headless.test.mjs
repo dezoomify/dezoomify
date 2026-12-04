@@ -357,7 +357,6 @@ async function runChromiumJob(base, work, { logFile = fixtureServer.logFile, ...
       assert.equal(downloads.length, 0);
       return null;
     }
-    await saveChromiumPreparedOutput(jobPage, downloads, options.beforeSave);
     const download = await Promise.race([
       downloadReady,
       jobPage
@@ -380,7 +379,9 @@ async function runChromiumJob(base, work, { logFile = fixtureServer.logFile, ...
         `the job tab did not save the assembled image in time\njob page: ${jobText}\nbrowser diagnostics: ${diagnostics.join("\n") || "<none>"}\nfixture requests: ${fixtureLog || "<none>"}`,
       );
     }
-    await assertChromiumOutputActions(jobPage, options.beforeSave);
+    await waitForVisible(jobPage, "#dz-btn-open", "open saved image action");
+    await waitForVisible(jobPage, "#dz-btn-reveal", "show containing folder action");
+    assert.equal(await jobPage.locator("#dz-btn-save").count(), 0, "no second save action");
     assert.match(
       download.suggestedFilename,
       /\.png$/i,
@@ -536,28 +537,11 @@ function findFirefoxBinary() {
   return null;
 }
 
-async function saveChromiumPreparedOutput(page, downloads, beforeSave) {
-  if (!beforeSave) return;
-  await waitForVisible(page, "#dz-btn-save", "prepared image ready to save");
-  assert.equal(downloads.length, 0, "no download before the save action");
-  const save = page.locator("#dz-btn-save");
-  await beforeSave(page, save);
-  await save.click();
-}
-
-async function assertChromiumOutputActions(page, beforeSave) {
-  if (beforeSave) return;
-  await waitForVisible(page, "#dz-btn-open", "open saved image action");
-  await waitForVisible(page, "#dz-btn-reveal", "show containing folder action");
-  assert.equal(await page.locator("#dz-btn-save").count(), 0, "no second save action");
-}
-
-async function saveFirefoxOutput(driver, downloadsDir, beforeSave) {
+async function saveFirefoxOutput(driver, downloadsDir) {
   const { By, until } = webdriver;
   const save = await driver.wait(until.elementLocated(By.css("#dz-btn-save")), 30000);
   assert.deepEqual(readdirSync(downloadsDir), [], "no download before the save action");
   assert.equal((await driver.findElements(By.css("#dz-btn-open, #dz-btn-reveal"))).length, 0);
-  await beforeSave?.(driver, save);
   await save.click();
 }
 
@@ -642,8 +626,7 @@ async function runFirefoxJob(base, work, { logFile = fixtureServer.logFile, ...r
     await chooseFirefoxFixture(driver, runOptions);
     const jobTab = await findFirefoxTab(driver, "/job.html#sourceTabId=");
     assert.ok(jobTab, "Firefox job tab is available");
-    const prepared = runOptions.manualSave || runOptions.beforeSave;
-    if (prepared) await saveFirefoxOutput(driver, downloadsDir, runOptions.beforeSave);
+    if (runOptions.manualSave) await saveFirefoxOutput(driver, downloadsDir);
     const deadline = Date.now() + 90000;
     const output = await readCompletedPng(downloadsDir, deadline).catch(async (error) => {
       const pages = [];
@@ -654,7 +637,7 @@ async function runFirefoxJob(base, work, { logFile = fixtureServer.logFile, ...r
       throw new Error(`${error.message}\n${pages.join("\n")}`, { cause: error });
     });
     await driver.switchTo().window(jobTab);
-    if (!prepared) await assertFirefoxAutomaticSave(driver);
+    if (!runOptions.manualSave) await assertFirefoxAutomaticSave(driver);
     if (runOptions.scenario === "cookie-session") {
       await waitForFixtureEvent(
         logFile,
@@ -854,32 +837,11 @@ for (const [browser, run, scenario] of [
   });
 }
 
-for (const [browser, run, beforeSave] of [
-  [
-    "chromium",
-    runChromiumJob,
-    async (page, save) => {
-      assert.match(await save.textContent(), /Save rendered canvas/);
-      const preview = page.getByRole("img", { name: "Rendered canvas preview" });
-      await preview.waitFor();
-      await page.waitForFunction(
-        () => document.querySelector(".dz-completed-section img")?.naturalWidth === 800,
-      );
-    },
-  ],
-  [
-    "firefox",
-    runFirefoxJob,
-    async (driver, save) => {
-      assert.equal(await save.getText(), "Save rendered canvas");
-      const preview = await driver.findElement(
-        webdriver.By.css('img[alt="Rendered canvas preview"]'),
-      );
-      await driver.wait(async () => (await preview.getProperty("naturalWidth")) === 800, 5000);
-    },
-  ],
+for (const [browser, run] of [
+  ["chromium", runChromiumJob],
+  ["firefox", runFirefoxJob],
 ]) {
-  test(`${browser}: a rendered canvas is previewed before saving its pixels`, {
+  test(`${browser}: a rendered canvas is saved as a fallback image`, {
     timeout: 180000,
   }, async () => {
     const work = mkdtempSync(path.join(tmpdir(), "dezoomify-rendered-canvas-"));
@@ -887,7 +849,6 @@ for (const [browser, run, beforeSave] of [
       const bytes = await run(fixtureServer.base, work, {
         scenario: "loaded-image-canvas",
         sourceHostOnly: true,
-        beforeSave,
       });
       const pixels = decodePngPixels(bytes);
       assert.deepEqual([pixels.width, pixels.height], [800, 600]);

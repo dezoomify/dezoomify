@@ -183,10 +183,6 @@ export const fr = {
   // Completion section.
   "view.done.ready": "Votre image est prête.",
   "view.done.readyTitle": "Prêt à enregistrer",
-  "view.done.renderedCanvasNote":
-    "Cet aperçu montre ce que la visionneuse a affiché. Il peut ne montrer qu’une partie de l’image originale.",
-  "view.done.renderedCanvasPreview": "Aperçu du rendu de la visionneuse",
-  "view.done.saveRenderedCanvas": "Enregistrer le rendu",
   "view.done.saveNow": "Enregistrer l’image maintenant",
   "view.done.another": "Dezoomifier une autre image",
   "view.done.guidance":

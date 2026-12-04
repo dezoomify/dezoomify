@@ -763,9 +763,9 @@ test("single-image recovery validates viewer originals and rejects replaced fram
       },
     });
     await observe("forbidden", signal);
-    assert.deepEqual(await source.originalImage(signal), image);
+    assert.deepEqual(await source.fallbackImage(signal), image);
     fake.setFrames([frames[0], { ...frames[1], token: "replacement" }]);
-    assert.equal(await source.originalImage(signal), undefined);
+    assert.equal(await source.fallbackImage(signal), undefined);
   } finally {
     source.dispose();
   }

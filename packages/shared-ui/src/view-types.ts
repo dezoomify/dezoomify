@@ -34,7 +34,6 @@ export interface ViewContext {
   diagnosticReport?: DiagnosticReport;
   /** Original discovery failure when a source image was saved instead. */
   discoveryFallback?: JobError;
-  renderedCanvasPreview?: string;
   /** Stable identity of the completed result; resets pending output actions. */
   outputKey?: string;
   jobActivity?: JobActivity;

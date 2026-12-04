@@ -49,9 +49,8 @@ If no large image is loaded, it can also use an unambiguous image download link.
 If the result is not what you wanted, open **Diagnostics** to report
 it with the original discovery diagnostics.
 
-If Dezoomify cannot find the original but can capture the viewer's rendering,
-check the preview and dimensions before choosing **Save rendered canvas**.
-The PNG may show only part of the original.
+If Dezoomify cannot find an image, it can also save a readable canvas from
+the viewer as a PNG. The PNG may show only part of the original.
 
 ## If something goes wrong
 

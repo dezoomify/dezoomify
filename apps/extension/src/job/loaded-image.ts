@@ -58,3 +58,36 @@ export function findOriginalImage(viewerImages: LoadedImage[] = []) {
       image = { url, width, height };
   }
 }
+
+/** Injected without module closures. Capture only an unambiguous visible canvas. */
+export async function captureCanvas(maxUrlLength: number) {
+  const reply: { documentUrl: string; image?: LoadedImage } = { documentUrl: location.href };
+  const canvases = document.getElementsByTagName("canvas");
+  if (canvases.length > 64) return reply;
+  let canvas: HTMLCanvasElement | undefined;
+  for (const candidate of canvases) {
+    if (candidate.width < 512 || candidate.height < 512 || !visible(candidate)) continue;
+    if (canvas) return reply;
+    canvas = candidate;
+  }
+  if (!canvas || canvas.width * canvas.height > 16_000_000) return reply;
+  const { width, height } = canvas;
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
+  if (!blob?.size || "data:image/png;base64,".length + 4 * Math.ceil(blob.size / 3) > maxUrlLength)
+    return reply;
+  const url = await new Promise<string | undefined>((resolve) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : undefined);
+    reader.onerror = reader.onabort = () => resolve(undefined);
+    reader.readAsDataURL(blob);
+  });
+  if (url) reply.image = { url, width, height };
+  return reply;
+
+  function visible(candidate: HTMLCanvasElement) {
+    if (!candidate.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
+      return false;
+    const rect = candidate.getBoundingClientRect();
+    return rect.right > 0 && rect.bottom > 0 && rect.left < innerWidth && rect.top < innerHeight;
+  }
+}

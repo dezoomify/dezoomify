@@ -68,9 +68,6 @@ export function createManualSave(doc: DocumentLike) {
     file = undefined;
   }
   return {
-    get url() {
-      return file?.url;
-    },
     prepare(blob: Blob, filename: string, signal: AbortSignal) {
       signal.throwIfAborted();
       dispose();

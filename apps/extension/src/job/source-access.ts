@@ -24,8 +24,7 @@ import type {
 } from "@dezoomify/wasm-bindings";
 import type { PublicPath, WxtBrowser } from "wxt/browser";
 import { transportError } from "../runtime/fetch.ts";
-import { findOriginalImage, type LoadedImage } from "./loaded-image.ts";
-import { canvasFromReply, canvasLimits, captureCanvas } from "./rendered-canvas.ts";
+import { captureCanvas, findOriginalImage, type LoadedImage } from "./loaded-image.ts";
 import {
   isHandle,
   isRecord,
@@ -867,8 +866,7 @@ export function createSourceAccess(
 
   return {
     scan,
-    originalImage,
-    renderedCanvas,
+    fallbackImage,
     observations,
     fetch,
     loadViewerTile,
@@ -886,7 +884,7 @@ export function createSourceAccess(
   };
 
   /** Revalidate contributing frames before using their viewer originals. */
-  function originalImage(signal: AbortSignal) {
+  function fallbackImage(signal: AbortSignal): Promise<LoadedImage | { url: string } | undefined> {
     return bounded(async (owned) => {
       const images: LoadedImage[] = [];
       for (const { frame, images: candidates } of singleImageFrames.values()) {
@@ -894,19 +892,26 @@ export function createSourceAccess(
         images.push(...(await liveImages(frame, candidates, owned)));
       }
       const reply = await injectUnchecked({ func: findOriginalImage, args: [images] }, owned);
-      return originalFromReply(reply) ?? findFramedImage(owned);
+      const original = originalFromReply(reply);
+      if (original) return original;
+      const { frames } = await inventory(owned);
+      return (
+        (await findFrameImage(
+          frames.filter((frame) => frame.frameId !== 0),
+          { func: findOriginalImage, args: [] },
+          owned,
+        )) ?? findFrameImage(frames, { func: captureCanvas, args: [MAX_DOM_BYTES] }, owned)
+      );
     }, signal);
   }
 
-  async function findFramedImage(signal: AbortSignal) {
-    const { frames } = await inventory(signal);
+  async function findFrameImage<Args extends unknown[]>(
+    frames: SourceFrame[],
+    script: SourceScript<Args, { image?: LoadedImage } | Promise<{ image?: LoadedImage }>>,
+    signal: AbortSignal,
+  ) {
     for (const frame of frames) {
-      if (frame.frameId === 0) continue;
-      const reply = await injectUnchecked(
-        { func: findOriginalImage, args: [] },
-        signal,
-        frame,
-      ).catch(() => {
+      const reply = await injectUnchecked(script, signal, frame).catch(() => {
         assertLive();
         signal.throwIfAborted();
         return undefined;
@@ -914,27 +919,6 @@ export function createSourceAccess(
       if (validImage(reply?.image) && reply?.image) return reply.image;
     }
     return undefined;
-  }
-
-  function renderedCanvas(signal: AbortSignal) {
-    return bounded(async (owned) => {
-      const { frames } = await inventory(owned);
-      for (const frame of frames) {
-        try {
-          const reply = await injectUnchecked(
-            { func: captureCanvas, args: [canvasLimits] },
-            owned,
-            frame,
-          );
-          const image = canvasFromReply(reply);
-          if (image) return image;
-        } catch {
-          assertLive();
-          owned.throwIfAborted();
-        }
-      }
-      return undefined;
-    }, signal);
   }
 
   async function liveImages(frame: SourceFrame, images: LoadedImage[], signal: AbortSignal) {
