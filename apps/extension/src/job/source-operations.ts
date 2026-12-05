@@ -167,8 +167,7 @@ export async function fetchSource(
   }
 
   async function readSourceResponse(response: Response) {
-    // The job page validates exact Content-Range facts; reject an ignored
-    // range before reading any body.
+    // Reject an ignored range before reading any body.
     if (request.rangeBytes !== undefined && response.status !== 206)
       return fail({
         kind: "bad-url",
@@ -194,7 +193,7 @@ export async function fetchSource(
     return request.rangeBytes === undefined
       ? {}
       : {
-          contentRange: (response.headers.get("content-range") ?? "").slice(0, 256),
+          contentRange: response.headers.get("content-range")?.slice(0, 256),
           contentLength: response.headers.get("content-length") ?? undefined,
         };
   }

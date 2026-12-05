@@ -282,6 +282,10 @@ test("source range fetch rejects ignored ranges before reading and bounds partia
     assert.equal(result.ok, true);
     assert.equal(result.contentRange, "bytes 10-13/100");
     assert.equal(result.buffer.byteLength, 4);
+    globalThis.fetch = async () => new Response("data", { status: 206 });
+    const withoutContentRange = await fetchSource(request);
+    assert.equal(withoutContentRange.ok, true);
+    assert.equal(withoutContentRange.contentRange, undefined);
     globalThis.fetch = async () => new Response("oversized", { status: 206 });
     assert.deepEqual((await fetchSource(request)).error, { kind: "size-limit", max_bytes: 4 });
   } finally {

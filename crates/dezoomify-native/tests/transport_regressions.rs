@@ -117,21 +117,22 @@ fn duplicate_ranges_are_rejected_before_header_normalization() {
 #[test]
 fn finite_ranges_require_exact_partial_responses_after_redirects() {
     let cases = [
-        ("valid", 206, "bytes 4-7/10", "4567"),
-        ("ignored", 200, "", "0123456789"),
-        ("missing", 206, "", "4567"),
-        ("wrong", 206, "bytes 0-3/10", "0123"),
-        ("unknown-total", 206, "bytes 4-7/*", "4567"),
-        ("bad-total", 206, "bytes 4-7/7", "4567"),
-        ("short", 206, "bytes 4-7/10", "456"),
-        ("long", 206, "bytes 4-7/10", "45678"),
+        ("valid", 206, Some("bytes 4-7/10"), "4567"),
+        ("ignored", 200, None, "0123456789"),
+        ("missing", 206, None, "4567"),
+        ("empty", 206, Some(""), "4567"),
+        ("wrong", 206, Some("bytes 0-3/10"), "0123"),
+        ("unknown-total", 206, Some("bytes 4-7/*"), "4567"),
+        ("bad-total", 206, Some("bytes 4-7/7"), "4567"),
+        ("short", 206, Some("bytes 4-7/10"), "456"),
+        ("long", 206, Some("bytes 4-7/10"), "45678"),
         (
             "duplicate",
             206,
-            "bytes 4-7/10\r\nContent-Range: bytes 0-3/10",
+            Some("bytes 4-7/10\r\nContent-Range: bytes 0-3/10"),
             "4567",
         ),
-        ("refused", 416, "", "range refused"),
+        ("refused", 416, None, "range refused"),
     ];
     let server = NodeServer::raw("127.0.0.1", move |request| {
         assert!(request.head.to_lowercase().contains("range: bytes=4-7"));
@@ -151,14 +152,14 @@ fn finite_ranges_require_exact_partial_responses_after_redirects() {
             } else {
                 "5\r\n45678"
             };
-            return format!("HTTP/1.1 206 Partial Content\r\nConnection: close\r\nContent-Range: bytes 4-7/10\r\nTransfer-Encoding: chunked\r\n\r\n{chunk}\r\n0\r\n\r\n").into_bytes().into();
+            return format!("HTTP/1.1 206 Partial Content\r\nConnection: close\r\nTransfer-Encoding: chunked\r\n\r\n{chunk}\r\n0\r\n\r\n").into_bytes().into();
         }
         let (_, status, range, body) = cases
             .iter()
             .find(|(path, ..)| request.path == format!("/{path}"))
             .expect("known case");
         let mut headers = vec![("connection", "close")];
-        if !range.is_empty() {
+        if let Some(range) = range {
             headers.push(("content-range", *range));
         }
         response(&format!("HTTP/1.1 {status}"), &headers, body.as_bytes()).into()
@@ -173,12 +174,14 @@ fn finite_ranges_require_exact_partial_responses_after_redirects() {
             &limits(),
         )
     };
-    let valid = fetch("redirect").unwrap();
-    assert_eq!(valid.status, 206);
-    assert_eq!(valid.body, b"4567");
+    for path in ["redirect", "missing"] {
+        let valid = fetch(path).unwrap();
+        assert_eq!(valid.status, 206);
+        assert_eq!(valid.body, b"4567");
+    }
     for path in cases
         .iter()
-        .filter(|case| !["valid", "refused"].contains(&case.0))
+        .filter(|case| !["valid", "missing", "refused"].contains(&case.0))
         .map(|case| case.0)
         .chain(["chunked-short", "chunked-long"])
     {

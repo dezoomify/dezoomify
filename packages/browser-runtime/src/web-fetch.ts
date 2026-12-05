@@ -198,17 +198,6 @@ export function createWebFetcher(deps: WebFetchDeps): WebFetcher {
       if (!(res.status >= 200 && res.status <= 299)) {
         return await directHttpFailure(res);
       }
-      if (range && res.status === 206 && res.type === "cors" && !res.headers.has("content-range")) {
-        // CORS can expose the body without the header needed to locate it.
-        // The relay can validate that header without accepting unlocated bytes.
-        void res.body?.cancel().catch(() => {});
-        deps.diagnostics?.count("request_failures");
-        report(
-          { outcome: "unreadable-headers", header: "content-range", http: res.status },
-          res.url,
-        );
-        return { outcome: "network-error" };
-      }
       const bytes = (await readRequestedBytes(res, range, maxBytes, requestSignal)).buffer;
       const contentType = res.headers.get("content-type") || undefined;
       deps.diagnostics?.count("bytes_fetched", bytes.byteLength);
