@@ -193,6 +193,19 @@ test("rate-limit failures render the transport-specific explainer", () => {
   );
 });
 
+test("HTTP failure wording distinguishes missing tiles from other resources", () => {
+  const missing = { kind: "http-error", status: 404, transport: "browser-session" };
+  assert.match(plainMessageFor(missing, "example.test"), /a page or file/i);
+  assert.match(
+    plainMessageFor({ kind: "tile-failed", tile: 0, attempts: 1, cause: missing }, "example.test"),
+    /a tile for this image could not be found/i,
+  );
+  assert.match(
+    plainMessageFor({ ...missing, status: 503 }, "example.test"),
+    /a server returned an error while loading this image/i,
+  );
+});
+
 test("the retry verdict is read from the boundary's hint and never recomputed", () => {
   assert.equal(canRetry({ kind: "timeout", transport: "native", retryable: true }), true);
   assert.equal(

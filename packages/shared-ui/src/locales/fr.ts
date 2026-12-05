@@ -251,14 +251,18 @@ export const fr = {
   "view.fail.rateDirect":
     "Le site d’origine limite les téléchargements depuis votre propre connexion. Patientez quelques minutes avant de réessayer. L’application de bureau et l’extension utilisent la même connexion et ne résoudront pas forcément le problème.",
   // Fetch-failure family (see failure.ts plainMessageFor).
-  "view.fail.httpNotFound": "Cette page est introuvable. Vérifiez l’adresse et réessayez.",
+  "view.fail.httpNotFound":
+    "Une page ou un fichier nécessaire au chargement de cette image est introuvable. Vérifiez si l’image s’ouvre toujours sur le site d’origine.",
+  "view.fail.tileNotFound":
+    "Une tuile de cette image est introuvable. Vérifiez si l’image s’ouvre toujours sur le site d’origine.",
   "view.fail.httpRefused":
     "Le site a refusé de partager ce fichier (HTTP {http}). Ouvrez la page d’origine pour vérifier que vous avez toujours accès à l’image, puis réessayez.",
   "view.fail.httpRefusedProxy":
     "Le site a refusé d’envoyer ce fichier au serveur de Dezoomify (HTTP {http}). Essayez l’extension de navigateur ou l’application de bureau pour télécharger directement avec votre propre connexion internet.",
   "view.fail.httpSiteProblem":
-    "Le site a rencontré un problème pour ouvrir cette page. Réessayez bientôt.",
-  "view.fail.httpNotOpened": "Cette page n’a pas pu être ouverte. Vérifiez l’adresse et réessayez.",
+    "Un serveur a renvoyé une erreur pendant le chargement de cette image. Réessayez dans un instant.",
+  "view.fail.httpNotOpened":
+    "Une requête nécessaire au chargement de cette image a échoué. Vérifiez si l’image s’ouvre toujours sur le site d’origine.",
   "view.fail.policyBlocked":
     "Cette adresse ne peut pas être ouverte via le site. {hint} L’extension de navigateur ou l’application de bureau peuvent peut-être encore fonctionner.",
   "view.fail.hintAddress": "Vérifiez l’adresse et réessayez.",

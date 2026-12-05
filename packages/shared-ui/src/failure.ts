@@ -249,6 +249,23 @@ export function httpStatusOf(error: JobError): number | undefined {
   return undefined;
 }
 
+function isTileRequest(error: JobError): boolean {
+  switch (error.kind) {
+    case "tile-failed":
+      return true;
+    case "resource":
+      return (
+        error.resource_kind === "tile" ||
+        error.resource_kind === "probe" ||
+        isTileRequest(error.source)
+      );
+    case "discovery-failed":
+      return error.cause !== undefined && isTileRequest(error.cause);
+    default:
+      return false;
+  }
+}
+
 /** Whether the same request may be retried, read from the `retryable` hint
  * the host boundary stamped from Rust's `Error::retryable`. Pure data read:
  * no policy lives here, and an error without the hint fails closed. */
@@ -313,6 +330,8 @@ export function plainMessageFor(
     case "rate-limited":
       return t(rateKey(cause.transport));
     case "http-error": {
+      if (cause.status === 404 || cause.status === 410)
+        return t(isTileRequest(error) ? "view.fail.tileNotFound" : "view.fail.httpNotFound");
       const message = httpMessage(cause.status, cause.transport, product);
       if (message) return message;
       break;
@@ -359,7 +378,6 @@ function httpMessage(
   product: ViewContext["product"],
 ): string | undefined {
   if (status === 429) return t(rateKey(transport));
-  if (status === 404) return t("view.fail.httpNotFound");
   if (status === 401 || status === 403 || status === 406) {
     const key =
       product === "website" && transport === "metadata-proxy"
