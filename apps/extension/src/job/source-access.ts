@@ -41,7 +41,6 @@ import { collectCandidates, type SourceSnapshot, sourceSnapshotLimits } from "./
 
 type SourceApi = Pick<WxtBrowser, "tabs" | "scripting">;
 type SourceFrame = { frameId: number; documentUrl: string; token?: string; documentId?: string };
-type CapturedImage = Size & { blob: Blob };
 type DiagnosticValue = number | boolean | string | string[];
 type MemoryDiagnostics = Record<string, DiagnosticValue>;
 interface CandidateSnapshot extends SourceSnapshot<JobInput> {
@@ -139,12 +138,15 @@ function hasImageSize(value: Record<string, unknown>): value is Record<string, u
 }
 
 function originalFromReply({ image, url }: { image?: unknown; url?: unknown }) {
-  if (isLoadedImage(image)) return image;
+  if (isLoadedImage(image)) {
+    const { url, width, height } = image;
+    return { kind: "original" as const, url, size: { width, height } };
+  }
   if (image !== undefined) throw transportError("bad-url", "invalid loaded image result");
   if (url === undefined) return undefined;
   if (typeof url !== "string" || url.length > MAX_URL_LENGTH || !isPublicHttpUrl(url))
     throw transportError("bad-url", "invalid image download link");
-  return { url };
+  return { kind: "original" as const, url, size: undefined };
 }
 
 function validFetchResult(value: unknown, expectedUrl: string): value is FetchResult {
@@ -889,9 +891,7 @@ export function createSourceAccess(
   };
 
   /** Revalidate contributing frames before using their viewer originals. */
-  function fallbackImage(
-    signal: AbortSignal,
-  ): Promise<LoadedImage | { url: string } | CapturedImage | undefined> {
+  function fallbackImage(signal: AbortSignal) {
     return bounded(async (owned) => {
       const images: LoadedImage[] = [];
       for (const { frame, images: candidates } of singleImageFrames.values()) {
@@ -905,8 +905,12 @@ export function createSourceAccess(
       const framedOriginal = await findFrameImage(
         frames.filter((frame) => frame.frameId !== 0),
         async (frame) => {
-          const reply = await injectUnchecked({ func: findOriginalImage, args: [] }, owned, frame);
-          if (isLoadedImage(reply.image)) return reply.image;
+          const { image } = await injectUnchecked(
+            { func: findOriginalImage, args: [] },
+            owned,
+            frame,
+          );
+          return originalFromReply({ image });
         },
         owned,
       );
@@ -926,7 +930,7 @@ export function createSourceAccess(
       blob.size > 0 &&
       blob.size <= SOURCE_FETCH_BYTE_LIMIT
     )
-      return { blob, width, height };
+      return { kind: "canvas" as const, blob, size: { width, height } };
   }
 
   async function findFrameImage<Image>(

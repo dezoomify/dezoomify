@@ -6,30 +6,33 @@ type DownloadDelta = Parameters<Parameters<Downloads["onChanged"]["addListener"]
 
 /** Retain the Blob URL until the download manager reports a terminal state or
  * finishes cancellation. Resolving earlier can revoke bytes still being read. */
-export async function saveExtensionImage(
+export function saveExtensionBlob(
   downloads: Downloads,
-  image: string | Blob,
+  blob: Blob,
   filename: string | undefined,
   signal: AbortSignal,
 ): Promise<number> {
   signal.throwIfAborted();
-  // Firefox rejects data: downloads; a local Blob URL works in both browsers.
-  const file =
-    typeof image === "string" && image.startsWith("data:")
-      ? await (await fetch(image, { signal })).blob()
-      : image;
-  if (typeof file === "string") return saveExtensionUrl(downloads, file, filename, signal);
-  const url = URL.createObjectURL(file);
+  const url = URL.createObjectURL(blob);
   return saveExtensionUrl(downloads, url, filename, signal).finally(() => URL.revokeObjectURL(url));
 }
 
-async function saveExtensionUrl(
+/** Download an existing image directly, retaining the same completion/cancellation handling. */
+export async function saveExtensionUrl(
   downloads: Downloads,
   url: string,
   filename: string | undefined,
   signal: AbortSignal,
 ): Promise<number> {
   signal.throwIfAborted();
+  // Firefox rejects data: downloads; a local Blob URL works in both browsers.
+  if (url.startsWith("data:"))
+    return saveExtensionBlob(
+      downloads,
+      await (await fetch(url, { signal })).blob(),
+      filename,
+      signal,
+    );
   return new Promise<number>((resolve, reject) => {
     let id: number | null = null;
     let settled = false;

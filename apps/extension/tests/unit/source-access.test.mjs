@@ -739,7 +739,7 @@ test("single-image recovery validates viewer originals and rejects replaced fram
             : [],
       };
     if (injection.func === findOriginalImage) {
-      const images = injection.args[0];
+      const [images = []] = injection.args;
       assert.ok(images.length <= 1);
       return { documentUrl, image: images[0] };
     }
@@ -764,7 +764,11 @@ test("single-image recovery validates viewer originals and rejects replaced fram
       },
     });
     await observe("forbidden", signal);
-    assert.deepEqual(await source.fallbackImage(signal), image);
+    assert.deepEqual(await source.fallbackImage(signal), {
+      kind: "original",
+      url: image.url,
+      size: { width: image.width, height: image.height },
+    });
     fake.setFrames([frames[0], { ...frames[1], token: "replacement" }]);
     assert.equal(await source.fallbackImage(signal), undefined);
   } finally {
