@@ -24,7 +24,7 @@ import type {
 } from "@dezoomify/wasm-bindings";
 import type { PublicPath, WxtBrowser } from "wxt/browser";
 import { transportError } from "../runtime/fetch.ts";
-import { findOriginalImage, type LoadedImage } from "./loaded-image.ts";
+import type { LoadedImage } from "./loaded-image.ts";
 import {
   isHandle,
   isRecord,
@@ -898,25 +898,29 @@ export function createSourceAccess(
         if (!candidates.length) continue;
         images.push(...(await liveImages(frame, candidates, owned)));
       }
-      const reply = await injectUnchecked({ func: findOriginalImage, args: [images] }, owned);
-      const original = originalFromReply(reply);
+      const original = await readOriginalImage(rootFrame, owned, images);
       if (original) return original;
       const { frames } = await inventory(owned);
       const framedOriginal = await findFrameImage(
         frames.filter((frame) => frame.frameId !== 0),
-        async (frame) => {
-          const { image } = await injectUnchecked(
-            { func: findOriginalImage, args: [] },
-            owned,
-            frame,
-          );
-          return originalFromReply({ image });
-        },
+        (frame) => readOriginalImage(frame, owned),
         owned,
       );
       if (framedOriginal) return framedOriginal;
       return findFrameImage(frames, (frame) => readCanvas(frame, owned), owned);
     }, signal);
+  }
+
+  async function readOriginalImage(
+    frame: SourceFrame,
+    signal: AbortSignal,
+    viewerImages: LoadedImage[] = [],
+  ) {
+    const channel = await connect(frame);
+    const reply = await channel.read({ kind: "original-image", viewerImages }, signal);
+    if (!isRecord(reply)) throw transportError("bad-url", "invalid original image reply");
+    const { image, url } = reply;
+    return originalFromReply({ image, url: frame.frameId === 0 ? url : undefined });
   }
 
   async function readCanvas(frame: SourceFrame, signal: AbortSignal) {

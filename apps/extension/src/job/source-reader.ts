@@ -1,5 +1,5 @@
 import type { WxtBrowser } from "wxt/browser";
-import { captureCanvas } from "./loaded-image.ts";
+import { captureCanvas, findOriginalImage } from "./loaded-image.ts";
 import { fetchSource, inspectSourceDocument } from "./source-operations.ts";
 import { type SourceMessage, sourcePortName } from "./source-protocol.ts";
 
@@ -126,6 +126,9 @@ function serve(port: Port) {
     switch (query.kind) {
       case "http":
         read(id, (signal) => fetchSource(query.request, signal));
+        break;
+      case "original-image":
+        read(id, async () => findOriginalImage(query.viewerImages));
         break;
       case "canvas":
         read(id, captureCanvas);

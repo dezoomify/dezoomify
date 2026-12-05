@@ -832,7 +832,7 @@ for (const [browser, run, scenario] of [
       const canvas = scenario === "loaded-image-canvas";
       if (!canvas)
         assert.deepEqual(bytes, readFileSync(path.join(fixtureWork, "static", "loaded-image.png")));
-      const [width, height] = canvas ? [800, 600] : [1800, 1200];
+      const [width, height] = canvas ? [2000, 1000] : [1800, 1200];
       const pixels = decodePngPixels(bytes);
       assert.deepEqual([pixels.width, pixels.height], [width, height]);
       assert.deepEqual(pixelAt(pixels, width / 2, height / 2), [27, 98, 154, 255]);
