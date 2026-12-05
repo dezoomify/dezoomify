@@ -200,15 +200,25 @@ const app = createBrowserApplication({
           !["discovery-failed", "malformed-metadata", "no-image-found"].includes(error.kind)
         )
           return undefined;
-        const image = await source?.originalImage(context.signal);
+        const image = await source?.fallbackImage(context.signal);
         if (!image) return undefined;
         context.diagnostics.record("warn", "discovery-fallback", error);
-        context.diagnostics.record("info", "source-image", { ...image });
-        downloadId = await saveExtensionUrl(downloads, image.url, undefined, context.signal);
+        if (image.kind === "original") {
+          context.diagnostics.record("info", "source-image", { url: image.url, ...image.size });
+          downloadId = await saveExtensionUrl(downloads, image.url, undefined, context.signal);
+        } else {
+          const { width, height } = image.size;
+          context.diagnostics.record("info", "rendered-canvas", {
+            ...image.size,
+            bytes: image.blob.size,
+          });
+          const filename = suggestedNameFor(width, height, "png");
+          downloadId = await saveExtensionBlob(downloads, image.blob, filename, context.signal);
+        }
         context.view.outputKey = String(downloadId);
         context.view.discoveryFallback = error;
         return {
-          canvas: "width" in image ? { width: image.width, height: image.height } : undefined,
+          canvas: image.size,
           disposition: "browser-save-initiated",
         };
       },

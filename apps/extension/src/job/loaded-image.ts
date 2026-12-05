@@ -1,18 +1,20 @@
+import { canvasToPngBlob, SOURCE_FETCH_BYTE_LIMIT } from "@dezoomify/browser-runtime";
+
 export interface LoadedImage {
   url: string;
   width: number;
   height: number;
 }
 
-/** Injected without module closures. Prefer viewer originals, then body images,
- * then navigation images, then an unambiguous download link. Supplied candidates
- * must belong to live scanned documents. Read sizes without fetching or decoding. */
+/** Prefer viewer originals, then body images, then navigation images, then an
+ * unambiguous download link. Supplied candidates must belong to live scanned
+ * documents. Read sizes without fetching or decoding. */
 export function findOriginalImage(viewerImages: LoadedImage[] = []) {
   let image: LoadedImage | undefined;
   for (const candidate of viewerImages) select(candidate);
   if (!image) selectDomImages(false);
   if (!image) selectDomImages(true);
-  return { documentUrl: location.href, image, url: image ? undefined : downloadLink() };
+  return { image, url: image ? undefined : downloadLink() };
 
   function selectDomImages(navigation: boolean) {
     for (const img of document.images) {
@@ -22,8 +24,7 @@ export function findOriginalImage(viewerImages: LoadedImage[] = []) {
       if (inNavigation !== navigation) continue;
       const { naturalWidth: width, naturalHeight: height } = img;
       const url = img.currentSrc || img.src;
-      if (img.complete && Math.min(width, height) >= 512 && width * height >= 2_000_000)
-        select({ url, width, height });
+      if (img.complete && isLargeImage(width, height)) select({ url, width, height });
     }
   }
 
@@ -56,5 +57,35 @@ export function findOriginalImage(viewerImages: LoadedImage[] = []) {
         (url.length <= 8 * 1024 * 1024 && /^data:image\/[^;,]+;base64,/.test(url)))
     )
       image = { url, width, height };
+  }
+}
+
+function isLargeImage(width: number, height: number) {
+  return Math.min(width, height) >= 512 && width * height >= 2_000_000;
+}
+
+/** Capture only an unambiguous visible canvas. */
+export async function captureCanvas(signal: AbortSignal) {
+  const canvases = document.getElementsByTagName("canvas");
+  if (canvases.length > 64) return undefined;
+  let canvas: HTMLCanvasElement | undefined;
+  for (const candidate of canvases) {
+    if (!isLargeImage(candidate.width, candidate.height) || !visible(candidate)) continue;
+    if (canvas) return undefined;
+    canvas = candidate;
+  }
+  if (!canvas) return undefined;
+  const { width, height } = canvas;
+  // Bound the raster size before asking the browser to encode it.
+  if (width * height > 16_000_000) return undefined;
+  const blob = await canvasToPngBlob(canvas, signal);
+  if (!blob.size || blob.size > SOURCE_FETCH_BYTE_LIMIT) return undefined;
+  return { blob, width, height };
+
+  function visible(candidate: HTMLCanvasElement) {
+    if (!candidate.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
+      return false;
+    const rect = candidate.getBoundingClientRect();
+    return rect.right > 0 && rect.bottom > 0 && rect.left < innerWidth && rect.top < innerHeight;
   }
 }

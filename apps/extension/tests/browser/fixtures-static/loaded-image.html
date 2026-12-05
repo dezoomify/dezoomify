@@ -32,11 +32,11 @@
         });
         viewer.addOnceHandler('open', ready);
         delete window.OpenSeadragon;
-      } else if (location.search === '?frame') {
+      } else if (location.search === '?frame' || location.search === '?canvas') {
         artwork.remove();
         const frame = document.createElement('iframe');
         frame.onload = ready;
-        frame.src = '/loaded-image-frame.html';
+        frame.src = location.search === '?frame' ? '/loaded-image-frame.html' : '/rendered-canvas.html';
         document.body.append(frame);
       } else if (location.search === '?link') {
         artwork.remove();

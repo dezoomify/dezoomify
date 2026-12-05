@@ -24,7 +24,7 @@ import type {
 } from "@dezoomify/wasm-bindings";
 import type { PublicPath, WxtBrowser } from "wxt/browser";
 import { transportError } from "../runtime/fetch.ts";
-import { findOriginalImage, type LoadedImage } from "./loaded-image.ts";
+import type { LoadedImage } from "./loaded-image.ts";
 import {
   isHandle,
   isRecord,
@@ -115,28 +115,38 @@ function validSnapshot(value: unknown, expectedUrl: string): value is SourceSnap
   );
 }
 
-function validImage(value: unknown): value is LoadedImage | undefined {
+function isLoadedImage(value: unknown): value is LoadedImage {
   return (
-    value === undefined ||
-    (isRecord(value) &&
-      typeof value.url === "string" &&
-      ((value.url.length <= MAX_URL_LENGTH && isPublicHttpUrl(value.url)) ||
-        (value.url.length <= MAX_DOM_BYTES && /^data:image\/[^;,]+;base64,/.test(value.url))) &&
-      typeof value.width === "number" &&
-      Number.isSafeInteger(value.width) &&
-      value.width > 0 &&
-      typeof value.height === "number" &&
-      Number.isSafeInteger(value.height) &&
-      value.height > 0)
+    isRecord(value) &&
+    typeof value.url === "string" &&
+    ((value.url.length <= MAX_URL_LENGTH && isPublicHttpUrl(value.url)) ||
+      (value.url.length <= MAX_DOM_BYTES && /^data:image\/[^;,]+;base64,/.test(value.url))) &&
+    hasImageSize(value)
+  );
+}
+
+function hasImageSize(value: Record<string, unknown>): value is Record<string, unknown> & Size {
+  const { width, height } = value;
+  return (
+    typeof width === "number" &&
+    Number.isSafeInteger(width) &&
+    width > 0 &&
+    typeof height === "number" &&
+    Number.isSafeInteger(height) &&
+    height > 0
   );
 }
 
 function originalFromReply({ image, url }: { image?: unknown; url?: unknown }) {
-  if (!validImage(image)) throw transportError("bad-url", "invalid loaded image result");
-  if (image || url === undefined) return image;
+  if (isLoadedImage(image)) {
+    const { url, width, height } = image;
+    return { kind: "original" as const, url, size: { width, height } };
+  }
+  if (image !== undefined) throw transportError("bad-url", "invalid loaded image result");
+  if (url === undefined) return undefined;
   if (typeof url !== "string" || url.length > MAX_URL_LENGTH || !isPublicHttpUrl(url))
     throw transportError("bad-url", "invalid image download link");
-  return { url };
+  return { kind: "original" as const, url, size: undefined };
 }
 
 function validFetchResult(value: unknown, expectedUrl: string): value is FetchResult {
@@ -242,10 +252,7 @@ function memoryScanReply(
   const images =
     Array.isArray(reply.images) && reply.images.length <= MAX_VIEWER_IMAGES
       ? reply.images
-          .filter(
-            (image): image is LoadedImage =>
-              validImage(image) && image !== undefined && isSourceUrl(image.url),
-          )
+          .filter((image): image is LoadedImage => isLoadedImage(image) && isSourceUrl(image.url))
           .slice(0, MAX_VIEWER_IMAGES - slots)
           .map(({ url, width, height }) => ({ url, width, height }))
       : [];
@@ -866,7 +873,7 @@ export function createSourceAccess(
 
   return {
     scan,
-    originalImage,
+    fallbackImage,
     observations,
     fetch,
     loadViewerTile,
@@ -884,32 +891,64 @@ export function createSourceAccess(
   };
 
   /** Revalidate contributing frames before using their viewer originals. */
-  function originalImage(signal: AbortSignal) {
+  function fallbackImage(signal: AbortSignal) {
     return bounded(async (owned) => {
       const images: LoadedImage[] = [];
       for (const { frame, images: candidates } of singleImageFrames.values()) {
         if (!candidates.length) continue;
         images.push(...(await liveImages(frame, candidates, owned)));
       }
-      const reply = await injectUnchecked({ func: findOriginalImage, args: [images] }, owned);
-      return originalFromReply(reply) ?? findFramedImage(owned);
+      const original = await readOriginalImage(rootFrame, owned, images);
+      if (original) return original;
+      const { frames } = await inventory(owned);
+      const framedOriginal = await findFrameImage(
+        frames.filter((frame) => frame.frameId !== 0),
+        (frame) => readOriginalImage(frame, owned),
+        owned,
+      );
+      if (framedOriginal) return framedOriginal;
+      return findFrameImage(frames, (frame) => readCanvas(frame, owned), owned);
     }, signal);
   }
 
-  async function findFramedImage(signal: AbortSignal) {
-    const { frames } = await inventory(signal);
+  async function readOriginalImage(
+    frame: SourceFrame,
+    signal: AbortSignal,
+    viewerImages: LoadedImage[] = [],
+  ) {
+    const channel = await connect(frame);
+    const reply = await channel.read({ kind: "original-image", viewerImages }, signal);
+    if (!isRecord(reply)) throw transportError("bad-url", "invalid original image reply");
+    const { image, url } = reply;
+    return originalFromReply({ image, url: frame.frameId === 0 ? url : undefined });
+  }
+
+  async function readCanvas(frame: SourceFrame, signal: AbortSignal) {
+    const channel = await connect(frame);
+    const result = await channel.read({ kind: "canvas" }, signal);
+    if (!isRecord(result) || !hasImageSize(result)) return undefined;
+    const { blob, width, height } = result;
+    if (
+      blob instanceof Blob &&
+      blob.type === "image/png" &&
+      blob.size > 0 &&
+      blob.size <= SOURCE_FETCH_BYTE_LIMIT
+    )
+      return { kind: "canvas" as const, blob, size: { width, height } };
+  }
+
+  async function findFrameImage<Image>(
+    frames: SourceFrame[],
+    read: (frame: SourceFrame) => Promise<Image | undefined>,
+    signal: AbortSignal,
+  ) {
     for (const frame of frames) {
-      if (frame.frameId === 0) continue;
-      const reply = await injectUnchecked(
-        { func: findOriginalImage, args: [] },
-        signal,
-        frame,
-      ).catch(() => {
+      const image = await read(frame).catch(() => {
         assertLive();
         signal.throwIfAborted();
         return undefined;
       });
-      if (validImage(reply?.image) && reply?.image) return reply.image;
+      if (image) return image;
     }
     return undefined;
   }
