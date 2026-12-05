@@ -2,7 +2,9 @@ mod support;
 
 use dezoomify::{
     core::{default_registry, discovery::DiscoveryInput},
-    model::{JobInput, Options, ResourceResponse, Size},
+    model::{
+        DiscoveryInputKind, JobInput, Options, ProbeOutcome, ResourceInput, ResourceResponse, Size,
+    },
 };
 
 #[test]
@@ -60,6 +62,61 @@ fn iiif_and_deep_zoom_images_on_the_same_page_are_both_offered() {
         assert_eq!(host.catalogs.borrow()[0].entries.len(), 2);
         assert_eq!(output.canvas, Some(expected));
     }
+}
+
+#[test]
+fn pnav_offers_distinct_observed_images_from_the_record() {
+    let page = "https://museum.test/entity/OBJECT/1";
+    let front = "https://museum.test/api/spf/front";
+    let back = "https://museum.test/api/spf/back";
+    let image_urls = [
+        format!("{front}.jpg?w=1000&h=1000"),
+        format!("{front}.webp?w=1000&h=1000"),
+        format!("{back}.webp?w=1000&h=1000"),
+        format!("{back}.jpg?w=512&h=512&cl=0&ct=0&cw=512&ch=512"),
+    ];
+    let html = format!(r#"<meta property="og:image" content="{}">"#, image_urls[0]);
+    let inputs = std::iter::once(JobInput::with_contents(page, html))
+        .chain(image_urls.map(|url| {
+            JobInput::Resource(ResourceInput {
+                url,
+                contents: None,
+                kind: DiscoveryInputKind::ObservedResource,
+            })
+        }))
+        .collect();
+    let host = support::MemoryHost {
+        resources: [(front, 512), (back, 1024)]
+            .into_iter()
+            .map(|(image, width)| {
+                (
+                    format!("{image}.json"),
+                    ResourceResponse {
+                        bytes: format!(r#"{{"width":{width},"height":512}}"#).into_bytes(),
+                        final_uri: None,
+                    },
+                )
+            })
+            .collect(),
+        probe_results: std::collections::VecDeque::from([ProbeOutcome::Available {
+            width: 512.try_into().unwrap(),
+            height: 512.try_into().unwrap(),
+        }])
+        .into(),
+        ..Default::default()
+    };
+    host.image.set(1);
+    let output =
+        futures::executor::block_on(dezoomify::dezoomify(inputs, Options::default(), &host))
+            .unwrap();
+    assert_eq!(host.catalogs.borrow()[0].entries.len(), 2);
+    assert_eq!(
+        output.canvas,
+        Some(Size {
+            width: 1024,
+            height: 512,
+        })
+    );
 }
 
 #[test]

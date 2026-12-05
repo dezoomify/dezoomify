@@ -5,7 +5,7 @@ use std::sync::Arc;
 use serde::Deserialize;
 
 use crate::Vec2d;
-use crate::core::discovery::{url_matches, viewer};
+use crate::core::discovery::{metadata, url_matches, viewer};
 use crate::core::{
     AdaptiveSource, DiscoveryError, DiscoveryResource, DiscoveryRoute, FormatSpec, Grid, ImagePlan,
     ObservationResult, ParsedResource, Request, ResolvedGrid, ResolvedLevel, TileRole,
@@ -14,7 +14,13 @@ use crate::core::{
 use crate::web_page::page_title;
 
 const TILE_SIZE: u32 = 512;
-const ROUTES: &[DiscoveryRoute] = &[viewer(url_matches(is_pnav_url)).decode(follow_image_json)];
+const ROUTES: &[DiscoveryRoute] = &[
+    viewer(url_matches(is_pnav_url)).decode(follow_image_json),
+    metadata(url_matches(|uri| spf_asset_url(uri, "json").is_some()))
+        .resolve_metadata(|uri| spf_request(uri, "json"))
+        .then_decode(complete_from_spf_json)
+        .non_canonical(),
+];
 
 pub const SPEC: FormatSpec = FormatSpec::new("pnav", ROUTES)
     .with_display_name("pnav")
@@ -48,14 +54,69 @@ fn extract_image_url(resource: DiscoveryResource<'_>) -> Option<String> {
 fn follow_image_json(resource: DiscoveryResource<'_>) -> Result<ParsedResource, DiscoveryError> {
     let image = extract_image_url(resource)
         .ok_or_else(|| DiscoveryError::InvalidMetadata("pnav page has no og:image URL".into()))?;
+    if let Some(uri) = spf_asset_url(&image, "json") {
+        return Ok(ParsedResource::FollowWith(
+            Request::new(uri),
+            complete_from_spf_json,
+        ));
+    }
     Ok(ParsedResource::FollowIntermediate(
         Request::new(json_url(&image)?),
         complete_from_json,
     ))
 }
 
+// Thumbnails, crops and metadata for one SPF image share a path stem.
+fn spf_asset_url(uri: &str, extension: &str) -> Option<String> {
+    let mut url = url::Url::parse(uri).ok()?;
+    if !matches!(url.scheme(), "http" | "https") {
+        return None;
+    }
+    let (id, variant) = url.path().strip_prefix("/api/spf/")?.rsplit_once('.')?;
+    if id.is_empty()
+        || !id
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
+        || !matches!(variant, "jpg" | "jpeg" | "webp" | "json")
+    {
+        return None;
+    }
+    url.set_path(&format!("/api/spf/{id}.{extension}"));
+    url.set_query(None);
+    url.set_fragment(None);
+    Some(url.into())
+}
+
+fn spf_request(uri: &str, extension: &str) -> Result<Request, DiscoveryError> {
+    spf_asset_url(uri, extension)
+        .map(Request::new)
+        .ok_or_else(|| DiscoveryError::InvalidMetadata("invalid pnav SPF image URL".into()))
+}
+
+fn complete_from_spf_json(
+    resource: DiscoveryResource<'_>,
+) -> Result<ParsedResource, DiscoveryError> {
+    let image = spf_request(resource.uri(), "jpg")?.uri;
+    image_from_json(resource, None, image)
+}
+
 fn complete_from_json(resource: DiscoveryResource<'_>) -> Result<ParsedResource, DiscoveryError> {
     let context = resource.context();
+    let (page, image) = context
+        .resources()
+        .rev()
+        .find_map(|page| extract_image_url(page).map(|image| (page, image)))
+        .ok_or_else(|| {
+            DiscoveryError::InvalidMetadata("pnav page is missing from discovery history".into())
+        })?;
+    image_from_json(resource, page_title(page), image)
+}
+
+fn image_from_json(
+    resource: DiscoveryResource<'_>,
+    title: Option<String>,
+    image_url: String,
+) -> Result<ParsedResource, DiscoveryError> {
     let metadata: Metadata = serde_json::from_slice(resource.bytes()).map_err(|error| {
         DiscoveryError::InvalidMetadata(format!("unable to parse pnav image metadata: {error}"))
     })?;
@@ -64,16 +125,8 @@ fn complete_from_json(resource: DiscoveryResource<'_>) -> Result<ParsedResource,
             "pnav image dimensions must be positive".into(),
         ));
     }
-    let (page, image) = context
-        .resources()
-        .rev()
-        .find_map(|page| extract_image_url(page).map(|image| (page, image)))
-        .ok_or_else(|| {
-            DiscoveryError::InvalidMetadata("pnav page is missing from discovery history".into())
-        })?;
-    let title = page_title(page);
     let source = AdaptiveSource::Pnav(PnavSource {
-        image_url: image,
+        image_url,
         width: metadata.width,
         height: metadata.height,
     });
