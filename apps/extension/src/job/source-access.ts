@@ -115,25 +115,25 @@ function validSnapshot(value: unknown, expectedUrl: string): value is SourceSnap
   );
 }
 
-function validImage(value: unknown): value is LoadedImage | undefined {
+function isLoadedImage(value: unknown): value is LoadedImage {
   return (
-    value === undefined ||
-    (isRecord(value) &&
-      typeof value.url === "string" &&
-      ((value.url.length <= MAX_URL_LENGTH && isPublicHttpUrl(value.url)) ||
-        (value.url.length <= MAX_DOM_BYTES && /^data:image\/[^;,]+;base64,/.test(value.url))) &&
-      typeof value.width === "number" &&
-      Number.isSafeInteger(value.width) &&
-      value.width > 0 &&
-      typeof value.height === "number" &&
-      Number.isSafeInteger(value.height) &&
-      value.height > 0)
+    isRecord(value) &&
+    typeof value.url === "string" &&
+    ((value.url.length <= MAX_URL_LENGTH && isPublicHttpUrl(value.url)) ||
+      (value.url.length <= MAX_DOM_BYTES && /^data:image\/[^;,]+;base64,/.test(value.url))) &&
+    typeof value.width === "number" &&
+    Number.isSafeInteger(value.width) &&
+    value.width > 0 &&
+    typeof value.height === "number" &&
+    Number.isSafeInteger(value.height) &&
+    value.height > 0
   );
 }
 
 function originalFromReply({ image, url }: { image?: unknown; url?: unknown }) {
-  if (!validImage(image)) throw transportError("bad-url", "invalid loaded image result");
-  if (image || url === undefined) return image;
+  if (isLoadedImage(image)) return image;
+  if (image !== undefined) throw transportError("bad-url", "invalid loaded image result");
+  if (url === undefined) return undefined;
   if (typeof url !== "string" || url.length > MAX_URL_LENGTH || !isPublicHttpUrl(url))
     throw transportError("bad-url", "invalid image download link");
   return { url };
@@ -242,10 +242,7 @@ function memoryScanReply(
   const images =
     Array.isArray(reply.images) && reply.images.length <= MAX_VIEWER_IMAGES
       ? reply.images
-          .filter(
-            (image): image is LoadedImage =>
-              validImage(image) && image !== undefined && isSourceUrl(image.url),
-          )
+          .filter((image): image is LoadedImage => isLoadedImage(image) && isSourceUrl(image.url))
           .slice(0, MAX_VIEWER_IMAGES - slots)
           .map(({ url, width, height }) => ({ url, width, height }))
       : [];
@@ -895,19 +892,19 @@ export function createSourceAccess(
       const original = originalFromReply(reply);
       if (original) return original;
       const { frames } = await inventory(owned);
-      return (
-        (await findFrameImage(
-          frames.filter((frame) => frame.frameId !== 0),
-          { func: findOriginalImage, args: [] },
-          owned,
-        )) ?? findFrameImage(frames, { func: captureCanvas, args: [MAX_DOM_BYTES] }, owned)
+      const framedOriginal = await findFrameImage(
+        frames.filter((frame) => frame.frameId !== 0),
+        { func: findOriginalImage, args: [] },
+        owned,
       );
+      if (framedOriginal) return framedOriginal;
+      return findFrameImage(frames, { func: captureCanvas, args: [MAX_DOM_BYTES] }, owned);
     }, signal);
   }
 
   async function findFrameImage<Args extends unknown[]>(
     frames: SourceFrame[],
-    script: SourceScript<Args, { image?: LoadedImage } | Promise<{ image?: LoadedImage }>>,
+    script: SourceScript<Args, unknown>,
     signal: AbortSignal,
   ) {
     for (const frame of frames) {
@@ -916,7 +913,7 @@ export function createSourceAccess(
         signal.throwIfAborted();
         return undefined;
       });
-      if (validImage(reply?.image) && reply?.image) return reply.image;
+      if (isRecord(reply) && isLoadedImage(reply.image)) return reply.image;
     }
     return undefined;
   }

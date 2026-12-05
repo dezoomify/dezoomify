@@ -779,6 +779,8 @@ for (const [browser, run, scenario] of [
   ["firefox", runFirefoxJob, "loaded-image-data"],
   ["chromium", runChromiumJob, "loaded-image-frame"],
   ["firefox", runFirefoxJob, "loaded-image-frame"],
+  ["chromium", runChromiumJob, "loaded-image-canvas"],
+  ["firefox", runFirefoxJob, "loaded-image-canvas"],
   ["chromium", runChromiumJob, "loaded-image-link"],
   ["firefox", runFirefoxJob, "loaded-image-link"],
   ["chromium", runChromiumJob, "loaded-image-viewer"],
@@ -827,32 +829,13 @@ for (const [browser, run, scenario] of [
       );
       assert.equal(inventory.length, 8, "only the page loads its unrelated scripts");
       assert.equal(new Set(inventory.map((event) => event.url)).size, 8);
-      assert.deepEqual(bytes, readFileSync(path.join(fixtureWork, "static", "loaded-image.png")));
+      const canvas = scenario === "loaded-image-canvas";
+      if (!canvas)
+        assert.deepEqual(bytes, readFileSync(path.join(fixtureWork, "static", "loaded-image.png")));
+      const [width, height] = canvas ? [800, 600] : [1800, 1200];
       const pixels = decodePngPixels(bytes);
-      assert.deepEqual([pixels.width, pixels.height], [1800, 1200]);
-      assert.deepEqual(pixelAt(pixels, 900, 600), [27, 98, 154, 255]);
-    } finally {
-      rmSync(work, { recursive: true, force: true });
-    }
-  });
-}
-
-for (const [browser, run] of [
-  ["chromium", runChromiumJob],
-  ["firefox", runFirefoxJob],
-]) {
-  test(`${browser}: a rendered canvas is saved as a fallback image`, {
-    timeout: 180000,
-  }, async () => {
-    const work = mkdtempSync(path.join(tmpdir(), "dezoomify-rendered-canvas-"));
-    try {
-      const bytes = await run(fixtureServer.base, work, {
-        scenario: "loaded-image-canvas",
-        sourceHostOnly: true,
-      });
-      const pixels = decodePngPixels(bytes);
-      assert.deepEqual([pixels.width, pixels.height], [800, 600]);
-      assert.deepEqual(pixelAt(pixels, 400, 300), [27, 98, 154, 255]);
+      assert.deepEqual([pixels.width, pixels.height], [width, height]);
+      assert.deepEqual(pixelAt(pixels, width / 2, height / 2), [27, 98, 154, 255]);
     } finally {
       rmSync(work, { recursive: true, force: true });
     }

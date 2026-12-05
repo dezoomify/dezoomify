@@ -61,28 +61,23 @@ export function findOriginalImage(viewerImages: LoadedImage[] = []) {
 
 /** Injected without module closures. Capture only an unambiguous visible canvas. */
 export async function captureCanvas(maxUrlLength: number) {
-  const reply: { documentUrl: string; image?: LoadedImage } = { documentUrl: location.href };
+  const documentUrl = location.href;
   const canvases = document.getElementsByTagName("canvas");
-  if (canvases.length > 64) return reply;
+  if (canvases.length > 64) return { documentUrl };
   let canvas: HTMLCanvasElement | undefined;
   for (const candidate of canvases) {
     if (candidate.width < 512 || candidate.height < 512 || !visible(candidate)) continue;
-    if (canvas) return reply;
+    if (canvas) return { documentUrl };
     canvas = candidate;
   }
-  if (!canvas || canvas.width * canvas.height > 16_000_000) return reply;
+  if (!canvas || canvas.width * canvas.height > 16_000_000) return { documentUrl };
   const { width, height } = canvas;
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
-  if (!blob?.size || "data:image/png;base64,".length + 4 * Math.ceil(blob.size / 3) > maxUrlLength)
-    return reply;
-  const url = await new Promise<string | undefined>((resolve) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : undefined);
-    reader.onerror = reader.onabort = () => resolve(undefined);
-    reader.readAsDataURL(blob);
-  });
-  if (url) reply.image = { url, width, height };
-  return reply;
+  const png = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
+  const prefix = "data:image/png;base64,";
+  if (!png?.size || prefix.length + 4 * Math.ceil(png.size / 3) > maxUrlLength)
+    return { documentUrl };
+  const url = prefix + new Uint8Array(await png.arrayBuffer()).toBase64();
+  return { documentUrl, image: { url, width, height } };
 
   function visible(candidate: HTMLCanvasElement) {
     if (!candidate.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
