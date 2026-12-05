@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { saveExtensionBlob, saveExtensionUrl } from "../../src/job/download.ts";
+import { saveExtensionImage } from "../../src/job/download.ts";
 
 function downloads(start = async () => 7) {
   let changed;
@@ -22,7 +22,7 @@ test("extension job completes only after the browser confirms the saved file", a
   const api = downloads();
   const signal = new AbortController().signal;
   let settled = false;
-  const saved = saveExtensionBlob(api, new Blob(["image"]), "image.png", signal).then((id) => {
+  const saved = saveExtensionImage(api, new Blob(["image"]), "image.png", signal).then((id) => {
     settled = true;
     return id;
   });
@@ -37,7 +37,7 @@ test("a URL download uses the browser's filename and existing completion trackin
     assert.deepEqual(options, { url: "https://gallery.example/full.jpg", saveAs: false });
     return 7;
   });
-  const saved = saveExtensionUrl(
+  const saved = saveExtensionImage(
     api,
     "https://gallery.example/full.jpg",
     undefined,
@@ -52,7 +52,7 @@ test("cancelling before the browser replies cancels its late download", async ()
   let reply;
   const api = downloads(() => new Promise((resolve) => (reply = resolve)));
   const controller = new AbortController();
-  const saved = saveExtensionBlob(api, new Blob(["image"]), "image.png", controller.signal);
+  const saved = saveExtensionImage(api, new Blob(["image"]), "image.png", controller.signal);
   const cancelled = assert.rejects(saved, { name: "AbortError" });
   controller.abort();
   reply(7);
@@ -66,7 +66,7 @@ test("cancellation retains the Blob URL until the browser acknowledges it", asyn
   api.cancel = () => cancellation.promise;
   const revoke = t.mock.method(URL, "revokeObjectURL");
   const controller = new AbortController();
-  const saved = saveExtensionBlob(api, new Blob(["image"]), "image.png", controller.signal);
+  const saved = saveExtensionImage(api, new Blob(["image"]), "image.png", controller.signal);
   const rejected = assert.rejects(saved, { name: "AbortError" });
   await new Promise((resolve) => setImmediate(resolve));
   controller.abort();
@@ -78,7 +78,7 @@ test("cancellation retains the Blob URL until the browser acknowledges it", asyn
 
 test("an interrupted save rejects with the browser's diagnostic", async () => {
   const api = downloads();
-  const saved = saveExtensionBlob(
+  const saved = saveExtensionImage(
     api,
     new Blob(["image"]),
     "image.png",
@@ -104,7 +104,7 @@ test("failed status lookup cancels the unfinished save before releasing its Blob
     return cancellation.promise;
   };
   const revoke = t.mock.method(URL, "revokeObjectURL");
-  const saved = saveExtensionBlob(
+  const saved = saveExtensionImage(
     api,
     new Blob(["image"]),
     "image.png",

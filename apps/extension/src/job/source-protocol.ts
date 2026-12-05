@@ -3,6 +3,7 @@ import type { SourceRequest } from "./source-operations.ts";
 
 export type SourceQuery =
   | { kind: "http"; request: SourceRequest }
+  | { kind: "canvas" }
   | { kind: "open-viewer"; viewer: string }
   | { kind: "tile"; viewer: string; request: ViewerTileRequest; extent: Size };
 

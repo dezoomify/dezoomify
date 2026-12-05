@@ -24,7 +24,7 @@ import type {
 } from "@dezoomify/wasm-bindings";
 import type { PublicPath, WxtBrowser } from "wxt/browser";
 import { transportError } from "../runtime/fetch.ts";
-import { captureCanvas, findOriginalImage, type LoadedImage } from "./loaded-image.ts";
+import { findOriginalImage, type LoadedImage } from "./loaded-image.ts";
 import {
   isHandle,
   isRecord,
@@ -41,6 +41,7 @@ import { collectCandidates, type SourceSnapshot, sourceSnapshotLimits } from "./
 
 type SourceApi = Pick<WxtBrowser, "tabs" | "scripting">;
 type SourceFrame = { frameId: number; documentUrl: string; token?: string; documentId?: string };
+type CapturedImage = Size & { blob: Blob };
 type DiagnosticValue = number | boolean | string | string[];
 type MemoryDiagnostics = Record<string, DiagnosticValue>;
 interface CandidateSnapshot extends SourceSnapshot<JobInput> {
@@ -121,12 +122,19 @@ function isLoadedImage(value: unknown): value is LoadedImage {
     typeof value.url === "string" &&
     ((value.url.length <= MAX_URL_LENGTH && isPublicHttpUrl(value.url)) ||
       (value.url.length <= MAX_DOM_BYTES && /^data:image\/[^;,]+;base64,/.test(value.url))) &&
-    typeof value.width === "number" &&
-    Number.isSafeInteger(value.width) &&
-    value.width > 0 &&
-    typeof value.height === "number" &&
-    Number.isSafeInteger(value.height) &&
-    value.height > 0
+    hasImageSize(value)
+  );
+}
+
+function hasImageSize(value: Record<string, unknown>): value is Record<string, unknown> & Size {
+  const { width, height } = value;
+  return (
+    typeof width === "number" &&
+    Number.isSafeInteger(width) &&
+    width > 0 &&
+    typeof height === "number" &&
+    Number.isSafeInteger(height) &&
+    height > 0
   );
 }
 
@@ -881,7 +889,9 @@ export function createSourceAccess(
   };
 
   /** Revalidate contributing frames before using their viewer originals. */
-  function fallbackImage(signal: AbortSignal): Promise<LoadedImage | { url: string } | undefined> {
+  function fallbackImage(
+    signal: AbortSignal,
+  ): Promise<LoadedImage | { url: string } | CapturedImage | undefined> {
     return bounded(async (owned) => {
       const images: LoadedImage[] = [];
       for (const { frame, images: candidates } of singleImageFrames.values()) {
@@ -894,26 +904,43 @@ export function createSourceAccess(
       const { frames } = await inventory(owned);
       const framedOriginal = await findFrameImage(
         frames.filter((frame) => frame.frameId !== 0),
-        { func: findOriginalImage, args: [] },
+        async (frame) => {
+          const reply = await injectUnchecked({ func: findOriginalImage, args: [] }, owned, frame);
+          if (isLoadedImage(reply.image)) return reply.image;
+        },
         owned,
       );
       if (framedOriginal) return framedOriginal;
-      return findFrameImage(frames, { func: captureCanvas, args: [MAX_DOM_BYTES] }, owned);
+      return findFrameImage(frames, (frame) => readCanvas(frame, owned), owned);
     }, signal);
   }
 
-  async function findFrameImage<Args extends unknown[]>(
+  async function readCanvas(frame: SourceFrame, signal: AbortSignal) {
+    const channel = await connect(frame);
+    const result = await channel.read({ kind: "canvas" }, signal);
+    if (!isRecord(result) || !hasImageSize(result)) return undefined;
+    const { blob, width, height } = result;
+    if (
+      blob instanceof Blob &&
+      blob.type === "image/png" &&
+      blob.size > 0 &&
+      blob.size <= SOURCE_FETCH_BYTE_LIMIT
+    )
+      return { blob, width, height };
+  }
+
+  async function findFrameImage<Image>(
     frames: SourceFrame[],
-    script: SourceScript<Args, unknown>,
+    read: (frame: SourceFrame) => Promise<Image | undefined>,
     signal: AbortSignal,
   ) {
     for (const frame of frames) {
-      const reply = await injectUnchecked(script, signal, frame).catch(() => {
+      const image = await read(frame).catch(() => {
         assertLive();
         signal.throwIfAborted();
         return undefined;
       });
-      if (isRecord(reply) && isLoadedImage(reply.image)) return reply.image;
+      if (image) return image;
     }
     return undefined;
   }

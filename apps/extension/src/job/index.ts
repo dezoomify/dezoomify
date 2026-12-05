@@ -17,7 +17,7 @@ import {
 import type { JobInput, ResourceInput, ResourceRead } from "@dezoomify/wasm-bindings";
 import { browser as api } from "wxt/browser";
 import { createExtensionFetcher } from "../runtime/fetch.ts";
-import { saveExtensionBlob, saveExtensionUrl } from "./download.ts";
+import { saveExtensionImage } from "./download.ts";
 import { installJobHeaders, removeJobHeaders } from "./request-headers.ts";
 import { createSourceAccess } from "./source-access.ts";
 import { createResourceFetcher } from "./transport.ts";
@@ -202,13 +202,18 @@ const app = createBrowserApplication({
           return undefined;
         const image = await source?.fallbackImage(context.signal);
         if (!image) return undefined;
+        const file = "blob" in image ? image.blob : image.url;
+        const canvas = "width" in image ? { width: image.width, height: image.height } : undefined;
         context.diagnostics.record("warn", "discovery-fallback", error);
-        context.diagnostics.record("info", "source-image", { ...image });
-        downloadId = await saveExtensionUrl(downloads, image.url, undefined, context.signal);
+        context.diagnostics.record("info", "source-image", {
+          ...canvas,
+          ...(typeof file === "string" ? { url: file } : { bytes: file.size }),
+        });
+        downloadId = await saveExtensionImage(downloads, file, undefined, context.signal);
         context.view.outputKey = String(downloadId);
         context.view.discoveryFallback = error;
         return {
-          canvas: "width" in image ? { width: image.width, height: image.height } : undefined,
+          canvas,
           disposition: "browser-save-initiated",
         };
       },
@@ -231,7 +236,7 @@ const app = createBrowserApplication({
       async save(blob, width, height, signal, title) {
         const filename = suggestedNameFor(width, height, "png", title);
         if (!downloads) return manual.prepare(blob, filename, signal);
-        downloadId = await saveExtensionBlob(downloads, blob, filename, signal);
+        downloadId = await saveExtensionImage(downloads, blob, filename, signal);
         signal.throwIfAborted();
         context.view.outputKey = String(downloadId);
         context.diagnostics.record("info", "save-confirmed", {

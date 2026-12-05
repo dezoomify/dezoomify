@@ -1,3 +1,5 @@
+import { canvasToPngBlob, SOURCE_FETCH_BYTE_LIMIT } from "@dezoomify/browser-runtime";
+
 export interface LoadedImage {
   url: string;
   width: number;
@@ -59,25 +61,21 @@ export function findOriginalImage(viewerImages: LoadedImage[] = []) {
   }
 }
 
-/** Injected without module closures. Capture only an unambiguous visible canvas. */
-export async function captureCanvas(maxUrlLength: number) {
-  const documentUrl = location.href;
+/** Capture only an unambiguous visible canvas. */
+export async function captureCanvas(signal: AbortSignal) {
   const canvases = document.getElementsByTagName("canvas");
-  if (canvases.length > 64) return { documentUrl };
+  if (canvases.length > 64) return undefined;
   let canvas: HTMLCanvasElement | undefined;
   for (const candidate of canvases) {
     if (candidate.width < 512 || candidate.height < 512 || !visible(candidate)) continue;
-    if (canvas) return { documentUrl };
+    if (canvas) return undefined;
     canvas = candidate;
   }
-  if (!canvas || canvas.width * canvas.height > 16_000_000) return { documentUrl };
+  if (!canvas || canvas.width * canvas.height > 16_000_000) return undefined;
   const { width, height } = canvas;
-  const png = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
-  const prefix = "data:image/png;base64,";
-  if (!png?.size || prefix.length + 4 * Math.ceil(png.size / 3) > maxUrlLength)
-    return { documentUrl };
-  const url = prefix + new Uint8Array(await png.arrayBuffer()).toBase64();
-  return { documentUrl, image: { url, width, height } };
+  const blob = await canvasToPngBlob(canvas, signal);
+  if (!blob.size || blob.size > SOURCE_FETCH_BYTE_LIMIT) return undefined;
+  return { blob, width, height };
 
   function visible(candidate: HTMLCanvasElement) {
     if (!candidate.checkVisibility({ opacityProperty: true, visibilityProperty: true }))

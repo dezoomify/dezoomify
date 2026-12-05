@@ -750,6 +750,7 @@ test("single-image recovery validates viewer originals and rejects replaced fram
     { frameId: 8, documentUrl: viewerUrl, token: "viewer" },
   ];
   fake.setFrames(frames);
+  fake.setPortReply(() => undefined);
   const source = createSourceAccess(fake.api, { tabId: 9, documentUrl: SOURCE_URL });
   const signal = new AbortController().signal;
   try {

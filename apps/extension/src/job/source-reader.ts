@@ -1,4 +1,5 @@
 import type { WxtBrowser } from "wxt/browser";
+import { captureCanvas } from "./loaded-image.ts";
 import { fetchSource, inspectSourceDocument } from "./source-operations.ts";
 import { type SourceMessage, sourcePortName } from "./source-protocol.ts";
 
@@ -20,7 +21,7 @@ export function installSourceReader(runtime: Runtime) {
 
 function serve(port: Port) {
   const documentUrl = location.href.split("#")[0];
-  const http = new Map<number, AbortController>();
+  const reads = new Map<number, AbortController>();
   const viewers = new Map<string, { port: MessagePort; url: string; openId: number }>();
   const viewerReads = new Map<number, string>();
   let closed = false;
@@ -28,8 +29,8 @@ function serve(port: Port) {
   const close = () => {
     if (closed) return;
     closed = true;
-    for (const controller of http.values()) controller.abort();
-    http.clear();
+    for (const controller of reads.values()) controller.abort();
+    reads.clear();
     for (const id of viewers.keys()) closeViewer(id);
   };
   function live() {
@@ -49,6 +50,15 @@ function serve(port: Port) {
     } catch {
       disconnect();
     }
+  }
+  function read(id: number, run: (signal: AbortSignal) => Promise<unknown>) {
+    const controller = new AbortController();
+    reads.set(id, controller);
+    const finish = (result: unknown) => {
+      reads.delete(id);
+      reply(id, result);
+    };
+    void run(controller.signal).then(finish, () => finish(undefined));
   }
   function closeViewer(viewerId: string) {
     const viewer = viewers.get(viewerId);
@@ -106,7 +116,7 @@ function serve(port: Port) {
     if (!live()) return;
     const { id } = message;
     if (message.type === "cancel") {
-      http.get(id)?.abort();
+      reads.get(id)?.abort();
       const viewerId = viewerReads.get(id);
       if (viewerId && viewers.get(viewerId)?.openId === id) closeViewer(viewerId);
       viewerReads.delete(id);
@@ -114,15 +124,12 @@ function serve(port: Port) {
     }
     const { query } = message;
     switch (query.kind) {
-      case "http": {
-        const controller = new AbortController();
-        http.set(id, controller);
-        void fetchSource(query.request, controller.signal).then((result) => {
-          http.delete(id);
-          reply(id, result);
-        });
+      case "http":
+        read(id, (signal) => fetchSource(query.request, signal));
         break;
-      }
+      case "canvas":
+        read(id, captureCanvas);
+        break;
       case "open-viewer":
         openViewer(query.viewer, id);
         break;
