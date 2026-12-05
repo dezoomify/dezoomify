@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 
 // Synthetic JPEG BigTIFF with its tile indexes past the metadata body limit.
 // A full-file fetch is deliberately refused: every product must use ranges.
+// NTJ's ZIF endpoint (issue #1469) serves partial responses without Content-Range.
 const tiles = ["0-0", "1-0", "0-1", "1-1"].map((name) =>
   readFileSync(new URL(`../../tiles/${name}.jpg`, import.meta.url)),
 );
@@ -69,7 +70,6 @@ export function serve(request) {
     headers: {
       "content-type": "image/tiff",
       "accept-ranges": "bytes",
-      "content-range": `bytes ${start}-${end}/${bytes.length}`,
     },
   });
 }

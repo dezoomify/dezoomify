@@ -37,7 +37,7 @@ export function requestedByteRange(headers: ResourceRequest["headers"]): ByteRan
   return { start, end, length };
 }
 
-/** Validate headers before reading, including servers that ignore Range. */
+/** A missing Content-Range leaves the requested offset unverified. */
 export function validateByteRangeResponse(
   range: ByteRange,
   status: number,
@@ -45,17 +45,19 @@ export function validateByteRangeResponse(
   contentLength?: string | null,
 ): void {
   if (status !== 206) throw invalid(`expected HTTP 206, received ${status}`);
-  const match = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(contentRange ?? "");
-  if (
-    !match ||
-    Number(match[1]) !== range.start ||
-    Number(match[2]) !== range.end ||
-    !Number.isSafeInteger(Number(match[3])) ||
-    Number(match[3]) <= range.end
-  )
-    throw invalid(
-      `Content-Range does not match bytes=${range.start}-${range.end}: ${(contentRange ?? "missing").slice(0, 256)}`,
-    );
+  if (contentRange !== null && contentRange !== undefined) {
+    const match = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(contentRange);
+    if (
+      !match ||
+      Number(match[1]) !== range.start ||
+      Number(match[2]) !== range.end ||
+      !Number.isSafeInteger(Number(match[3])) ||
+      Number(match[3]) <= range.end
+    )
+      throw invalid(
+        `Content-Range does not match bytes=${range.start}-${range.end}: ${contentRange.slice(0, 256)}`,
+      );
+  }
   if (
     contentLength !== undefined &&
     contentLength !== null &&

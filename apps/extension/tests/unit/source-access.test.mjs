@@ -867,8 +867,9 @@ test("source access validates partial response range headers and exact payload l
   };
   for (const [changes, error] of [
     [{}, undefined],
-    [{ contentRange: undefined }, "bad-url"],
-    [{ buffer: Uint8Array.of(1, 2, 3).buffer }, "bad-url"],
+    [{ contentRange: undefined }, undefined],
+    [{ contentRange: "bytes 0-3/100" }, "bad-url"],
+    [{ contentRange: undefined, buffer: Uint8Array.of(1, 2, 3).buffer }, "bad-url"],
   ]) {
     const fake = fakeBrowser(async () => snapshot());
     fake.setPortReply(() => ({ ...valid, ...changes }));

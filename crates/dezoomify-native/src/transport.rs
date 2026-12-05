@@ -441,16 +441,21 @@ impl ByteRange {
         headers: &reqwest::header::HeaderMap,
         uri: &str,
     ) -> Result<(), Error> {
-        let content_range = headers
-            .get(reqwest::header::CONTENT_RANGE)
-            .and_then(|value| value.to_str().ok())
-            .unwrap_or("");
-        let valid = status == 206
-            && headers
-                .get_all(reqwest::header::CONTENT_RANGE)
-                .iter()
-                .count()
-                == 1
+        if status != 206 {
+            return Err(range_response_error(
+                uri,
+                &format!(
+                    "expected HTTP 206 for bytes={}-{}; received HTTP {status}",
+                    self.start, self.end
+                ),
+            ));
+        }
+        let mut ranges = headers.get_all(reqwest::header::CONTENT_RANGE).iter();
+        let Some(content_range) = ranges.next() else {
+            return Ok(());
+        };
+        let content_range = content_range.to_str().unwrap_or("<invalid>");
+        let valid = ranges.next().is_none()
             && content_range
                 .strip_prefix("bytes ")
                 .and_then(|value| value.split_once('/'))
@@ -462,7 +467,12 @@ impl ByteRange {
         if !valid {
             return Err(range_response_error(
                 uri,
-                &format!("expected HTTP 206 and Content-Range for bytes={}-{}; received HTTP {status}, Content-Range: {}", self.start, self.end, content_range.chars().take(256).collect::<String>()),
+                &format!(
+                    "Content-Range does not match bytes={}-{}: {}",
+                    self.start,
+                    self.end,
+                    content_range.chars().take(256).collect::<String>()
+                ),
             ));
         }
         Ok(())
