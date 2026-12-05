@@ -1,7 +1,7 @@
 mod support;
 
 use dezoomify::{
-    core::{default_registry, discovery::DiscoveryInput},
+    core::{DiscoveredEntry, default_registry, discovery::DiscoveryInput},
     model::{
         DiscoveryInputKind, JobInput, Options, ProbeOutcome, ResourceInput, ResourceResponse, Size,
     },
@@ -117,6 +117,47 @@ fn pnav_offers_distinct_observed_images_from_the_record() {
             height: 512,
         })
     );
+}
+
+#[test]
+fn zoomify_cache_busters_leave_one_choice_per_descriptor() {
+    let base = "https://images.test/scan";
+    let descriptor = format!("{base}/ImageProperties.xml");
+    let edition = format!("{descriptor}?edition=2");
+    let observed = [
+        format!("{descriptor}?cache=1796507478914"),
+        format!("{base}/TileGroup0/1-0-0.jpg?bust=1796507479038"),
+        format!("{edition}&v=1796507479041"),
+        edition,
+    ];
+    let page = format!(r#"<script>Z.showImage("viewer", "{base}");</script>"#);
+    let inputs = std::iter::once(DiscoveryInput::with_contents(
+        "https://museum.test/chart",
+        page,
+    ))
+    .chain(
+        observed
+            .map(|uri| DiscoveryInput::new(uri).with_kind(DiscoveryInputKind::ObservedResource)),
+    )
+    .collect();
+    let (catalog, requests) =
+        support::discover_inputs(default_registry(), inputs, Default::default(), |uri| {
+            uri.starts_with(&descriptor).then(|| {
+                let xml =
+                    br#"<IMAGE_PROPERTIES WIDTH="256" HEIGHT="256" TILESIZE="256" NUMTILES="1"/>"#;
+                Ok((xml.to_vec(), None))
+            })
+        });
+    assert!(
+        requests
+            .iter()
+            .any(|request| request.uri.ends_with("?cache=1796507478914"))
+    );
+    let catalog = catalog.unwrap();
+    assert_eq!(catalog.len(), 2);
+    assert!(catalog.entries().iter().any(|entry| {
+        matches!(entry, DiscoveredEntry::Ready(image) if image.source_url.as_deref().is_some_and(|url| url.contains("?edition=2")))
+    }));
 }
 
 #[test]

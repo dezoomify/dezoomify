@@ -251,14 +251,18 @@ export const it = {
   "view.fail.rateDirect":
     "Il sito di origine sta limitando i download dalla tua connessione. Attendi qualche minuto prima di riprovare. L’applicazione desktop e l’estensione usano la stessa connessione e potrebbero non aiutare.",
   // Fetch-failure family (see failure.ts plainMessageFor).
-  "view.fail.httpNotFound": "Questa pagina non è stata trovata. Controlla l’indirizzo e riprova.",
+  "view.fail.httpNotFound":
+    "Non è stato possibile trovare una pagina o un file necessario per caricare questa immagine. Verifica se l’immagine si apre ancora sul sito di origine.",
+  "view.fail.tileNotFound":
+    "Non è stato possibile trovare un tassello di questa immagine. Verifica se l’immagine si apre ancora sul sito di origine.",
   "view.fail.httpRefused":
     "Il sito ha rifiutato di condividere questo file (HTTP {http}). Apri la pagina originale per verificare che tu abbia ancora accesso all’immagine, poi riprova.",
   "view.fail.httpRefusedProxy":
     "Il sito ha rifiutato di inviare questo file al server di Dezoomify (HTTP {http}). Prova l’estensione del browser o l’applicazione desktop per scaricarlo direttamente con la tua connessione internet.",
   "view.fail.httpSiteProblem":
-    "Il sito ha avuto un problema nell’aprire questa pagina. Riprova a breve.",
-  "view.fail.httpNotOpened": "Questa pagina non è stata aperta. Controlla l’indirizzo e riprova.",
+    "Un server ha restituito un errore durante il caricamento di questa immagine. Riprova tra poco.",
+  "view.fail.httpNotOpened":
+    "Una richiesta necessaria per caricare questa immagine non è riuscita. Verifica se l’immagine si apre ancora sul sito di origine.",
   "view.fail.policyBlocked":
     "Questo indirizzo non può essere aperto tramite il sito. {hint} L’estensione del browser o l’app desktop potrebbero comunque funzionare.",
   "view.fail.hintAddress": "Controlla l’indirizzo e riprova.",

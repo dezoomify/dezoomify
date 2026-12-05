@@ -198,6 +198,37 @@ pub(crate) fn viewer_descriptor_url(tile_prefix: &str) -> Option<String> {
         .then(|| format!("{tile_prefix}ImageProperties.xml"))
 }
 
+pub(crate) fn descriptor_choice_key(uri: &str) -> Cow<'_, str> {
+    let Ok(mut url) = Url::parse(uri) else {
+        return Cow::Borrowed(uri);
+    };
+    let Some(query) = url
+        .query()
+        .filter(|_| url.path().ends_with("/ImageProperties.xml"))
+    else {
+        return Cow::Borrowed(uri);
+    };
+    // Zoomify viewers append Unix milliseconds to defeat caching. Ignore plausible
+    // millisecond timestamps only when comparing choices; the fetch URL stays intact.
+    let remaining = query
+        .split('&')
+        .filter(|pair| {
+            !pair.split_once('=').is_some_and(|(_, value)| {
+                value.len() == 13
+                    && value
+                        .parse::<u64>()
+                        .is_ok_and(|value| (1_000_000_000_000..4_102_444_800_000).contains(&value))
+            })
+        })
+        .collect::<Vec<_>>()
+        .join("&");
+    if remaining == query {
+        return Cow::Borrowed(uri);
+    }
+    url.set_query((!remaining.is_empty()).then_some(&remaining));
+    Cow::Owned(url.into())
+}
+
 pub(crate) fn viewer_image(
     tile_prefix: &str,
     size: crate::model::Size,
@@ -873,6 +904,29 @@ mod tests {
 
     fn levels(url: &str, contents: &[u8]) -> Vec<ResolvedLevel> {
         ready_image(url, contents).levels
+    }
+
+    #[test]
+    fn zoomify_one_tile_overview_and_fractional_level_count_toward_tile_groups() {
+        let contents =
+            br#"<IMAGE_PROPERTIES WIDTH="16425" HEIGHT="12693" TILESIZE="256" NUMTILES="4388"/>"#;
+        let base = "https://charts.test/sample";
+        let image = ready_image(&format!("{base}/ImageProperties.xml"), contents);
+        assert!(image.warnings.is_empty());
+        assert_eq!(image.levels.len(), 8);
+
+        for (level, ordinal, path) in [
+            (0, 0, "TileGroup0/0-0-0.jpg"),
+            (1, 1, "TileGroup0/1-1-0.jpg"),
+            (7, 0, "TileGroup4/7-0-0.jpg"),
+            (7, 141, "TileGroup4/7-11-2.jpg"),
+            (7, 142, "TileGroup5/7-12-2.jpg"),
+        ] {
+            let TileSource::Grid(grid) = &image.levels[level].source else {
+                panic!("Zoomify levels must be grids");
+            };
+            assert_eq!(grid_tile_uri(grid, ordinal), format!("{base}/{path}"));
+        }
     }
 
     #[test]

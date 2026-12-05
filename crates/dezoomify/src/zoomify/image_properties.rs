@@ -74,37 +74,39 @@ impl ImageProperties {
         let mut tiles_before = Vec::new();
         let mut warnings = Vec::new();
         let full_resolution_only = self.is_full_resolution_only();
-        while u64::from(self.width) > u64::from(tile_size.x) * level_divisor
-            || u64::from(self.height) > u64::from(tile_size.y) * level_divisor
-        {
-            let tiles_x = u64::from(self.width).div_ceil(u64::from(tile_size.x) * level_divisor);
-            let tiles_y = u64::from(self.height).div_ceil(u64::from(tile_size.y) * level_divisor);
-            let tiles = tiles_x * tiles_y;
-            tiles_before.push(u32::try_from(tiles).unwrap_or(u32::MAX));
+        loop {
+            let size = Vec2d {
+                x: u32::try_from(u64::from(self.width).div_ceil(level_divisor))
+                    .expect("a divided u32 always fits in a u32"),
+                y: u32::try_from(u64::from(self.height).div_ceil(level_divisor))
+                    .expect("a divided u32 always fits in a u32"),
+            };
+            let tiles = size.ceil_div(tile_size).area();
+            tiles_before.push(tiles);
             level_tiles.push(ZoomLevelInfo {
-                size: Vec2d {
-                    x: u32::try_from(u64::from(self.width) / level_divisor)
-                        .expect("a divided u32 always fits in a u32"),
-                    y: u32::try_from(u64::from(self.height) / level_divisor)
-                        .expect("a divided u32 always fits in a u32"),
-                },
+                size,
                 tile_size,
                 tiles_before: 0, // Will be replaced in the end
             });
+            if size.x <= tile_size.x && size.y <= tile_size.y {
+                break;
+            }
             level_divisor *= 2;
         }
-        let computed_tile_count = tiles_before
-            .iter()
-            .map(|&count| u64::from(count))
-            .sum::<u64>();
-        if computed_tile_count != u64::from(self.num_tiles) {
+        let computed_tile_count = total_tiles(&tiles_before);
+        let declared_tile_count = u64::from(self.num_tiles);
+        // Keep accepting pyramids whose declared count omits the one-tile level.
+        if level_tiles.len() > 1 && computed_tile_count == declared_tile_count + 1 {
+            level_tiles.pop();
+            tiles_before.pop();
+        } else if computed_tile_count != declared_tile_count {
             level_tiles.clear();
             tiles_before.clear();
             let mut size = self.size();
             let mut divisor = 1_u64;
             loop {
                 let size_in_tiles = size.ceil_div(tile_size);
-                tiles_before.push(u32::try_from(size_in_tiles.area()).unwrap_or(u32::MAX));
+                tiles_before.push(size_in_tiles.area());
                 level_tiles.push(ZoomLevelInfo {
                     size,
                     tile_size,
@@ -130,11 +132,8 @@ impl ImageProperties {
                 };
             }
         }
-        let computed_tile_count = tiles_before
-            .iter()
-            .map(|&count| u64::from(count))
-            .sum::<u64>();
-        if computed_tile_count != u64::from(self.num_tiles) && !full_resolution_only {
+        let computed_tile_count = total_tiles(&tiles_before);
+        if computed_tile_count != declared_tile_count && !full_resolution_only {
             warnings.push(format!(
                 "Zoomify tile count mismatch: computed {computed_tile_count}, metadata declares {}",
                 self.num_tiles
@@ -145,10 +144,14 @@ impl ImageProperties {
         let levels_before = level_tiles.iter_mut().zip(tiles_before.iter().rev());
         for (level, &before) in levels_before {
             level.tiles_before = total_tiles_before;
-            total_tiles_before += u64::from(before);
+            total_tiles_before = total_tiles_before.saturating_add(before);
         }
         (level_tiles, warnings)
     }
+}
+
+fn total_tiles(counts: &[u64]) -> u64 {
+    counts.iter().copied().fold(0, u64::saturating_add)
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -220,7 +223,7 @@ fn fractional_dimensions_keep_the_next_level() {
         props.levels(),
         vec![
             ZoomLevelInfo {
-                size: Vec2d { x: 100, y: 256 },
+                size: Vec2d { x: 100, y: 257 },
                 tile_size,
                 tiles_before: 0,
             },

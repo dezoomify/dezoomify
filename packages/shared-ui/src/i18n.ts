@@ -334,13 +334,18 @@ const en = {
     "The source site is limiting downloads from your own connection. Wait a few minutes before trying again. Switching to the desktop app or extension uses the same connection and may not help.",
   // Fetch-failure family, rendered from typed facts and product context
   // at display time (see `plainMessageFor` in failure.ts).
-  "view.fail.httpNotFound": "This page could not be found. Check the address and try again.",
+  "view.fail.httpNotFound":
+    "A page or file needed to load this image could not be found. Check whether the image still opens on the source site.",
+  "view.fail.tileNotFound":
+    "A tile for this image could not be found. Check whether the image still opens on the source site.",
   "view.fail.httpRefused":
     "The site refused to share this file (HTTP {http}). Open the original page to check that you can still access the image, then try again.",
   "view.fail.httpRefusedProxy":
     "The site refused to send this file to Dezoomify’s server (HTTP {http}). Try the browser extension or desktop app to download directly using your own internet connection.",
-  "view.fail.httpSiteProblem": "The site had a problem opening this page. Try again shortly.",
-  "view.fail.httpNotOpened": "This page could not be opened. Check the address and try again.",
+  "view.fail.httpSiteProblem":
+    "A server returned an error while loading this image. Try again shortly.",
+  "view.fail.httpNotOpened":
+    "A request needed to load this image failed. Check whether the image still opens on the source site.",
   "view.fail.policyBlocked":
     "This address cannot be opened through the website. {hint} The browser extension or the desktop app may still work.",
   "view.fail.hintAddress": "Check the address and try again.",

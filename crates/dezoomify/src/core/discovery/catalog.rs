@@ -7,6 +7,7 @@ use crate::core::model::CatalogOrder;
 use crate::core::{DiscoveredEntry, ResolvedImage};
 use crate::model::CatalogEntry;
 use crate::viewer::ViewerObservation;
+use crate::zoomify::descriptor_choice_key;
 use std::{collections::BTreeMap, sync::Arc};
 
 #[derive(PartialEq, Eq)]
@@ -20,10 +21,12 @@ impl Choice {
     fn of(entry: &DiscoveredEntry, order: CatalogOrder, images: &DescriptorImages) -> Self {
         match entry {
             DiscoveredEntry::Deferred(link) if order != CatalogOrder::Declared => {
-                Self::Descriptor(link.uri.clone())
+                Self::Descriptor(descriptor_choice_key(&link.uri).into_owned())
             }
             DiscoveredEntry::Ready(image) => match (&image.source_url, &image.observation) {
-                (Some(url), _) if images.contains_key(url) => Self::Descriptor(url.clone()),
+                (Some(url), _) if images.contains_key(url) => {
+                    Self::Descriptor(descriptor_choice_key(url).into_owned())
+                }
                 (None, Some(viewer)) => Self::Unaddressed(viewer.clone()),
                 _ => Self::Presented(Box::new(entry.into())),
             },
@@ -34,7 +37,8 @@ impl Choice {
     fn covers(&self, other: &Self) -> bool {
         match (self, other) {
             (Self::Presented(choice), Self::Descriptor(uri)) => {
-                matches!(choice.as_ref(), CatalogEntry::ImageRequest(canvas) if canvas.uri == *uri)
+                matches!(choice.as_ref(), CatalogEntry::ImageRequest(canvas)
+                    if descriptor_choice_key(&canvas.uri) == uri.as_str())
             }
             _ => self == other,
         }

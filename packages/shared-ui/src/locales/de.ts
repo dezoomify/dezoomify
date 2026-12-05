@@ -254,15 +254,17 @@ export const de = {
     "Die Quellwebsite begrenzt Downloads von Ihrer eigenen Verbindung. Warten Sie einige Minuten und versuchen Sie es erneut. Desktop-App und Erweiterung nutzen dieselbe Verbindung und helfen möglicherweise nicht.",
   // Fetch-failure family (see failure.ts plainMessageFor).
   "view.fail.httpNotFound":
-    "Diese Seite wurde nicht gefunden. Prüfen Sie die Adresse und versuchen Sie es erneut.",
+    "Eine Seite oder Datei zum Laden dieses Bildes wurde nicht gefunden. Prüfen Sie, ob sich das Bild auf der Quellwebsite noch öffnen lässt.",
+  "view.fail.tileNotFound":
+    "Eine Kachel dieses Bildes wurde nicht gefunden. Prüfen Sie, ob sich das Bild auf der Quellwebsite noch öffnen lässt.",
   "view.fail.httpRefused":
     "Die Website hat die Freigabe dieser Datei verweigert (HTTP {http}). Öffnen Sie die ursprüngliche Seite, um zu prüfen, ob Sie noch auf das Bild zugreifen können, und versuchen Sie es erneut.",
   "view.fail.httpRefusedProxy":
     "Die Website hat sich geweigert, diese Datei an den Server von Dezoomify zu senden (HTTP {http}). Versuchen Sie es mit der Browser-Erweiterung oder Desktop-App, um sie direkt über Ihre eigene Internetverbindung herunterzuladen.",
   "view.fail.httpSiteProblem":
-    "Die Website hatte ein Problem beim Öffnen dieser Seite. Versuchen Sie es in Kürze erneut.",
+    "Beim Laden dieses Bildes hat ein Server einen Fehler gemeldet. Versuchen Sie es in Kürze erneut.",
   "view.fail.httpNotOpened":
-    "Diese Seite konnte nicht geöffnet werden. Prüfen Sie die Adresse und versuchen Sie es erneut.",
+    "Eine Anfrage zum Laden dieses Bildes ist fehlgeschlagen. Prüfen Sie, ob sich das Bild auf der Quellwebsite noch öffnen lässt.",
   "view.fail.policyBlocked":
     "Diese Adresse kann über die Website nicht geöffnet werden. {hint} Die Browser-Erweiterung oder die Desktop-App funktionieren möglicherweise trotzdem.",
   "view.fail.hintAddress": "Prüfen Sie die Adresse und versuchen Sie es erneut.",
