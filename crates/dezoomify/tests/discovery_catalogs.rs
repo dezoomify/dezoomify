@@ -126,9 +126,9 @@ fn zoomify_cache_busters_leave_one_choice_per_descriptor() {
     let edition = format!("{descriptor}?edition=2");
     let observed = [
         format!("{descriptor}?cache=1796507478914"),
-        format!("{base}/TileGroup0/1-0-0.jpg?bust=1796507479038"),
-        format!("{edition}&v=1796507479041"),
-        edition,
+        format!("{base}/TileGroup0/1-0-0.jpg?noCacheSfx=1796507479038"),
+        format!("{edition}&noCacheSfx=refresh-1796507479"),
+        format!("{edition}&noCacheSfx=refresh-1796507480"),
     ];
     let page = format!(r#"<script>Z.showImage("viewer", "{base}");</script>"#);
     let inputs = std::iter::once(DiscoveryInput::with_contents(
@@ -148,11 +148,16 @@ fn zoomify_cache_busters_leave_one_choice_per_descriptor() {
                 Ok((xml.to_vec(), None))
             })
         });
-    assert!(
-        requests
-            .iter()
-            .any(|request| request.uri.ends_with("?cache=1796507478914"))
-    );
+    let reads: Vec<_> = requests
+        .iter()
+        .filter(|request| request.uri.starts_with(&descriptor))
+        .collect();
+    assert_eq!(reads.len(), 2);
+    assert!(reads.iter().any(|request| {
+        request
+            .uri
+            .starts_with(&format!("{edition}&noCacheSfx=refresh-"))
+    }));
     let catalog = catalog.unwrap();
     assert_eq!(catalog.len(), 2);
     assert!(catalog.entries().iter().any(|entry| {

@@ -1198,6 +1198,7 @@ mod descriptors;
 mod reference_index;
 mod references;
 mod search;
+mod url_aliases;
 pub use search::discover;
 pub(crate) use search::discover_target;
 

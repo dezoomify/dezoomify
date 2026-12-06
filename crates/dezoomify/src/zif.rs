@@ -175,5 +175,7 @@ fn image_plan(uri: &str, image: zif_tiff::Image) -> Result<ParsedResource, Disco
             },
         )?);
     }
-    Ok(ParsedResource::Image(ImagePlan::new(None, levels)))
+    ImagePlan::new(None, levels)
+        .compile(SPEC.name())
+        .map(ParsedResource::Complete)
 }

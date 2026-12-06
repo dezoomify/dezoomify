@@ -2,7 +2,7 @@ mod support;
 
 use dezoomify::core::discovery::DiscoveryInput;
 use dezoomify::core::{DiscoveredEntry, DiscoveryCatalog, DiscoveryError, Grid, TileSource};
-use dezoomify::model::{ResourceRead, ResourceResponse};
+use dezoomify::model::{DiscoveryInputKind, Error, ResourceRead, ResourceResponse};
 use std::cell::RefCell;
 use zif_tiff::{Codec, ColorModel, LevelConfig, WriteBatch, Writer};
 
@@ -43,6 +43,23 @@ fn pyramid(dimensions: &[(u64, u64)]) -> Vec<u8> {
     bytes
 }
 
+fn range_response(bytes: &[u8], range: &str, final_uri: Option<&str>) -> ResourceRead {
+    let (start, end) = range
+        .strip_prefix("bytes=")
+        .unwrap()
+        .split_once('-')
+        .unwrap();
+    let start = start.parse::<usize>().unwrap();
+    let end = end.parse::<usize>().unwrap();
+    assert!(end - start < 1024 * 1024);
+    ResourceRead::Response {
+        response: ResourceResponse {
+            bytes: bytes[start..=end].to_vec(),
+            final_uri: final_uri.map(str::to_owned),
+        },
+    }
+}
+
 fn discover(bytes: &[u8], redirected: bool) -> Result<DiscoveryCatalog, DiscoveryError> {
     let requests = RefCell::new(Vec::new());
     let source = "https://test/image.ZIF?token=exact%2Fvalue";
@@ -61,25 +78,12 @@ fn discover(bytes: &[u8], redirected: bool) -> Result<DiscoveryCatalog, Discover
                         source
                     }
                 );
-                let range = request
-                    .header("range")
-                    .unwrap()
-                    .strip_prefix("bytes=")
-                    .unwrap();
-                let (start, end) = range.split_once('-').unwrap();
-                let start = start.parse::<usize>().unwrap();
-                let end = end.parse::<usize>().unwrap();
-                assert!(end - start < 1024 * 1024);
-                assert!(end < bytes.len());
-                let body = bytes[start..=end].to_vec();
-                async move {
-                    Ok(ResourceRead::Response {
-                        response: ResourceResponse {
-                            bytes: body,
-                            final_uri: redirected.then(|| final_uri.to_string()),
-                        },
-                    })
-                }
+                let response = range_response(
+                    bytes,
+                    request.header("range").unwrap(),
+                    redirected.then_some(final_uri),
+                );
+                async move { Ok(response) }
             },
             support::parse_html,
             |_| async { Ok(Vec::new()) },
@@ -146,6 +150,45 @@ fn direct_ranges_preserve_queries_redirects_and_every_tile() {
             );
         }
     }
+}
+
+#[test]
+fn cache_busted_observations_share_one_zif_image() {
+    let bytes = pyramid(&[(33, 35), (16, 17), (8, 8)]);
+    let source = "https://test/image.zif";
+    let inputs = std::iter::once(DiscoveryInput::with_contents(
+        "https://test/viewer",
+        format!(r#"<script>Z.showImage("viewer", "{source}");</script>"#),
+    ))
+    .chain((0..32).map(|index| {
+        let separator = if index % 2 == 0 { "" } else { "=" };
+        DiscoveryInput::new(format!("{source}?t{separator}1796561961353n{index}"))
+            .with_kind(DiscoveryInputKind::ObservedResource)
+    }))
+    .collect();
+    let requests = RefCell::new(std::collections::BTreeSet::new());
+    let catalog = futures::executor::block_on(dezoomify::core::default_registry().discover(
+        inputs,
+        Default::default(),
+        |request, _| {
+            let response = if let Some(range) = request.header("range") {
+                assert!(request.uri.starts_with(source));
+                assert!(
+                    requests.borrow_mut().insert(range.to_owned()),
+                    "range fetched twice"
+                );
+                Ok(range_response(&bytes, range, None))
+            } else {
+                Err(Error::BadUrl("expected a ZIF byte range".into()))
+            };
+            async move { response }
+        },
+        support::parse_html,
+        |_| async { Ok(Vec::new()) },
+    ))
+    .unwrap();
+    assert!(requests.into_inner().len() > 3);
+    assert_eq!(grids(&catalog).len(), 3);
 }
 
 #[test]

@@ -152,6 +152,18 @@ impl Search {
         specs: &[FormatSpec],
         refresh: bool,
     ) -> Result<bool, DiscoveryError> {
+        self.descriptors
+            .aliases
+            .observe(inputs.iter().filter_map(|input| {
+                let DiscoveryInput::Resource(input) = input else {
+                    return None;
+                };
+                (input.kind == DiscoveryInputKind::ObservedResource
+                    && specs
+                        .iter()
+                        .any(|spec| spec.url_specificity(&input.url).is_some()))
+                .then_some(input.url.as_str())
+            }));
         // Input order breaks ties between peers; explicit sources precede
         // passive roots at the same specificity.
         inputs.sort_by_cached_key(|input| {
@@ -173,7 +185,14 @@ impl Search {
         let mut observed = false;
         for input in inputs {
             match input {
-                DiscoveryInput::Resource(input) => {
+                DiscoveryInput::Resource(mut input) => {
+                    if input.kind == DiscoveryInputKind::ObservedResource
+                        && input.contents.is_none()
+                    {
+                        let mut request = Request::new(input.url);
+                        self.resolve_alias(&mut request, &mut None, specs);
+                        input.url = request.uri;
+                    }
                     let specificity = input_specificity(&input);
                     self.root(
                         input,
@@ -284,7 +303,7 @@ impl Search {
     }
 
     /// Advance every decoder that can run without a resource read.
-    fn advance(&mut self) -> Result<(), DiscoveryError> {
+    fn advance(&mut self, specs: &[FormatSpec]) -> Result<(), DiscoveryError> {
         while let Some(mut branch) = self.ready.pop() {
             let result = branch.prepare(|request| {
                 let supplied = self
@@ -297,7 +316,8 @@ impl Search {
                 )
             });
             match result {
-                Ok(Some((request, decoder, canonical))) => {
+                Ok(Some((mut request, decoder, canonical))) => {
+                    self.resolve_alias(&mut request, &mut branch.canonical_uri, specs);
                     if branch.history.iter().any(|read| read.request == request) {
                         self.rejected(
                             branch.spec,
@@ -337,6 +357,28 @@ impl Search {
             }
         }
         Ok(())
+    }
+
+    fn resolve_alias(
+        &mut self,
+        request: &mut Request,
+        canonical_uri: &mut Option<String>,
+        specs: &[FormatSpec],
+    ) {
+        if self
+            .resources
+            .get(request)
+            .is_none_or(|entry| entry.supplied.is_none())
+            && specs
+                .iter()
+                .any(|spec| spec.url_specificity(&request.uri).is_some())
+            && let Some(original) = self.descriptors.aliases.request_url(&request.uri)
+        {
+            if canonical_uri.as_deref() == Some(request.uri.as_str()) {
+                *canonical_uri = Some(original.to_owned());
+            }
+            request.uri = original.to_owned();
+        }
     }
 
     fn accept(&mut self, branch: Branch) -> Result<(), DiscoveryError> {
@@ -605,7 +647,7 @@ impl Search {
         PFut: std::future::Future<Output = Result<HtmlDocument, Error>>,
     {
         loop {
-            self.advance()?;
+            self.advance(specs)?;
             self.reuse_descriptors();
             let Some(request) = self.next(true) else {
                 return Ok(());
