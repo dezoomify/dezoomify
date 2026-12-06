@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import { createServer } from "node:http";
 import test from "node:test";
+import { fetchSource } from "../../src/job/source-operations.ts";
 import { createExtensionFetcher } from "../../src/runtime/fetch.ts";
 
 let origin;
@@ -13,6 +14,10 @@ const server = createServer((request, response) => {
     return response.writeHead(200, { "content-type": "image/png" }).write("first chunk");
   if (request.url === "/api/proxy-images/tiles.yaml")
     return response.writeHead(200, { "content-type": "application/yaml" }).end("width: 512\n");
+  if (request.url === "/challenge")
+    return response
+      .writeHead(202, { "content-type": "text/html", "x-amzn-waf-action": "challenge" })
+      .end();
   response.writeHead(Number(request.url.slice(1)) || 200, {
     "content-type": "image/png",
     "retry-after": "3",
@@ -64,6 +69,20 @@ test("HTTP refusals and throttles retain status without becoming permission requ
       return true;
     });
   }
+});
+
+test("both extension fetch paths report browser challenges instead of returning tile bytes", async () => {
+  const request = resource("/challenge");
+  const source = await fetchSource(
+    { url: request.uri, headers: [], deadlineAt: Date.now() + 5000 },
+    signal(),
+  );
+  assert.equal(source.ok, false);
+  assert.equal(source.error.kind, "http-error");
+  assert.equal(source.error.status, 202);
+  await assert.rejects(fetcher().fetchResource(request, signal()), source.error);
+  const accepted = await fetcher().fetchResource(resource("/202"), signal());
+  assert.equal(new TextDecoder().decode(accepted.bytes), "image bytes");
 });
 
 test("missing grants and forbidden URLs do not perform network requests", async () => {

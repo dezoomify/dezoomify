@@ -261,6 +261,8 @@ export const it = {
     "Il sito ha rifiutato di inviare questo file al server di Dezoomify (HTTP {http}). Prova l’estensione del browser o l’applicazione desktop per scaricarlo direttamente con la tua connessione internet.",
   "view.fail.httpSiteProblem":
     "Un server ha restituito un errore durante il caricamento di questa immagine. Riprova tra poco.",
+  "view.fail.browserChallenge":
+    "Il sito richiede una verifica del browser. Apri la pagina originale, completa la verifica se richiesta e riprova.",
   "view.fail.httpNotOpened":
     "Una richiesta necessaria per caricare questa immagine non è riuscita. Verifica se l’immagine si apre ancora sul sito di origine.",
   "view.fail.policyBlocked":

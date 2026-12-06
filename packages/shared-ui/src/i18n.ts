@@ -344,6 +344,8 @@ const en = {
     "The site refused to send this file to Dezoomify’s server (HTTP {http}). Try the browser extension or desktop app to download directly using your own internet connection.",
   "view.fail.httpSiteProblem":
     "A server returned an error while loading this image. Try again shortly.",
+  "view.fail.browserChallenge":
+    "The site requires a browser check. Open the source page, complete the check if prompted, then try again.",
   "view.fail.httpNotOpened":
     "A request needed to load this image failed. Check whether the image still opens on the source site.",
   "view.fail.policyBlocked":

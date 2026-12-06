@@ -377,6 +377,9 @@ function httpMessage(
   transport: string,
   product: ViewContext["product"],
 ): string | undefined {
+  // The extension only reports an HTTP 202 as an error after detecting a browser challenge.
+  if (status === 202 && transport === "browser-session" && product === "extension")
+    return t("view.fail.browserChallenge");
   if (status === 429) return t(rateKey(transport));
   if (status === 401 || status === 403 || status === 406) {
     const key =

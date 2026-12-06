@@ -35,6 +35,17 @@ type FetchDeps = {
   clearTimeoutFn?: typeof clearTimeout;
 };
 
+export function browserChallengeError(response: Response, request: string): HttpError | undefined {
+  if (response.status !== 202 || response.headers.get("x-amzn-waf-action") !== "challenge")
+    return undefined;
+  return new HttpError({
+    status: response.status,
+    request,
+    transport: "browser-session",
+    detail: "x-amzn-waf-action: challenge",
+  });
+}
+
 export function transportError(
   kind: "bad-url" | "cancelled" | "network-failure" | "timeout" | "source-lost",
   detail: string,
@@ -110,6 +121,8 @@ export function createExtensionFetcher(deps: FetchDeps) {
         signal: controller.signal,
         headers: forwardCoreHeaders(request.headers),
       });
+      const challenge = browserChallengeError(response, request.uri);
+      if (challenge) throw challenge;
       return await readExtensionResponse(
         response,
         request,

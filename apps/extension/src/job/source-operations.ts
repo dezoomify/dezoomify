@@ -9,6 +9,7 @@ import {
   SOURCE_FETCH_BYTE_LIMIT,
 } from "@dezoomify/browser-runtime";
 import type { Error as JobError } from "@dezoomify/wasm-bindings";
+import { browserChallengeError } from "../runtime/fetch.ts";
 
 export type SourceRequest = {
   url: string;
@@ -144,6 +145,8 @@ export async function fetchSource(
       headers,
       signal: requestSignal,
     });
+    const challenge = browserChallengeError(response, request.url);
+    if (challenge) return fail(challenge.toJSON());
     if (!response.ok) return await httpFailure(response);
     return await readSourceResponse(response);
   } catch (error) {
