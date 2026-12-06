@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import test from "node:test";
 import { errorPayload, HttpError } from "@dezoomify/browser-runtime";
-import { findOriginalImage } from "../../src/job/loaded-image.ts";
 import { createSourceAccess } from "../../src/job/source-access.ts";
 import { inspectSourceDocument } from "../../src/job/source-operations.ts";
 import { installSourceReader } from "../../src/job/source-reader.ts";
@@ -738,11 +737,6 @@ test("single-image recovery validates viewer originals and rejects replaced fram
             ? [image, { ...image, width: -1 }, { ...image, url: "javascript:bad" }]
             : [],
       };
-    if (injection.func === findOriginalImage) {
-      const images = injection.args[0];
-      assert.ok(images.length <= 1);
-      return { documentUrl, image: images[0] };
-    }
     return snapshot(documentUrl);
   });
   const frames = [
@@ -750,6 +744,9 @@ test("single-image recovery validates viewer originals and rejects replaced fram
     { frameId: 8, documentUrl: viewerUrl, token: "viewer" },
   ];
   fake.setFrames(frames);
+  fake.setPortReply(({ query }) =>
+    query?.kind === "original-image" ? { image: query.viewerImages[0] } : undefined,
+  );
   const source = createSourceAccess(fake.api, { tabId: 9, documentUrl: SOURCE_URL });
   const signal = new AbortController().signal;
   try {
@@ -763,9 +760,13 @@ test("single-image recovery validates viewer originals and rejects replaced fram
       },
     });
     await observe("forbidden", signal);
-    assert.deepEqual(await source.originalImage(signal), image);
+    assert.deepEqual(await source.fallbackImage(signal), {
+      kind: "original",
+      url: image.url,
+      size: { width: image.width, height: image.height },
+    });
     fake.setFrames([frames[0], { ...frames[1], token: "replacement" }]);
-    assert.equal(await source.originalImage(signal), undefined);
+    assert.equal(await source.fallbackImage(signal), undefined);
   } finally {
     source.dispose();
   }
