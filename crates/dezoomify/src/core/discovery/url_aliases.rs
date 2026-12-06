@@ -3,6 +3,8 @@ use std::{
     collections::{BTreeMap, BTreeSet},
 };
 
+use crate::core::uri::parse_uri;
+
 #[derive(Default)]
 pub(super) struct UrlAliases {
     time_keys: BTreeSet<String>,
@@ -48,44 +50,39 @@ impl UrlAliases {
     }
 }
 
-/// Keep unrecognized query pairs, including their spelling and order.
+/// Filter the comparison key. Requests retain the original URI.
 pub(super) fn cache_key(uri: &str, include_time: bool) -> Cow<'_, str> {
-    if !(uri.starts_with("https://") || uri.starts_with("http://")) {
-        return Cow::Borrowed(uri);
-    }
-    let address = uri.split_once('#').map_or(uri, |(address, _)| address);
-    let Some((path, query)) = address.split_once('?') else {
+    let Ok(url) = parse_uri(uri) else {
         return Cow::Borrowed(uri);
     };
-    let remaining: Vec<_> = query
-        .split('&')
-        .filter(|pair| {
-            let Some((name, value)) = url::form_urlencoded::parse(pair.as_bytes()).next() else {
-                return true;
-            };
-            // Some viewers append a bare query token, such as ?t1796561961353n19.
-            let (name, value) = if pair.contains('=') {
-                (name.as_ref(), value.as_ref())
-            } else if let Some(start) = name.find(|ch: char| ch.is_ascii_digit()) {
-                name.split_at(start)
-            } else {
-                return true;
-            };
-            let name = name.to_ascii_lowercase();
-            !(has_timestamp(value) && (name.contains("cache") || (include_time && name == "t")))
-        })
-        .collect();
-    let remaining = remaining.join("&");
-    if remaining == query {
+    if !matches!(url.scheme(), "http" | "https") || url.query().is_none() {
         return Cow::Borrowed(uri);
     }
-    let mut key = path.to_owned();
-    if !remaining.is_empty() {
-        key.push('?');
-        key.push_str(&remaining);
+    let mut pairs: Vec<_> = url.query_pairs().collect();
+    if pairs.is_empty() {
+        return Cow::Borrowed(uri);
     }
-    key.push_str(&uri[address.len()..]);
-    Cow::Owned(key)
+    pairs.retain(|(name, value)| !is_cache_buster(name, value, include_time));
+    let mut key = url.clone();
+    key.set_query(None);
+    if !pairs.is_empty() {
+        key.query_pairs_mut().extend_pairs(pairs);
+    }
+    if key.as_str() == uri {
+        Cow::Borrowed(uri)
+    } else {
+        Cow::Owned(key.into())
+    }
+}
+
+fn is_cache_buster(name: &str, value: &str, include_time: bool) -> bool {
+    // The URL parser exposes a bare token, such as ?t1796561961353n19, as a name with an empty value.
+    let (name, value) = match (value.is_empty(), name.find(|ch: char| ch.is_ascii_digit())) {
+        (true, Some(start)) => name.split_at(start),
+        _ => (name, value),
+    };
+    let name = name.to_ascii_lowercase();
+    (name.contains("cache") || (include_time && name == "t")) && has_timestamp(value)
 }
 
 fn has_timestamp(value: &str) -> bool {
