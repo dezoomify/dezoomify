@@ -1,7 +1,8 @@
-use std::{env, path::Path, process::Command};
+use std::{env, path::PathBuf, process::Command};
 
 fn main() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let crate_dir = env::var_os("CARGO_MANIFEST_DIR").expect("Cargo sets CARGO_MANIFEST_DIR");
+    let root = PathBuf::from(crate_dir).join("../..");
     for input in [
         "build.rs",
         "viewer",
@@ -15,7 +16,8 @@ fn main() {
         let manifest = root.join("node_modules").join(package).join("package.json");
         assert!(
             manifest.is_file(),
-            "workspace dependency `{package}` is missing; run `pnpm install --frozen-lockfile` from the repository root"
+            "workspace dependency `{package}` is missing at {}; run `pnpm install --frozen-lockfile` from the repository root",
+            manifest.display()
         );
     }
     let status = Command::new("node")
