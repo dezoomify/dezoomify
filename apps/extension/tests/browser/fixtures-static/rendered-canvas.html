@@ -3,12 +3,23 @@
   <head><meta charset="utf-8"><title>Rendered canvas</title></head>
   <body>
     <canvas width="800" height="600" style="width: 100px; height: 75px"></canvas>
-    <canvas id="artwork" width="2000" height="1000" style="width: 100px; height: 50px"></canvas>
+    <canvas id="artwork" width="4100" height="4000" style="width: 100px; height: 98px"></canvas>
     <script>
       const canvas = document.getElementById('artwork');
       const context = canvas.getContext('2d');
       context.fillStyle = '#1b629a';
       context.fillRect(0, 0, canvas.width, canvas.height);
+      // Give the PNG enough detail to exceed 8 MiB while keeping a known center pixel.
+      const detail = context.createImageData(canvas.width, 1024);
+      const pixels = new Uint32Array(detail.data.buffer);
+      let value = 1;
+      for (let i = 0; i < pixels.length; i++) {
+        value ^= value << 13;
+        value ^= value >>> 17;
+        value ^= value << 5;
+        pixels[i] = value | 0xff000000;
+      }
+      context.putImageData(detail, 0, 0);
     </script>
   </body>
 </html>

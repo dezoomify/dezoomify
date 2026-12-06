@@ -1,4 +1,4 @@
-import { canvasToPngBlob, SOURCE_FETCH_BYTE_LIMIT } from "@dezoomify/browser-runtime";
+import { canvasToPngBlob } from "@dezoomify/browser-runtime";
 
 export interface LoadedImage {
   url: string;
@@ -66,21 +66,16 @@ function isLargeImage(width: number, height: number) {
 
 /** Capture only an unambiguous visible canvas. */
 export async function captureCanvas(signal: AbortSignal) {
-  const canvases = document.getElementsByTagName("canvas");
-  if (canvases.length > 64) return undefined;
   let canvas: HTMLCanvasElement | undefined;
-  for (const candidate of canvases) {
+  for (const candidate of document.getElementsByTagName("canvas")) {
     if (!isLargeImage(candidate.width, candidate.height) || !visible(candidate)) continue;
     if (canvas) return undefined;
     canvas = candidate;
   }
   if (!canvas) return undefined;
   const { width, height } = canvas;
-  // Bound the raster size before asking the browser to encode it.
-  if (width * height > 16_000_000) return undefined;
   const blob = await canvasToPngBlob(canvas, signal);
-  if (!blob.size || blob.size > SOURCE_FETCH_BYTE_LIMIT) return undefined;
-  return { blob, width, height };
+  if (blob.size) return { blob, width, height };
 
   function visible(candidate: HTMLCanvasElement) {
     if (!candidate.checkVisibility({ opacityProperty: true, visibilityProperty: true }))

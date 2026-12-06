@@ -928,12 +928,7 @@ export function createSourceAccess(
     const result = await channel.read({ kind: "canvas" }, signal);
     if (!isRecord(result) || !hasImageSize(result)) return undefined;
     const { blob, width, height } = result;
-    if (
-      blob instanceof Blob &&
-      blob.type === "image/png" &&
-      blob.size > 0 &&
-      blob.size <= SOURCE_FETCH_BYTE_LIMIT
-    )
+    if (blob instanceof Blob && blob.type === "image/png" && blob.size > 0)
       return { kind: "canvas" as const, blob, size: { width, height } };
   }
 

@@ -830,9 +830,10 @@ for (const [browser, run, scenario] of [
       assert.equal(inventory.length, 8, "only the page loads its unrelated scripts");
       assert.equal(new Set(inventory.map((event) => event.url)).size, 8);
       const canvas = scenario === "loaded-image-canvas";
-      if (!canvas)
+      if (canvas) assert.ok(bytes.length > 8 * 1024 * 1024);
+      else
         assert.deepEqual(bytes, readFileSync(path.join(fixtureWork, "static", "loaded-image.png")));
-      const [width, height] = canvas ? [2000, 1000] : [1800, 1200];
+      const [width, height] = canvas ? [4100, 4000] : [1800, 1200];
       const pixels = decodePngPixels(bytes);
       assert.deepEqual([pixels.width, pixels.height], [width, height]);
       assert.deepEqual(pixelAt(pixels, width / 2, height / 2), [27, 98, 154, 255]);
