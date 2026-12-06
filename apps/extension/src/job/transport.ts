@@ -87,7 +87,10 @@ export function createResourceFetcher(deps: {
       });
     if (
       signal.aborted ||
-      (isJobError(error) && (error.kind === "http-error" || error.kind === "timeout"))
+      (isJobError(error) &&
+        (error.kind === "http-error" ||
+          error.kind === "browser-challenge" ||
+          error.kind === "timeout"))
     )
       throw error;
     deps.diagnostics?.record("warn", "source-fetch-fallback", {

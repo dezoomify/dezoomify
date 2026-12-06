@@ -35,6 +35,29 @@ type FetchDeps = {
   clearTimeoutFn?: typeof clearTimeout;
 };
 
+const CHALLENGE_HEADERS: ReadonlyArray<readonly [string, readonly string[]]> = [
+  ["x-amzn-waf-action", ["challenge", "captcha"]],
+  ["cf-mitigated", ["challenge"]],
+  ["x-vercel-mitigated", ["challenge"]],
+  // Slider and device checks, including invisible mode. DataDome also sends this header on hard blocks.
+  ["x-dd-b", ["1", "3", "259"]],
+];
+
+export function browserChallengeError(response: Response, request: string) {
+  for (const [name, challengeValues] of CHALLENGE_HEADERS) {
+    const value = response.headers.get(name);
+    if (value && challengeValues.includes(value)) {
+      return new DezoomifyError({
+        kind: "browser-challenge",
+        status: response.status,
+        request,
+        transport: "browser-session",
+        detail: `${name}: ${value}`,
+      });
+    }
+  }
+}
+
 export function transportError(
   kind: "bad-url" | "cancelled" | "network-failure" | "timeout" | "source-lost",
   detail: string,
@@ -110,6 +133,8 @@ export function createExtensionFetcher(deps: FetchDeps) {
         signal: controller.signal,
         headers: forwardCoreHeaders(request.headers),
       });
+      const challenge = browserChallengeError(response, request.uri);
+      if (challenge) throw challenge;
       return await readExtensionResponse(
         response,
         request,

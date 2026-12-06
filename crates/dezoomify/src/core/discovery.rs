@@ -1018,6 +1018,9 @@ fn observed_cause(
     match cause {
         Error::HttpError {
             status, transport, ..
+        }
+        | Error::BrowserChallenge {
+            status, transport, ..
         } => (cause.kind(), Some(*status), Some(*transport), None),
         Error::PolicyDenied {
             blocked_reason,

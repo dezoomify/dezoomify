@@ -263,6 +263,8 @@ export const de = {
     "Die Website hat sich geweigert, diese Datei an den Server von Dezoomify zu senden (HTTP {http}). Versuchen Sie es mit der Browser-Erweiterung oder Desktop-App, um sie direkt über Ihre eigene Internetverbindung herunterzuladen.",
   "view.fail.httpSiteProblem":
     "Beim Laden dieses Bildes hat ein Server einen Fehler gemeldet. Versuchen Sie es in Kürze erneut.",
+  "view.fail.browserChallenge":
+    "Die Website verlangt eine Browserprüfung. Öffnen Sie die Originalseite, führen Sie die Prüfung durch, falls Sie dazu aufgefordert werden, und versuchen Sie es erneut.",
   "view.fail.httpNotOpened":
     "Eine Anfrage zum Laden dieses Bildes ist fehlgeschlagen. Prüfen Sie, ob sich das Bild auf der Quellwebsite noch öffnen lässt.",
   "view.fail.policyBlocked":

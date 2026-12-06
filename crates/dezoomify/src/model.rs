@@ -981,6 +981,13 @@ pub enum Error {
         #[serde(flatten)]
         failure: Failure,
     },
+    #[error("the site requires a browser check (HTTP {status})")]
+    BrowserChallenge {
+        status: u16,
+        transport: ErrorTransport,
+        #[serde(flatten)]
+        failure: Failure,
+    },
     #[error(
         "request to {} was rate limited",
         .failure.request.as_deref().unwrap_or("<unknown address>")
@@ -1227,6 +1234,7 @@ impl Error {
     pub const fn kind(&self) -> &'static str {
         match self {
             Self::HttpError { .. } => "http-error",
+            Self::BrowserChallenge { .. } => "browser-challenge",
             Self::RateLimited { .. } => "rate-limited",
             Self::Timeout { .. } => "timeout",
             Self::NetworkFailure { .. } => "network-failure",
@@ -1960,6 +1968,16 @@ mod tests {
         // The browser's canvas refusal settles the job typed at once; it is
         // never one tile's failure.
         assert!(Error::PlanInvalid(Failure::default()).is_output());
+    }
+
+    #[test]
+    fn a_browser_challenge_on_http_429_is_non_retryable() {
+        let error = Error::BrowserChallenge {
+            status: 429,
+            transport: ErrorTransport::BrowserSession,
+            failure: Failure::default(),
+        };
+        assert!(!error.retryable());
     }
 
     #[test]

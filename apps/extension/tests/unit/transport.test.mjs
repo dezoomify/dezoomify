@@ -121,6 +121,12 @@ test("definitive HTTP refusals do not retry and grouped diagnostics stay bounded
   assert.equal(report.failures[0].last.fields.url, "https://source.test/1035.jpg");
 });
 
+test("a browser challenge is returned without requesting the same tile from the extension tab", async () => {
+  const challenge = { kind: "browser-challenge", status: 403, transport: "browser-session" };
+  const h = setup({ sourceFailure: challenge });
+  await assert.rejects(h.fetch({ ...request, purpose: "tile" }, signal, "allowed"), challenge);
+});
+
 test("a source deadline does not start an unbounded second route", async () => {
   const h = setup({
     sourceFailure: {
