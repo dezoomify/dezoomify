@@ -7,6 +7,15 @@ import { createExtensionFetcher } from "../../src/runtime/fetch.ts";
 
 let origin;
 const requests = [];
+const challenges = {
+  "/aws-challenge": [202, { "x-amzn-waf-action": "challenge" }],
+  "/aws-captcha": [405, { "x-amzn-waf-action": "captcha" }],
+  "/cloudflare-challenge": [403, { "cf-mitigated": "challenge" }],
+  "/vercel-challenge": [429, { "x-vercel-mitigated": "challenge" }],
+  "/datadome-slider": [403, { "x-dd-b": "1" }],
+  "/datadome-device-check": [403, { "x-dd-b": "3" }],
+  "/datadome-invisible-check": [403, { "x-dd-b": "259" }],
+};
 const server = createServer((request, response) => {
   requests.push(request);
   if (request.url === "/redirect") return response.writeHead(302, { location: "/image" }).end();
@@ -14,10 +23,12 @@ const server = createServer((request, response) => {
     return response.writeHead(200, { "content-type": "image/png" }).write("first chunk");
   if (request.url === "/api/proxy-images/tiles.yaml")
     return response.writeHead(200, { "content-type": "application/yaml" }).end("width: 512\n");
-  if (request.url === "/challenge")
-    return response
-      .writeHead(202, { "content-type": "text/html", "x-amzn-waf-action": "challenge" })
-      .end();
+  if (Object.hasOwn(challenges, request.url)) {
+    const [status, headers] = challenges[request.url];
+    return response.writeHead(status, { ...headers, "content-type": "text/html" }).end();
+  }
+  if (request.url === "/datadome-hard-block")
+    return response.writeHead(403, { "x-dd-b": "2" }).end();
   response.writeHead(Number(request.url.slice(1)) || 200, {
     "content-type": "image/png",
     "retry-after": "3",
@@ -72,17 +83,26 @@ test("HTTP refusals and throttles retain status without becoming permission requ
 });
 
 test("both extension fetch paths report browser challenges instead of returning tile bytes", async () => {
-  const request = resource("/challenge");
-  const source = await fetchSource(
-    { url: request.uri, headers: [], deadlineAt: Date.now() + 5000 },
-    signal(),
-  );
-  assert.equal(source.ok, false);
-  assert.equal(source.error.kind, "http-error");
-  assert.equal(source.error.status, 202);
-  await assert.rejects(fetcher().fetchResource(request, signal()), source.error);
+  for (const [path, [status]] of Object.entries(challenges)) {
+    const request = resource(path);
+    const source = await fetchSource(
+      { url: request.uri, headers: [], deadlineAt: Date.now() + 5000 },
+      signal(),
+    );
+    assert.equal(source.ok, false, path);
+    assert.equal(source.error.kind, "browser-challenge", path);
+    assert.equal(source.error.status, status, path);
+    await assert.rejects(fetcher().fetchResource(request, signal()), source.error);
+  }
+});
+
+test("ordinary accepted responses and hard blocks keep their HTTP handling", async () => {
   const accepted = await fetcher().fetchResource(resource("/202"), signal());
   assert.equal(new TextDecoder().decode(accepted.bytes), "image bytes");
+  await assert.rejects(fetcher().fetchResource(resource("/datadome-hard-block"), signal()), {
+    kind: "http-error",
+    status: 403,
+  });
 });
 
 test("missing grants and forbidden URLs do not perform network requests", async () => {

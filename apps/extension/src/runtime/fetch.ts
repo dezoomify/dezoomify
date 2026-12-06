@@ -35,15 +35,27 @@ type FetchDeps = {
   clearTimeoutFn?: typeof clearTimeout;
 };
 
-export function browserChallengeError(response: Response, request: string): HttpError | undefined {
-  if (response.status !== 202 || response.headers.get("x-amzn-waf-action") !== "challenge")
-    return undefined;
-  return new HttpError({
-    status: response.status,
-    request,
-    transport: "browser-session",
-    detail: "x-amzn-waf-action: challenge",
-  });
+const CHALLENGE_HEADERS: ReadonlyArray<readonly [string, readonly string[]]> = [
+  ["x-amzn-waf-action", ["challenge", "captcha"]],
+  ["cf-mitigated", ["challenge"]],
+  ["x-vercel-mitigated", ["challenge"]],
+  // Slider and device checks, including invisible mode. DataDome also sends this header on hard blocks.
+  ["x-dd-b", ["1", "3", "259"]],
+];
+
+export function browserChallengeError(response: Response, request: string) {
+  for (const [name, challengeValues] of CHALLENGE_HEADERS) {
+    const value = response.headers.get(name);
+    if (value && challengeValues.includes(value)) {
+      return new DezoomifyError({
+        kind: "browser-challenge",
+        status: response.status,
+        request,
+        transport: "browser-session",
+        detail: `${name}: ${value}`,
+      });
+    }
+  }
 }
 
 export function transportError(

@@ -207,7 +207,7 @@ test("HTTP failure wording distinguishes missing tiles from other resources", ()
 });
 
 test("the extension tells users how to respond to a browser challenge", () => {
-  const challenge = { kind: "http-error", status: 202, transport: "browser-session" };
+  const challenge = { kind: "browser-challenge", status: 403, transport: "browser-session" };
   assert.match(
     plainMessageFor(challenge, "example.test", "extension"),
     /requires a browser check.*Open the source page.*try again/,

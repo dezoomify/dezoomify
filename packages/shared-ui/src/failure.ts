@@ -14,6 +14,7 @@ import type { ViewContext } from "./view-types.ts";
  */
 const COPY = {
   "http-error": "view.fail.httpNotOpened",
+  "browser-challenge": "view.fail.browserChallenge",
   "rate-limited": "view.fail.rateDirect",
   timeout: "desktop.transport.stalled",
   "network-failure": "desktop.transport.stalled",
@@ -162,6 +163,7 @@ function isJobErrorAt(value: unknown, depth: number): boolean {
   const transport = (field: unknown) => typeof field === "string" && TRANSPORTS.has(field);
   switch (kind) {
     case "http-error":
+    case "browser-challenge":
       return isFiniteNumber(record.status) && transport(record.transport);
     case "rate-limited":
     case "timeout":
@@ -245,7 +247,7 @@ export function isDiscoveryFailure(error: JobError): boolean {
 /** The observed HTTP status of a fetch failure, when there is one. */
 export function httpStatusOf(error: JobError): number | undefined {
   const cause = causeOf(error);
-  if (cause.kind === "http-error") return cause.status;
+  if (cause.kind === "http-error" || cause.kind === "browser-challenge") return cause.status;
   return undefined;
 }
 
@@ -377,9 +379,6 @@ function httpMessage(
   transport: string,
   product: ViewContext["product"],
 ): string | undefined {
-  // The extension only reports an HTTP 202 as an error after detecting a browser challenge.
-  if (status === 202 && transport === "browser-session" && product === "extension")
-    return t("view.fail.browserChallenge");
   if (status === 429) return t(rateKey(transport));
   if (status === 401 || status === 403 || status === 406) {
     const key =
