@@ -1,3 +1,4 @@
+use super::url_aliases::UrlAliases;
 use super::{DescriptorImages, DiscoveryCatalog, Request, Specificity};
 use crate::core::{DiscoveredEntry, ResolvedImage};
 use crate::model::Image;
@@ -12,6 +13,7 @@ pub(super) enum Declaration {
 #[derive(Default)]
 pub(super) struct Descriptors {
     pub images: DescriptorImages,
+    pub aliases: UrlAliases,
     declarations: BTreeMap<String, Declaration>,
 }
 

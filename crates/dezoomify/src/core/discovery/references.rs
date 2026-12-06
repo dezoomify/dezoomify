@@ -34,7 +34,9 @@ pub(super) fn collect(
             if let Some(filename) = filename {
                 uri = super::super::uri::append_path_component(&uri, filename);
             }
-            if uri != resource.final_uri() && seen.insert(uri.clone()) {
+            if uri != resource.final_uri()
+                && seen.insert(url_aliases::cache_key(&uri, false).into_owned())
+            {
                 urls.push(uri);
             }
         }

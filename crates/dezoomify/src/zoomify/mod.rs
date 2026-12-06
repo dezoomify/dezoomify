@@ -198,37 +198,6 @@ pub(crate) fn viewer_descriptor_url(tile_prefix: &str) -> Option<String> {
         .then(|| format!("{tile_prefix}ImageProperties.xml"))
 }
 
-pub(crate) fn descriptor_choice_key(uri: &str) -> Cow<'_, str> {
-    let Ok(mut url) = Url::parse(uri) else {
-        return Cow::Borrowed(uri);
-    };
-    let Some(query) = url
-        .query()
-        .filter(|_| url.path().ends_with("/ImageProperties.xml"))
-    else {
-        return Cow::Borrowed(uri);
-    };
-    // Zoomify viewers append Unix milliseconds to defeat caching. Ignore plausible
-    // millisecond timestamps only when comparing choices; the fetch URL stays intact.
-    let remaining = query
-        .split('&')
-        .filter(|pair| {
-            !pair.split_once('=').is_some_and(|(_, value)| {
-                value.len() == 13
-                    && value
-                        .parse::<u64>()
-                        .is_ok_and(|value| (1_000_000_000_000..4_102_444_800_000).contains(&value))
-            })
-        })
-        .collect::<Vec<_>>()
-        .join("&");
-    if remaining == query {
-        return Cow::Borrowed(uri);
-    }
-    url.set_query((!remaining.is_empty()).then_some(&remaining));
-    Cow::Owned(url.into())
-}
-
 pub(crate) fn viewer_image(
     tile_prefix: &str,
     size: crate::model::Size,

@@ -2,12 +2,12 @@
 //! are independent: a manifest can name the pages while a viewer supplies the pixels.
 
 use super::descriptors::Descriptors;
+use super::url_aliases::UrlAliases;
 use super::{DescriptorImages, DiscoveryCatalog, DiscoveryResult};
 use crate::core::model::CatalogOrder;
 use crate::core::{DiscoveredEntry, ResolvedImage};
 use crate::model::CatalogEntry;
 use crate::viewer::ViewerObservation;
-use crate::zoomify::descriptor_choice_key;
 use std::{collections::BTreeMap, sync::Arc};
 
 #[derive(PartialEq, Eq)]
@@ -18,14 +18,19 @@ enum Choice {
 }
 
 impl Choice {
-    fn of(entry: &DiscoveredEntry, order: CatalogOrder, images: &DescriptorImages) -> Self {
+    fn of(
+        entry: &DiscoveredEntry,
+        order: CatalogOrder,
+        images: &DescriptorImages,
+        aliases: &UrlAliases,
+    ) -> Self {
         match entry {
             DiscoveredEntry::Deferred(link) if order != CatalogOrder::Declared => {
-                Self::Descriptor(descriptor_choice_key(&link.uri).into_owned())
+                Self::Descriptor(aliases.key(&link.uri).into_owned())
             }
             DiscoveredEntry::Ready(image) => match (&image.source_url, &image.observation) {
                 (Some(url), _) if images.contains_key(url) => {
-                    Self::Descriptor(descriptor_choice_key(url).into_owned())
+                    Self::Descriptor(aliases.key(url).into_owned())
                 }
                 (None, Some(viewer)) => Self::Unaddressed(viewer.clone()),
                 _ => Self::Presented(Box::new(entry.into())),
@@ -34,11 +39,11 @@ impl Choice {
         }
     }
 
-    fn covers(&self, other: &Self) -> bool {
+    fn covers(&self, other: &Self, aliases: &UrlAliases) -> bool {
         match (self, other) {
             (Self::Presented(choice), Self::Descriptor(uri)) => {
                 matches!(choice.as_ref(), CatalogEntry::ImageRequest(canvas)
-                    if descriptor_choice_key(&canvas.uri) == uri.as_str())
+                    if aliases.key(&canvas.uri) == uri.as_str())
             }
             _ => self == other,
         }
@@ -64,10 +69,13 @@ impl DiscoveryCatalog {
                 let previous = seen.len();
                 let order = source.order;
                 for entry in source.into_entries() {
-                    let choice = Choice::of(&entry, order, &images);
+                    let choice = Choice::of(&entry, order, &images, &descriptors.aliases);
                     // Compare only with earlier catalogs. A book may use the same
                     // image for two different pages, even with identical labels.
-                    if !seen[..previous].iter().any(|old| old.covers(&choice)) {
+                    if !seen[..previous]
+                        .iter()
+                        .any(|old| old.covers(&choice, &descriptors.aliases))
+                    {
                         seen.push(choice);
                         result[position].push(bind(entry, &images));
                     }
