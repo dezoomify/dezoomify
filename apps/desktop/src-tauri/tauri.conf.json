@@ -11,9 +11,6 @@
       {
         "label": "main",
         "title": "Dezoomify",
-        "titleBarStyle": "Overlay",
-        "hiddenTitle": true,
-        "trafficLightPosition": { "x": 14, "y": 14 },
         "url": "index.html",
         "center": true,
         "width": 1100,

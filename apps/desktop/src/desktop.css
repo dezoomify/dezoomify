@@ -10,46 +10,6 @@ body {
   text-align: left;
 }
 
-.dz-desktop-toolbar {
-  --dz-toolbar-inset: var(--dz-page-gutter);
-  position: sticky;
-  inset-block-start: 0;
-  z-index: 50;
-  display: flex;
-  flex: 0 0 auto;
-  justify-content: flex-end;
-  align-items: center;
-  min-block-size: 40px;
-  padding-inline-end: var(--dz-toolbar-inset);
-  background: var(--dz-page-bg);
-}
-
-.dz-desktop-toolbar:has(#dz-window-title:not([hidden])) {
-  background: var(--dz-surface-gradient);
-  border-block-end: 1px solid var(--dz-divider);
-}
-
-#dz-window-title:not([hidden]) {
-  display: flex;
-  flex: 1;
-  align-self: stretch;
-  align-items: center;
-  min-inline-size: 0;
-  /* macOS draws the window controls over the webview at the leading edge. */
-  padding-left: 84px;
-  color: var(--dz-text-secondary);
-  font-size: 0.875rem;
-  font-weight: 600;
-  user-select: none;
-}
-
-#dz-window-title span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* The job and history views allocate the space below the toolbar. */
 #root.dz-main {
   flex: 1 0 auto;
   width: auto;
@@ -108,8 +68,11 @@ body {
 
 /* Compact desktop job options. The URL remains the only large field. */
 #dz-desktop-settings {
-  margin-top: 1.1rem;
   container: quick-settings / inline-size;
+}
+
+#dz-desktop-settings:has(.dz-quick-options:not([hidden])) {
+  margin-top: 1.1rem;
 }
 
 /* Keep open menus above the independently scrolling history. */
@@ -124,6 +87,10 @@ body {
   gap: 0.45rem;
   align-items: center;
   width: 100%;
+}
+
+#dz-desktop-settings .dz-quick-options[hidden] {
+  display: none;
 }
 
 #dz-desktop-settings .dz-quick-option {
@@ -406,7 +373,7 @@ body {
 }
 
 /* Catalogs and batches occupy the window; only their lists scroll. Keep the
- * toolbar, current image controls, and diagnostics outside the scrolling list. */
+ * current image controls and diagnostics outside the scrolling list. */
 body:has(.dz-image-picker, .dz-batch-results) {
   height: 100dvh;
   min-height: 0;

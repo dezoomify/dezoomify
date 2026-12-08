@@ -383,7 +383,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
-        .on_menu_event(crate::source_open::on_menu_event)
+        .on_menu_event(crate::app_menu::on_menu_event)
         .on_window_event(crate::source_open::on_window_event);
     // Test-only embedded WebDriver server for the real-window E2E. The plugin
     // starts its server unconditionally, so it is compiled in only for the
@@ -398,7 +398,7 @@ pub fn run() {
     builder
         .manage(Mutex::new(JobTable::new()))
         .setup(|app| {
-            crate::source_open::setup(app)?;
+            crate::app_menu::setup(app)?;
             app.manage(Arc::new(SavedOutputs::new(
                 app.path().app_data_dir()?.join("saved-outputs"),
             )));

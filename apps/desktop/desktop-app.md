@@ -53,10 +53,14 @@ It needs no installation. If FUSE is unavailable, run it from a terminal with
 `APPIMAGE_EXTRACT_AND_RUN=1 ./dezoomify-desktop.AppImage`.
 Linux releases are built on Ubuntu 24.04; older distributions may not run them.
 
-Choose **Help → Check for updates…** to check GitHub Releases. The app asks
-before downloading a signed update and restarting. Finish or cancel any
+The native **Help** menu has the user guide, frequently asked questions, and
+other Dezoomify links. Choose **Help → Check for updates…** to check GitHub Releases.
+The app asks before downloading a signed update and restarting. Finish or cancel any
 current save first. Linux and Windows may ask for administrator permission
 to install the update. Older versions without this menu need one manual upgrade.
+
+Open **Dezoomify → Settings…** on macOS or **File → Settings…** on Linux and
+Windows. Settings changes apply to future saves.
 
 ### Opening the macOS app
 

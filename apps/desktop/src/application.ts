@@ -50,6 +50,7 @@ import {
   inspectSavedOutput,
   invokeNative,
   type NativeInvocation,
+  onOpenSettings,
   onOpenSource,
   openBatchOutput,
   openExternalLink,
@@ -59,7 +60,7 @@ import {
 } from "./native.ts";
 import type { DesktopSettings } from "./settings.ts";
 import { defaultOutputDirectory, loadSettings, resetSettings, saveSettings } from "./settings.ts";
-import { DesktopSettingsView } from "./settingsView.tsx";
+import { DesktopSettingsView, type SettingsPanel } from "./settingsView.tsx";
 
 const nativeCapabilities = {
   invokeNative,
@@ -70,6 +71,7 @@ const nativeCapabilities = {
   openBatchOutput,
   readNativeDiagnostics,
   validateSettings,
+  onOpenSettings,
   onOpenSource,
 };
 
@@ -125,6 +127,7 @@ export function createDesktopApplication(
     openBatchOutput,
     readNativeDiagnostics,
     validateSettings,
+    onOpenSettings,
     onOpenSource,
   } = { ...nativeCapabilities, ...capabilities };
   let disposed = false;
@@ -188,6 +191,7 @@ export function createDesktopApplication(
   let desktopSettings: DesktopSettings = loadSettings();
 
   let settingsError: string | null = null;
+  let settingsPanel: SettingsPanel | null = null;
 
   function isTerminalNow(): boolean {
     return currentAttempt.localFailure !== null || currentAttempt.settled;
@@ -784,6 +788,27 @@ export function createDesktopApplication(
     };
   }
 
+  function settingsContent(showQuickOptions: boolean) {
+    if (!showQuickOptions && !settingsPanel) return {};
+    const view = createElement(DesktopSettingsView, {
+      settings: desktopSettings,
+      error: settingsError,
+      panel: settingsPanel,
+      showQuickOptions,
+      onChange: (settings: DesktopSettings) => {
+        desktopSettings = settings;
+        void runPersistSettingsFromPanel();
+      },
+      onPanelChange: (panel: SettingsPanel | null) => {
+        if (settingsPanel === panel) return;
+        settingsPanel = panel;
+        update();
+      },
+      onReset: runResetDesktopSettings,
+    });
+    return showQuickOptions ? { idleBeforeHistory: view } : { overlay: view };
+  }
+
   function desktopContent(attempt: DesktopAttempt, presentation: Presentation) {
     const batch = attempt.batch
       ? createElement(BatchResults, {
@@ -810,19 +835,7 @@ export function createDesktopApplication(
             }),
           }
         : {}),
-      ...(presentation.phase === "idle"
-        ? {
-            idleBeforeHistory: createElement(DesktopSettingsView, {
-              settings: desktopSettings,
-              error: settingsError,
-              onChange: (settings: DesktopSettings) => {
-                desktopSettings = settings;
-                void runPersistSettingsFromPanel();
-              },
-              onReset: runResetDesktopSettings,
-            }),
-          }
-        : {}),
+      ...settingsContent(presentation.phase === "idle" && !attempt.imageChoice),
     };
   }
 
@@ -861,21 +874,35 @@ export function createDesktopApplication(
   };
   root.ownerDocument.addEventListener("click", handleExternalNavigation, true);
   hostWindow?.addEventListener("focus", onFocus);
-  let stopOpeningSources: (() => void) | undefined;
-  void onOpenSource((source) => {
-    if (disposed || (currentAttempt.request && !currentAttempt.settled)) return;
-    startSource(source);
-  }).then(
-    (stop) => {
-      if (disposed) stop();
-      else stopOpeningSources = stop;
-    },
-    (error: unknown) => {
-      if (!disposed)
-        currentAttempt.diagnostics.record("error", "open-source-listener-failed", {
-          kind: isJobError(error) ? error.kind : "invoke-failed",
-        });
-    },
+  const stopMenuListeners: Array<() => void> = [];
+  function keepListener(subscription: Promise<() => void>, failureEvent: string) {
+    void subscription.then(
+      (stop) => {
+        if (disposed) stop();
+        else stopMenuListeners.push(stop);
+      },
+      (error: unknown) => {
+        if (!disposed)
+          currentAttempt.diagnostics.record("error", failureEvent, {
+            kind: isJobError(error) ? error.kind : "invoke-failed",
+          });
+      },
+    );
+  }
+  keepListener(
+    onOpenSource((source) => {
+      if (disposed || (currentAttempt.request && !currentAttempt.settled)) return;
+      startSource(source);
+    }),
+    "open-source-listener-failed",
+  );
+  keepListener(
+    onOpenSettings(() => {
+      if (disposed) return;
+      settingsPanel = {};
+      update();
+    }),
+    "open-settings-listener-failed",
   );
   update();
   void applyPlatformOutputDefault();
@@ -890,7 +917,7 @@ export function createDesktopApplication(
     async dispose(): Promise<void> {
       if (disposed) return;
       disposed = true;
-      stopOpeningSources?.();
+      for (const stop of stopMenuListeners) stop();
       const disposal = retireActiveJob();
       root.ownerDocument.removeEventListener("click", handleExternalNavigation, true);
       hostWindow?.removeEventListener("focus", onFocus);

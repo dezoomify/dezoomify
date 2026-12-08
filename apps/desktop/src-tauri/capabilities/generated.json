@@ -4,7 +4,6 @@
   "identifier": "generated",
   "permissions": [
     "core:default",
-    "core:window:allow-start-dragging",
     "dialog:allow-open",
     "opener:allow-open-url",
     "dezoomify:allow-answer-image",
@@ -71,6 +70,7 @@
     "eventChannels": [
       "dezoomify://batch",
       "dezoomify://image-choice",
+      "dezoomify://open-settings",
       "dezoomify://open-source",
       "dezoomify://progress",
       "dezoomify://registered",
