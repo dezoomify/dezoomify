@@ -68,6 +68,8 @@ fn certificate_failure_origin(error: &reqwest::Error) -> Option<String> {
 // the wrapped OS code is available in Debug, while Display may be localized.
 #[cfg(target_os = "macos")]
 fn is_certificate_failure(error: &native_tls::Error) -> bool {
+    use objc2_security as security;
+
     let debug = format!("{error:?}");
     let code = debug
         .strip_prefix("Error { code: ")
@@ -75,7 +77,22 @@ fn is_certificate_failure(error: &native_tls::Error) -> bool {
         .and_then(|value| value.parse::<i32>().ok());
     matches!(
         code,
-        Some(-9807 | -9808 | -9815..=-9812 | -9843 | -67602 | -67654 | -67820..=-67818 | -67843)
+        Some(
+            security::errSSLXCertChainInvalid
+                | security::errSSLBadCert
+                | security::errSSLUnknownRootCert
+                | security::errSSLNoRootCert
+                | security::errSSLCertExpired
+                | security::errSSLCertNotYetValid
+                | security::errSSLHostNameMismatch
+                | security::errSecHostNameMismatch
+                | security::errSecTrustSettingDeny
+                | security::errSecCertificateExpired
+                | security::errSecCertificateNotValidYet
+                | security::errSecCertificateRevoked
+                | security::errSecNotTrusted
+                | security::errSecCertificateValidityPeriodTooLong
+        )
     )
 }
 

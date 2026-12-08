@@ -34,6 +34,9 @@ pdf-writer = { package = "generic-pdf-writer", version = "0.15.0", default-featu
 [target.'cfg(any(target_os = "linux", target_os = "macos"))'.dependencies]
 rustix = { version = "1", features = ["fs"] }
 
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-security = { version = "0.3", default-features = false, features = ["SecBase"] }
+
 [dev-dependencies]
 tokio.workspace = true
 dezoomify-fixture-server = { path = "../fixture-server" }
