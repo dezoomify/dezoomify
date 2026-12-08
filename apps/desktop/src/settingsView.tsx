@@ -136,9 +136,11 @@ function QuickChoice({
         }
       }}
     >
-      <summary className="dz-btn-ghost dz-quick-trigger" aria-label={`${label}: ${selected.label}`}>
+      <summary className="dz-control-group-action" aria-label={`${label}: ${selected.label}`}>
         <span className="dz-choice-selected">{selected.label}</span>
-        <span aria-hidden="true">▾</span>
+        <span className="dz-control-group-caret" aria-hidden="true">
+          ▾
+        </span>
       </summary>
       <fieldset className="dz-menu dz-quick-menu" aria-label={label}>
         {children}
@@ -146,7 +148,7 @@ function QuickChoice({
           <button
             key={choice.value}
             type="button"
-            className="dz-btn-ghost dz-menu-action dz-quick-menu-action"
+            className="dz-menu-action"
             disabled={choice.disabled}
             aria-pressed={value === choice.value}
             onClick={(event) => {
@@ -279,7 +281,7 @@ export function DesktopSettingsView({ settings, error, onChange, onReset }: Prop
         >
           <button
             type="button"
-            className="dz-btn-ghost dz-quick-trigger dz-quick-button"
+            className="dz-control-group-action dz-quick-button"
             title={settings.output_dir ?? t("desktop.quick.chooseFolder")}
             onClick={() => void chooseDirectory("output_dir")}
           >

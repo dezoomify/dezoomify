@@ -92,7 +92,6 @@ body {
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   position: relative;
-  padding: 0 var(--dz-control-inset);
   font-size: 0.75rem;
   font-weight: 500;
 }
@@ -107,18 +106,6 @@ body {
 
 #dz-desktop-settings .dz-quick-choice {
   min-width: 0;
-}
-
-#dz-desktop-settings .dz-quick-trigger {
-  display: flex;
-  justify-content: space-between;
-  inline-size: 100%;
-  min-inline-size: 0;
-  padding-inline: var(--dz-space-2);
-}
-
-#dz-desktop-settings .dz-quick-trigger::-webkit-details-marker {
-  display: none;
 }
 
 #dz-desktop-settings .dz-quick-button {
@@ -144,9 +131,6 @@ body {
 #dz-desktop-settings .dz-quick-option:nth-child(n + 3) .dz-quick-menu {
   left: auto;
   right: 0;
-}
-#dz-desktop-settings .dz-quick-menu-action {
-  justify-content: space-between;
 }
 #dz-desktop-settings .dz-choice-hint {
   color: var(--dz-text-muted);

@@ -27,7 +27,7 @@
   outline-offset: 2px;
 }
 
-:is(.dz-btn-tactile, .dz-btn-secondary, .dz-btn-ghost) {
+:is(.dz-btn-tactile, .dz-btn-secondary, .dz-btn-ghost, .dz-control-group-action, .dz-menu-action) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -46,12 +46,18 @@
   overflow-wrap: anywhere;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-}
 
-:is(.dz-btn-tactile, .dz-btn-secondary, .dz-btn-ghost) > svg {
-  inline-size: var(--dz-icon-size);
-  block-size: var(--dz-icon-size);
-  flex: none;
+  > svg {
+    inline-size: var(--dz-icon-size);
+    block-size: var(--dz-icon-size);
+    flex: none;
+  }
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: default;
+    box-shadow: none;
+  }
 }
 
 .dz-btn-tactile {
@@ -72,14 +78,20 @@
   background: var(--dz-btn-secondary-hover-bg);
 }
 
-.dz-btn-ghost:is(:hover, :active, [aria-pressed="true"]):not(:disabled),
-.dz-btn-ghost[popovertarget]:has(+ :popover-open) {
-  background: var(--dz-ghost-hover-bg, var(--dz-hover-tint));
-  color: var(--dz-text-primary);
-}
+.dz-btn-ghost {
+  &:is(:hover, :active):not(:disabled),
+  &[popovertarget]:has(+ :popover-open) {
+    color: var(--dz-text-primary);
+  }
 
-.dz-btn-ghost--flush {
-  --dz-ghost-hover-bg: transparent;
+  &:hover:not(:disabled, .dz-btn-ghost--flush) {
+    background: var(--dz-subtle-tint);
+  }
+
+  &:active:not(:disabled, .dz-btn-ghost--flush),
+  &[popovertarget]:has(+ :popover-open) {
+    background: var(--dz-hover-tint);
+  }
 }
 
 .dz-btn-tactile:is(:hover, :active):not(:disabled) {
@@ -93,12 +105,6 @@
 
 :is(.dz-btn-tactile, .dz-btn-secondary):active:not(:disabled) {
   box-shadow: var(--dz-recess-shadow);
-}
-
-:is(.dz-btn-tactile, .dz-btn-secondary, .dz-btn-ghost):disabled {
-  opacity: 0.55;
-  cursor: default;
-  box-shadow: none;
 }
 
 .dz-btn-text {
@@ -146,6 +152,83 @@
 
 .dz-control-group--pill {
   border-radius: 100vmax;
+}
+
+.dz-control-group:has(> .dz-control-group-action, > details > .dz-control-group-action) {
+  padding-block: 0;
+}
+
+/* The end action paints across the group inset without clipping a dropdown or its focus. */
+.dz-control-group-action {
+  display: flex;
+  justify-content: space-between;
+  position: relative;
+  isolation: isolate;
+  inline-size: 100%;
+  min-inline-size: 0;
+  padding-inline: var(--dz-space-2);
+
+  &::-webkit-details-marker {
+    display: none;
+  }
+
+  &::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset-block: -1px;
+    inset-inline: -1px calc(-1px - var(--dz-control-inset));
+    border-start-end-radius: calc(var(--dz-control-group-radius) - 1px);
+    border-end-end-radius: calc(var(--dz-control-group-radius) - 1px);
+    pointer-events: none;
+  }
+
+  &:is(:hover, :active):where(:not(:disabled)),
+  &:focus-visible {
+    color: var(--dz-text-primary);
+  }
+
+  &:hover:where(:not(:disabled))::before {
+    background: var(--dz-subtle-tint);
+  }
+
+  &:focus-visible {
+    outline: 2px solid transparent;
+    outline-offset: -3px;
+  }
+
+  &:focus-visible::after {
+    content: "";
+    position: absolute;
+    inset-inline: var(--dz-space-2);
+    inset-block-end: 3px;
+    border-block-end: 2px solid var(--dz-link-color);
+    border-radius: 2px;
+    pointer-events: none;
+  }
+}
+
+.dz-control-group-action:active:where(:not(:disabled))::before,
+details[open] > .dz-control-group-action::before {
+  background: var(--dz-hover-tint);
+}
+
+details[open] > .dz-control-group-action {
+  color: var(--dz-text-primary);
+
+  > .dz-control-group-caret {
+    transform: rotate(180deg);
+  }
+}
+
+@media (forced-colors: active) {
+  .dz-control-group-action:focus-visible {
+    outline-color: Highlight;
+
+    &::after {
+      content: none;
+    }
+  }
 }
 
 .dz-field {
@@ -288,6 +371,37 @@ details[open] > .dz-disclosure::before,
   inline-size: 100%;
   justify-content: start;
   text-align: start;
+
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+
+  &[aria-pressed] {
+    position: relative;
+    justify-content: space-between;
+    padding-inline-start: calc(var(--dz-space-3) + var(--dz-space-4));
+  }
+
+  &[aria-pressed="true"] {
+    color: var(--dz-text-primary);
+
+    &::before {
+      content: "";
+      position: absolute;
+      inset-block-start: 50%;
+      inset-inline-start: var(--dz-space-3);
+      inline-size: 0.35rem;
+      block-size: 0.6rem;
+      border: solid currentColor;
+      border-width: 0 1.5px 1.5px 0;
+      transform: translateY(-60%) rotate(45deg);
+    }
+  }
+
+  &:is(:hover, :active):not(:disabled) {
+    background: var(--dz-subtle-tint);
+    color: var(--dz-text-primary);
+  }
 }
 
 .dz-dialog-surface {
