@@ -27,6 +27,7 @@ jobs:
         with:
           key: cli-release
           release: true
+      - run: cargo test -p dezoomify-native --test transport_regressions certificate_retry
       - name: Build and exercise the release archive
         shell: pwsh
         run: |
@@ -42,6 +43,17 @@ jobs:
           if (-not (Test-Path target/cli-smoke/LICENSE)) { throw 'license missing' }
           & target/cli-smoke/dezoomify-cli.exe --help
           if ($LASTEXITCODE -ne 0) { throw 'CLI failed' }
+  macos-native-tls:
+    if: github.event_name != 'schedule'
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-pnpm
+      - uses: ./.github/actions/setup-build
+        with:
+          key: native-tls
+      - run: cargo test -p dezoomify-native --test transport_regressions certificate_retry
   deterministic:
     # Keep the same lanes as `cargo xtask ci local`, with parallel feedback.
     name: deterministic (${{ matrix.lane-group }})

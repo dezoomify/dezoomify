@@ -1,12 +1,14 @@
 // Native transport tests need deliberately malformed HTTP and connection reuse.
 // Node owns sockets; the Rust test supplies response bytes over JSON-line stdio.
+import { readFileSync } from "node:fs";
 import net from "node:net";
 import readline from "node:readline";
+import tls from "node:tls";
 
 const sockets = new Map();
 let connection = 0;
 let request = 0;
-const server = net.createServer((socket) => {
+function serve(socket) {
   const id = ++connection;
   let buffer = Buffer.alloc(0);
   socket.on("error", () => {}); // Cancellation may close a pending response.
@@ -29,12 +31,22 @@ const server = net.createServer((socket) => {
   socket.on("close", () => {
     for (const [rid, pending] of sockets) if (pending === socket) sockets.delete(rid);
   });
-});
+}
 const host = process.argv[2] ?? "127.0.0.1";
 if (!/^127\.0\.0\.[12]$/.test(host)) throw new Error("loopback only");
+const https = process.argv[3] === "--tls";
+const server = https
+  ? tls.createServer(
+      {
+        key: readFileSync(new URL("./support/loopback-test.key", import.meta.url)),
+        cert: readFileSync(new URL("./support/loopback-test.crt", import.meta.url)),
+      },
+      serve,
+    )
+  : net.createServer(serve);
 server.listen(0, host, () =>
   process.stdout.write(
-    `${JSON.stringify({ origin: `http://${host}:${server.address().port}` })}\n`,
+    `${JSON.stringify({ origin: `${https ? "https" : "http"}://${host}:${server.address().port}` })}\n`,
   ),
 );
 readline

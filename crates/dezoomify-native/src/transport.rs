@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::error::Error as StdError;
 use std::time::{Duration, Instant};
 
 use crate::client::{build_request, rebuild_for_redirect, EffectiveRequest};
@@ -34,6 +35,8 @@ impl From<reqwest::Error> for TransportError {
                     }
                 } else if error.is_builder() {
                     Error::BadUrl(failure)
+                } else if let Some(origin) = certificate_failure_origin(&error) {
+                    Error::TlsCertificate { origin, failure }
                 } else {
                     Error::NetworkFailure {
                         transport: ErrorTransport::Native,
@@ -44,6 +47,56 @@ impl From<reqwest::Error> for TransportError {
             &error,
         )
     }
+}
+
+fn certificate_failure_origin(error: &reqwest::Error) -> Option<String> {
+    let url = error.url().filter(|url| url.scheme() == "https")?;
+    if !error.is_connect() {
+        return None;
+    }
+    let mut cause = error.source();
+    while let Some(error) = cause {
+        if let Some(tls) = error.downcast_ref::<native_tls::Error>() {
+            return is_certificate_failure(tls).then(|| url.origin().ascii_serialization());
+        }
+        cause = error.source();
+    }
+    None
+}
+
+// native-tls does not expose a verification error kind. On Apple and Windows
+// the wrapped OS code is available in Debug, while Display may be localized.
+#[cfg(target_os = "macos")]
+fn is_certificate_failure(error: &native_tls::Error) -> bool {
+    let debug = format!("{error:?}");
+    let code = debug
+        .strip_prefix("Error { code: ")
+        .and_then(|value| value.split([',', ' ']).next())
+        .and_then(|value| value.parse::<i32>().ok());
+    matches!(
+        code,
+        Some(-9807 | -9808 | -9812..=-9815 | -9843 | -67602 | -67654 | -67818..=-67820 | -67843)
+    )
+}
+
+#[cfg(windows)]
+fn is_certificate_failure(error: &native_tls::Error) -> bool {
+    let debug = format!("{error:?}");
+    let code = debug
+        .strip_prefix("Os { code: ")
+        .and_then(|value| value.split_once(','))
+        .and_then(|(value, _)| value.parse::<i32>().ok())
+        .map(|code| code as u32);
+    // CERT_E_* trust policy failures, plus Schannel's certificate errors.
+    matches!(
+        code,
+        Some(0x800B0101..=0x800B0114 | 0x80090322 | 0x80090325 | 0x80090327 | 0x80090328)
+    )
+}
+
+#[cfg(not(any(target_os = "macos", windows)))]
+fn is_certificate_failure(error: &native_tls::Error) -> bool {
+    error.to_string().contains(":certificate verify failed:")
 }
 
 impl From<url::ParseError> for TransportError {
@@ -147,26 +200,26 @@ impl NativeTransport {
         limits: &FetchLimits,
         runtime: std::sync::Arc<tokio::runtime::Runtime>,
     ) -> Result<Self, Error> {
-        let mut builder = reqwest::Client::builder()
+        let accept_invalid_certs = limits.tls.accept_invalid_certs;
+        let client = reqwest::Client::builder()
+            .tls_backend_native()
+            .tls_danger_accept_invalid_certs(accept_invalid_certs)
+            .tls_danger_accept_invalid_hostnames(accept_invalid_certs)
             .redirect(reqwest::redirect::Policy::none())
             .retry(reqwest::retry::never())
             .connect_timeout(limits.connect_timeout)
             .pool_idle_timeout(Some(POOL_IDLE_TIMEOUT))
-            .pool_max_idle_per_host(limits.max_idle_per_host.max(1));
-        if limits.tls.accept_invalid_certs {
-            builder = builder.tls_danger_accept_invalid_certs(true);
-        } else {
-            builder = builder.tls_backend_preconfigured(tls_config()?);
-        }
-        let client = builder.build().map_err(|e| {
-            Error::Internal(
-                format!(
-                    "transport client could not be built: {}",
-                    dezoomify::model::chain_text(&e)
+            .pool_max_idle_per_host(limits.max_idle_per_host.max(1))
+            .build()
+            .map_err(|e| {
+                Error::Internal(
+                    format!(
+                        "transport client could not be built: {}",
+                        dezoomify::model::chain_text(&e)
+                    )
+                    .into(),
                 )
-                .into(),
-            )
-        })?;
+            })?;
         Ok(Self {
             runtime,
             client,
@@ -291,24 +344,6 @@ impl NativeTransport {
     {
         self.runtime.block_on(future)
     }
-}
-
-/// Mozilla roots and an explicit provider: desktop plugins can enable another
-/// rustls provider, making automatic provider selection ambiguous.
-fn tls_config() -> Result<rustls::ClientConfig, Error> {
-    let mut roots = rustls::RootCertStore::empty();
-    roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
-    let builder = rustls::ClientConfig::builder_with_provider(std::sync::Arc::new(
-        rustls::crypto::aws_lc_rs::default_provider(),
-    ))
-    .with_safe_default_protocol_versions()
-    .map_err(|error| {
-        Error::Internal(format!("TLS protocols could not be configured: {error}").into())
-    })?;
-    let mut tls = builder.with_root_certificates(roots).with_no_client_auth();
-    // Reqwest leaves ALPN to the caller when given a preconfigured TLS client.
-    tls.alpn_protocols = vec![b"h2".to_vec(), b"http/1.1".to_vec()];
-    Ok(tls)
 }
 
 fn is_http_uri(uri: &str) -> bool {

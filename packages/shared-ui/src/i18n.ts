@@ -387,6 +387,10 @@ const en = {
   "desktop.plan.none":
     "This image has no usable size to save from {host}. Try a different image or a smaller Max width.",
   "desktop.transport.stalled": "Couldn’t reach {host}. Check your connection and try again.",
+  "desktop.transport.certificate": "Couldn’t verify the certificate for {origin}.",
+  "desktop.transport.certificateWarning":
+    "This retry skips certificate checks for every connection in the download. Someone could intercept the image or any credentials you send.",
+  "desktop.transport.certificateRetry": "Retry without certificate checks",
   "desktop.output.writeFail":
     "Could not write this image from {host}. Choose a different save destination and try again.",
   "desktop.job.cancelledMsg": "The image save was stopped. Any unfinished file was removed.",

@@ -27,8 +27,6 @@ workspace = true
 
 [dependencies]
 # Shared algorithm and native platform capabilities.
-# All pure Rust via dezoomify-native (reqwest/rustls/image/url/sha2); no webview
-# system packages, so the lean offline default still builds anywhere.
 dezoomify = { path = "../../../crates/dezoomify" }
 dezoomify-native = { path = "../../../crates/dezoomify-native" }
 # Lean offline shell: pure Rust only (no webview system packages).

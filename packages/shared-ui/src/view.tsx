@@ -765,6 +765,11 @@ function FailedView({
       : "./help/finding-the-image-address.html";
   const source = failureSource(ctx);
   const { onCopyText, onReset } = callbacks;
+  const cause = causeOf(error);
+  const retryWithoutCertificateChecks =
+    product === "desktop" && cause.kind === "tls-certificate"
+      ? callbacks.onRetryWithoutCertificateChecks
+      : undefined;
   return (
     <section
       id="dz-failure"
@@ -779,8 +784,11 @@ function FailedView({
               {t("view.fail.title")}
             </h2>
             <p id="dz-error-message">{plainMessageFor(error, hostFromUrl(source), ctx?.product)}</p>
+            {retryWithoutCertificateChecks && <p>{t("desktop.transport.certificateWarning")}</p>}
           </div>
-          <FailureActions {...{ error, callbacks, ctx, hostDocument, issueUrl }} />
+          <FailureActions
+            {...{ error, callbacks, ctx, hostDocument, issueUrl, retryWithoutCertificateChecks }}
+          />
         </div>
       </div>
       {source ? (
@@ -818,12 +826,14 @@ function FailureActions({
   ctx,
   hostDocument,
   issueUrl,
+  retryWithoutCertificateChecks,
 }: {
   error: JobError;
   callbacks: ViewCallbacks;
   ctx?: ViewContext;
   hostDocument: Document;
   issueUrl?: string;
+  retryWithoutCertificateChecks?: () => void;
 }) {
   const product = ctx?.product ?? "website";
   const cause = causeOf(error);
@@ -841,6 +851,14 @@ function FailureActions({
   const retry = canRetry(error) ? callbacks.onRetrySameUrl : undefined;
   return (
     <NoticeActions className="dz-outcome-actions dz-failure-actions">
+      {retryWithoutCertificateChecks && (
+        <NoticeAction
+          id="dz-btn-retry-without-certificate-checks"
+          onClick={retryWithoutCertificateChecks}
+        >
+          {t("desktop.transport.certificateRetry")}
+        </NoticeAction>
+      )}
       {retry && (
         <NoticeAction primary id="dz-btn-try-again" onClick={retry}>
           {t("view.fail.retry")}

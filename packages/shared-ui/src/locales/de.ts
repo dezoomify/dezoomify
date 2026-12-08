@@ -202,6 +202,10 @@ export const de = {
   "view.fail.helpTitle": "Hilfe bei der Bildsuche",
   "view.fail.reportBug": "Fehler auf GitHub melden",
   "view.fail.retry": "Erneut versuchen",
+  "desktop.transport.certificate": "Das Zertifikat für {origin} konnte nicht überprüft werden.",
+  "desktop.transport.certificateWarning":
+    "Bei diesem Versuch werden die Zertifikate aller Verbindungen für den Download ungeprüft akzeptiert. Jemand könnte das Bild oder gesendete Zugangsdaten abfangen.",
+  "desktop.transport.certificateRetry": "Ohne Zertifikatsprüfung erneut versuchen",
   "view.fail.canvasAllocation":
     "Dieses Bild ist zu groß für diesen Browser-Tab. Versuchen Sie es mit der Desktop-App, um ein größeres Bild zu speichern.",
   "view.fail.canvasContext":

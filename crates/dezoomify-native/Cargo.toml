@@ -14,11 +14,10 @@ dezoomify = { path = "../dezoomify" }
 serde.workspace = true
 serde_json.workspace = true
 base64.workspace = true
-rustls.workspace = true
-reqwest = { workspace = true, features = ["http2"] }
+reqwest = { workspace = true, features = ["http2", "native-tls"] }
+native-tls = "0.2"
 tokio = { workspace = true, features = ["sync", "time", "macros"] }
 tokio-util = { version = "0.7", features = ["rt"] }
-webpki-roots = "1"
 url.workspace = true
 sha2.workspace = true
 sysinfo.workspace = true

@@ -29,7 +29,7 @@ runs:
             sudo sed -i 's|http://azure.archive.ubuntu.com|https://archive.ubuntu.com|g' "$file"
           fi
         done
-        packages=()
+        packages=(libssl-dev pkg-config)
         if [ "$RELEASE" = true ] && [ "$RUNNER_ARCH" = X64 ]; then
           packages+=(nasm)
         fi

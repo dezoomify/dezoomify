@@ -1014,6 +1014,12 @@ pub enum Error {
         #[serde(flatten)]
         failure: Failure,
     },
+    #[error("the TLS certificate for {origin} could not be verified{}", .failure.suffix())]
+    TlsCertificate {
+        origin: String,
+        #[serde(flatten)]
+        failure: Failure,
+    },
     #[error("the request was blocked by policy: {}{}", .blocked_reason.as_str(), .failure.suffix())]
     PolicyDenied {
         blocked_reason: BlockedReason,
@@ -1238,6 +1244,7 @@ impl Error {
             Self::RateLimited { .. } => "rate-limited",
             Self::Timeout { .. } => "timeout",
             Self::NetworkFailure { .. } => "network-failure",
+            Self::TlsCertificate { .. } => "tls-certificate",
             Self::PolicyDenied { .. } => "policy-denied",
             Self::BadUrl { .. } => "bad-url",
             Self::BadRedirect { .. } => "bad-redirect",

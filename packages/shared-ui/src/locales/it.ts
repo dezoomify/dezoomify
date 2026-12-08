@@ -200,6 +200,10 @@ export const it = {
   "view.fail.helpTitle": "Aiuto per trovare un’immagine",
   "view.fail.reportBug": "Segnala un problema su GitHub",
   "view.fail.retry": "Riprova",
+  "desktop.transport.certificate": "Impossibile verificare il certificato di {origin}.",
+  "desktop.transport.certificateWarning":
+    "Questo tentativo non verifica i certificati di nessuna connessione usata per il download. Qualcuno potrebbe intercettare l’immagine o le credenziali che invii.",
+  "desktop.transport.certificateRetry": "Riprova senza verificare il certificato",
   "view.fail.canvasAllocation":
     "Questa immagine è troppo grande per questa scheda del browser. Prova l’applicazione desktop per salvare un’immagine più grande.",
   "view.fail.canvasContext":

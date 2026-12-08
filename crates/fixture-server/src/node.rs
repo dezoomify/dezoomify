@@ -88,8 +88,19 @@ impl NodeServer {
         host: &str,
         handler: impl Fn(RawRequest) -> RawResponse + Send + Sync + 'static,
     ) -> Self {
+        Self::raw_with_args(&[host.into()], handler)
+    }
+
+    pub fn raw_tls(handler: impl Fn(RawRequest) -> RawResponse + Send + Sync + 'static) -> Self {
+        Self::raw_with_args(&["127.0.0.1".into(), "--tls".into()], handler)
+    }
+
+    fn raw_with_args(
+        args: &[String],
+        handler: impl Fn(RawRequest) -> RawResponse + Send + Sync + 'static,
+    ) -> Self {
         let script = server_script().with_file_name("raw-server.mjs");
-        let mut server = Self::spawn(script, &[host.to_string()]);
+        let mut server = Self::spawn(script, args);
         let output = server.output.take().expect("server stdout");
         let input = Arc::clone(&server.input);
         let handler = Arc::new(handler);
