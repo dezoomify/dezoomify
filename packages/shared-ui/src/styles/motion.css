@@ -95,7 +95,7 @@
     transition: width var(--dz-motion-fast) var(--dz-motion-ease);
   }
 
-  :where(button, .dz-help-links a, .dz-history-row) {
+  :where(button, .dz-menu-action, .dz-history-row) {
     transition:
       background-color var(--dz-motion-fast) ease-out,
       border-color var(--dz-motion-fast) ease-out,
