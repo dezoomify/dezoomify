@@ -29,7 +29,7 @@ body {
   border-block-end: 1px solid var(--dz-divider);
 }
 
-#dz-window-title {
+#dz-window-title:not([hidden]) {
   display: flex;
   flex: 1;
   align-self: stretch;

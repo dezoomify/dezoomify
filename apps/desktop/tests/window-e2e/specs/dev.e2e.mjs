@@ -19,8 +19,8 @@ it("The development window focuses the image address field and lets users open H
   assert.equal(await title.isDisplayed(), process.platform === "darwin");
 
   await help.click();
-  const guide = await driver.findElement(By.css('header [popover] a[href="./help/"]'));
-  assert.equal(await guide.isDisplayed(), true);
+  const guide = () => driver.findElements(By.css('header :popover-open a[href="./help/"]'));
+  assert.equal((await guide()).length, 1);
   await help.click();
-  assert.equal(await guide.isDisplayed(), false);
+  assert.equal((await guide()).length, 0);
 });
