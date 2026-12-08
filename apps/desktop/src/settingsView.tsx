@@ -138,7 +138,9 @@ function QuickChoice({
     >
       <summary className="dz-btn-ghost dz-quick-trigger" aria-label={`${label}: ${selected.label}`}>
         <span className="dz-choice-selected">{selected.label}</span>
-        <span aria-hidden="true">▾</span>
+        <span className="dz-quick-caret" aria-hidden="true">
+          ▾
+        </span>
       </summary>
       <fieldset className="dz-menu dz-quick-menu" aria-label={label}>
         {children}

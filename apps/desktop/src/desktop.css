@@ -121,6 +121,65 @@ body {
   display: none;
 }
 
+#dz-desktop-settings .dz-quick-choice > .dz-quick-trigger {
+  --dz-ghost-hover-bg: transparent;
+  position: relative;
+  isolation: isolate;
+
+  &::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset-block: -1px;
+    inset-inline: -1px calc(-1px - var(--dz-control-inset));
+    border-start-end-radius: calc(var(--dz-control-group-radius) - 1px);
+    border-end-end-radius: calc(var(--dz-control-group-radius) - 1px);
+    pointer-events: none;
+  }
+
+  &:hover::before {
+    background: var(--dz-subtle-tint);
+  }
+
+  &:focus-visible {
+    color: var(--dz-text-primary);
+    outline: 2px solid transparent;
+    outline-offset: -3px;
+  }
+
+  &:focus-visible::after {
+    content: "";
+    position: absolute;
+    inset-inline: var(--dz-space-2);
+    inset-block-end: 3px;
+    border-block-end: 2px solid var(--dz-link-color);
+    border-radius: 2px;
+    pointer-events: none;
+  }
+}
+
+#dz-desktop-settings .dz-quick-choice[open] > .dz-quick-trigger {
+  color: var(--dz-text-primary);
+
+  &::before {
+    background: var(--dz-hover-tint);
+  }
+
+  > .dz-quick-caret {
+    transform: rotate(180deg);
+  }
+}
+
+@media (forced-colors: active) {
+  #dz-desktop-settings .dz-quick-choice > .dz-quick-trigger:focus-visible {
+    outline-color: Highlight;
+
+    &::after {
+      content: none;
+    }
+  }
+}
+
 #dz-desktop-settings .dz-quick-button {
   display: block;
   overflow: hidden;
@@ -146,7 +205,30 @@ body {
   right: 0;
 }
 #dz-desktop-settings .dz-quick-menu-action {
+  --dz-ghost-hover-bg: transparent;
+  position: relative;
   justify-content: space-between;
+  padding-inline-start: calc(var(--dz-space-3) + var(--dz-space-4));
+
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+
+  &:is(:hover, :active):not(:disabled) {
+    --dz-ghost-hover-bg: var(--dz-subtle-tint);
+  }
+
+  &[aria-pressed="true"]::before {
+    content: "";
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-start: var(--dz-space-3);
+    inline-size: 0.35rem;
+    block-size: 0.6rem;
+    border: solid currentColor;
+    border-width: 0 1.5px 1.5px 0;
+    transform: translateY(-60%) rotate(45deg);
+  }
 }
 #dz-desktop-settings .dz-choice-hint {
   color: var(--dz-text-muted);
