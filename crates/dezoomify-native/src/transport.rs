@@ -75,7 +75,7 @@ fn is_certificate_failure(error: &native_tls::Error) -> bool {
         .and_then(|value| value.parse::<i32>().ok());
     matches!(
         code,
-        Some(-9807 | -9808 | -9812..=-9815 | -9843 | -67602 | -67654 | -67818..=-67820 | -67843)
+        Some(-9807 | -9808 | -9815..=-9812 | -9843 | -67602 | -67654 | -67820..=-67818 | -67843)
     )
 }
 
