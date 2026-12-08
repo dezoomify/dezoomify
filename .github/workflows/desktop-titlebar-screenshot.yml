@@ -1,0 +1,65 @@
+name: macOS title bar screenshot
+on:
+  push:
+    branches: [desktop-titlebar-screenshot]
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: ./.github/actions/setup-pnpm
+        with:
+          install: true
+      - uses: ./.github/actions/setup-build
+        with:
+          key: window-e2e
+          desktop: true
+      - run: |
+          pnpm --filter ./apps/desktop build
+          cargo build --locked -p dezoomify-desktop --features testing-webdriver,tauri/custom-protocol --bin dezoomify-desktop
+      - name: Capture the Dezoomify window
+        run: |
+          cat >"$RUNNER_TEMP/window-id.swift" <<'SWIFT'
+          import AppKit
+          import CoreGraphics
+
+          let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+          for window in windows {
+              guard let pid = window[kCGWindowOwnerPID as String] as? Int32,
+                    NSRunningApplication(processIdentifier: pid)?.executableURL?.lastPathComponent == "dezoomify-desktop",
+                    window[kCGWindowLayer as String] as? Int == 0,
+                    let id = window[kCGWindowNumber as String] else { continue }
+              print(id)
+              exit(0)
+          }
+          exit(1)
+          SWIFT
+          swiftc "$RUNNER_TEMP/window-id.swift" -o "$RUNNER_TEMP/window-id"
+          export DEZOOMIFY_WINDOW_E2E_APP_BIN="$PWD/target/debug/dezoomify-desktop"
+          mkdir -p screenshots
+          node --input-type=module <<'JS'
+          import { execFileSync } from "node:child_process";
+          import { writeFileSync } from "node:fs";
+          import { it } from "node:test";
+          import { openDesktopWindow, waitForReadyWindow } from "./apps/desktop/tests/window-e2e/harness.mjs";
+
+          it("Capture the macOS title bar", async (test) => {
+            const { driver } = await openDesktopWindow(test);
+            await waitForReadyWindow(driver, (url) => url.protocol === "tauri:");
+            try {
+              const id = execFileSync(`${process.env.RUNNER_TEMP}/window-id`, { encoding: "utf8" }).trim();
+              execFileSync("screencapture", ["-x", "-o", `-l${id}`, "screenshots/dezoomify-macos.png"]);
+            } catch (error) {
+              test.diagnostic(`Native window capture failed: ${error.message}`);
+              writeFileSync("screenshots/dezoomify-macos-webview.png", await driver.takeScreenshot(), "base64");
+            }
+          });
+          JS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: macos-titlebar-screenshot
+          path: screenshots/
+          if-no-files-found: error
