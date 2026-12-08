@@ -1,6 +1,6 @@
 use std::sync::{Arc, Mutex};
 
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{window::Color, AppHandle, Emitter, Manager, State, Theme};
 
 use crate::commands;
 use crate::jobs::JobTable;
@@ -398,6 +398,17 @@ pub fn run() {
     builder
         .manage(Mutex::new(JobTable::new()))
         .setup(|app| {
+            if let Some(window) = app.get_webview_window("main") {
+                // Match the page palette before the webview can paint any HTML.
+                let background = match window.theme() {
+                    Ok(Theme::Dark) => Color(0x18, 0x16, 0x15, 0xff),
+                    _ => Color(0xf3, 0xeb, 0xe1, 0xff),
+                };
+                if let Err(error) = window.set_background_color(Some(background)) {
+                    eprintln!("could not set the desktop startup color: {error}");
+                }
+                focus_main_window(app.handle());
+            }
             crate::app_menu::setup(app)?;
             app.manage(Arc::new(SavedOutputs::new(
                 app.path().app_data_dir()?.join("saved-outputs"),

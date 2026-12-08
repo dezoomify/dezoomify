@@ -5,12 +5,30 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Dezoomify</title>
     <link rel="icon" type="image/png" href="./src-tauri/icons/128x128.png" />
-    <!-- Keep styles as document resources. Tauri's WebKit CSP permits these
-         reliably in development, unlike Vite's runtime-injected style tags. -->
-    <link rel="stylesheet" href="/src/theme.css" />
-    <link rel="stylesheet" href="/src/desktop.css" />
+    <style>
+      html {
+        color-scheme: light dark;
+        background-color: #f3ebe1;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        html {
+          background-color: #181615;
+        }
+      }
+
+      #dz-startup {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+      }
+    </style>
   </head>
   <body>
+    <div id="dz-startup">
+      <img src="./src-tauri/icons/128x128.png" width="96" height="96" alt="Dezoomify" />
+    </div>
     <div id="root" class="dz-main"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>

@@ -12,6 +12,8 @@
         "label": "main",
         "title": "Dezoomify",
         "url": "index.html",
+        "visible": false,
+        "backgroundColor": "#f3ebe1",
         "center": true,
         "width": 1100,
         "height": 750

@@ -1,4 +1,3 @@
-import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
@@ -25,15 +24,15 @@ export async function waitForReadyWindow(driver, matchesUrl) {
         return (
           input &&
           input.getBoundingClientRect().width > 0 &&
+          document.activeElement === input &&
           document.querySelector("#dz-desktop-settings .dz-quick-button")?.textContent.trim() ===
             "Downloads"
         );
       }),
     WAIT_MS,
-    "The image address field and default Downloads folder never appeared",
+    "The image address field never received focus or the default Downloads folder never appeared",
     25,
   );
-  assert.equal(await driver.executeScript(() => document.activeElement?.id), "dz-url-input");
 }
 
 async function webdriverPort() {
