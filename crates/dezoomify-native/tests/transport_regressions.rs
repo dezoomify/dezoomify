@@ -124,7 +124,10 @@ fn finite_ranges_accept_bounded_partial_responses_after_redirects() {
         ("wrong", 206, Some("bytes 0-3/10"), "0123"),
         ("unknown-total", 206, Some("bytes 4-7/*"), "4567"),
         ("bad-total", 206, Some("bytes 4-7/7"), "4567"),
+        ("reversed", 206, Some("bytes 4-3/10"), "456"),
         ("short", 206, Some("bytes 4-7/10"), "456"),
+        ("clipped", 206, Some("bytes 4-6/7"), "456"),
+        ("past-end", 206, Some("bytes 4-8/10"), "4567"),
         ("long", 206, Some("bytes 4-7/10"), "45678"),
         (
             "duplicate",
@@ -178,6 +181,7 @@ fn finite_ranges_accept_bounded_partial_responses_after_redirects() {
         ("redirect", b"4567".as_slice()),
         ("missing", b"4567"),
         ("short", b"456"),
+        ("clipped", b"456"),
         ("chunked-short", b"456"),
     ] {
         let valid = fetch(path).unwrap();
@@ -186,7 +190,7 @@ fn finite_ranges_accept_bounded_partial_responses_after_redirects() {
     }
     for path in cases
         .iter()
-        .filter(|case| !["valid", "missing", "short", "refused"].contains(&case.0))
+        .filter(|case| !["valid", "missing", "short", "clipped", "refused"].contains(&case.0))
         .map(|case| case.0)
         .chain(["chunked-long"])
     {

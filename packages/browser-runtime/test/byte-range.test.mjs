@@ -48,6 +48,8 @@ test("ignored and mismatched ranges cancel before consuming the response", async
     [200, headers],
     [206, { ...headers, "content-range": "" }],
     [206, { ...headers, "content-range": "bytes 11-14/100" }],
+    [206, { ...headers, "content-range": "bytes 10-9/100" }],
+    [206, { ...headers, "content-range": "bytes 10-14/100" }],
     [206, { ...headers, "content-range": "bytes 10-13/*" }],
     [206, { ...headers, "content-range": "bytes 10-13/13" }],
     [206, { ...headers, "content-range": "bytes 10-13/9007199254740992" }],
@@ -72,8 +74,12 @@ test("ignored and mismatched ranges cancel before consuming the response", async
   }
 });
 
-test("short partial responses reach the consumer with or without a declared length", async () => {
-  for (const headers of [{}, { "content-length": "3" }]) {
+test("short partial responses reach the consumer even when the advertised range ends early", async () => {
+  for (const headers of [
+    {},
+    { "content-length": "3" },
+    { "content-length": "3", "content-range": "bytes 10-12/13" },
+  ]) {
     const response = new Response("abc", { status: 206, headers });
     const bytes = await readRequestedBytes(response, range, 8);
     assert.equal(new TextDecoder().decode(bytes), "abc");

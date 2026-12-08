@@ -47,12 +47,14 @@ export function validateByteRangeResponse(
   if (status !== 206) throw invalid(`expected HTTP 206, received ${status}`);
   if (contentRange !== null && contentRange !== undefined) {
     const match = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(contentRange);
+    const end = Number(match?.[2]);
     if (
       !match ||
       Number(match[1]) !== range.start ||
-      Number(match[2]) !== range.end ||
+      end < range.start ||
+      end > range.end ||
       !Number.isSafeInteger(Number(match[3])) ||
-      Number(match[3]) <= range.end
+      Number(match[3]) <= end
     )
       throw invalid(
         `Content-Range does not match bytes=${range.start}-${range.end}: ${contentRange.slice(0, 256)}`,

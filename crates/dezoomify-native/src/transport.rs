@@ -460,9 +460,11 @@ impl ByteRange {
                 .strip_prefix("bytes ")
                 .and_then(|value| value.split_once('/'))
                 .is_some_and(|(interval, total)| {
-                    Self::parse(&format!("bytes={interval}"))
-                        .is_ok_and(|range| range.start == self.start && range.end == self.end)
-                        && decimal(total).is_some_and(|total| total > self.end)
+                    Self::parse(&format!("bytes={interval}")).is_ok_and(|range| {
+                        range.start == self.start
+                            && range.end <= self.end
+                            && decimal(total).is_some_and(|total| total > range.end)
+                    })
                 });
         if !valid {
             return Err(range_response_error(
