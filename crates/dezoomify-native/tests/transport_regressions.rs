@@ -51,28 +51,23 @@ fn certificate_retry_is_limited_to_one_https_origin() {
         transport.block_on(transport.fetch_resource(&request, None, limits))
     };
     let verified = limits();
-    let error = fetch(&verified, "/image").unwrap_err();
-    assert!(
-        matches!(error.cause(), Error::TlsCertificate { origin, .. } if origin == &server.origin),
-        "{error:?}"
-    );
-    assert!(!error.retryable());
+    assert_certificate_failure(fetch(&verified, "/image").unwrap_err(), &server.origin);
 
     let mut exception = limits();
     exception.tls.certificate_exception = Some(server.origin.clone());
     assert_eq!(fetch(&exception, "/image").unwrap().body, b"image bytes");
-    let error = fetch(&exception, "/redirect").unwrap_err();
-    assert!(
-        matches!(error.cause(), Error::TlsCertificate { origin, .. } if origin == &other.origin),
-        "{error:?}"
-    );
-
-    assert!(matches!(
-        fetch(&verified, "/image").unwrap_err().cause(),
-        Error::TlsCertificate { .. }
-    ));
+    assert_certificate_failure(fetch(&exception, "/redirect").unwrap_err(), &other.origin);
+    assert_certificate_failure(fetch(&verified, "/image").unwrap_err(), &server.origin);
     server.join().unwrap();
     other.join().unwrap();
+}
+
+fn assert_certificate_failure(error: Error, expected_origin: &str) {
+    let Error::TlsCertificate { origin, .. } = error.cause() else {
+        panic!("expected a certificate failure, got {error:?}");
+    };
+    assert_eq!(origin, expected_origin);
+    assert!(!error.retryable());
 }
 
 #[test]
