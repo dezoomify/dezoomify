@@ -15,6 +15,7 @@
         "visible": false,
         "backgroundColor": "#f3ebe1",
         "center": true,
+        "zoomHotkeysEnabled": false,
         "width": 1100,
         "height": 750
       }

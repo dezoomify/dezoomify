@@ -8,6 +8,10 @@ import { By } from "selenium-webdriver";
 import { decodePngPixels, pixelAt, QUADRANTS } from "../../../../../test/support/png.mjs";
 import { openDesktopWindow, WAIT_MS, waitForReadyWindow } from "../harness.mjs";
 
+function isEmbedded({ protocol, hostname }) {
+  return (protocol === "tauri:" && hostname === "localhost") || hostname === "tauri.localhost";
+}
+
 async function selectPng(driver) {
   const pngButton = "button[span[1]='PNG']";
   const menu = await driver.findElement(By.xpath(`//details[fieldset//${pngButton}]/summary`));
@@ -84,11 +88,7 @@ async function waitForSave(driver) {
 
 it("Embedded desktop window selects PNG, saves to Downloads, and detects deletion in history", async (test) => {
   const { driver, downloads } = await openDesktopWindow(test);
-  await waitForReadyWindow(
-    driver,
-    ({ protocol, hostname }) =>
-      (protocol === "tauri:" && hostname === "localhost") || hostname === "tauri.localhost",
-  );
+  await waitForReadyWindow(driver, isEmbedded);
   const url = await oneTileImage(test);
   await selectPng(driver);
   await (await driver.findElement(By.id("dz-url-input"))).sendKeys(url);
@@ -125,6 +125,76 @@ it("Embedded desktop window selects PNG, saves to Downloads, and detects deletio
     async () => !(await entry.isEnabled()),
     WAIT_MS,
     "Deleted history entry is still enabled",
+    25,
+  );
+});
+
+it("Advanced settings stays centered and lets users reach every control in a short window", async (test) => {
+  const { driver } = await openDesktopWindow(test);
+  await waitForReadyWindow(driver, isEmbedded);
+  const opener = await driver.findElement(By.css('button[aria-label="More settings"]'));
+  await opener.click();
+  const dialog = await driver.wait(
+    async () => (await driver.findElements(By.css("dialog[open]")))[0],
+    WAIT_MS,
+    "Advanced settings did not open",
+    25,
+  );
+  const checkCentered = async () => {
+    const [left, right, top, bottom] = await driver.executeScript((element) => {
+      const rect = element.getBoundingClientRect();
+      return [rect.left, innerWidth - rect.right, rect.top, innerHeight - rect.bottom];
+    }, dialog);
+    assert.ok(Math.min(left, right, top, bottom) > 0, "Settings extends beyond the window");
+    assert.ok(Math.abs(left - right) <= 1, "Settings is off-center horizontally");
+    assert.ok(Math.abs(top - bottom) <= 1, "Settings is off-center vertically");
+  };
+  await checkCentered();
+  const controls = await driver.executeScript((element) => {
+    return [
+      ...element.querySelectorAll(
+        'input[name="max_width"], input[aria-label="Retries"], .dz-preference-row button',
+      ),
+    ].map((control) => control.getBoundingClientRect().left);
+  }, dialog);
+  assert.equal(controls.length, 3);
+  assert.ok(Math.max(...controls) - Math.min(...controls) <= 1, "Settings controls do not align");
+
+  await driver.manage().window().setRect({ width: 520, height: 410 });
+  await checkCentered();
+  const done = await dialog.findElement(By.xpath('.//button[normalize-space(.)="Done"]'));
+  const doneTop = await driver.executeScript((button) => button.getBoundingClientRect().top, done);
+  await (
+    await dialog.findElement(By.xpath('.//summary[normalize-space(.)="Request headers"]'))
+  ).click();
+  const reset = await dialog.findElement(
+    By.xpath('.//button[normalize-space(.)="Reset settings"]'),
+  );
+  await driver.executeScript((button) => button.focus(), reset);
+  await driver.wait(
+    () =>
+      driver.executeScript(
+        (doneButton, resetButton) =>
+          [doneButton, resetButton].every((button) => {
+            const { left, top, width, height } = button.getBoundingClientRect();
+            return button.contains(document.elementFromPoint(left + width / 2, top + height / 2));
+          }),
+        done,
+        reset,
+      ),
+    WAIT_MS,
+    "Scrolling to Reset settings hides Done or leaves Reset settings clipped",
+    25,
+  );
+  assert.equal(
+    await driver.executeScript((button) => button.getBoundingClientRect().top, done),
+    doneTop,
+  );
+  await done.click();
+  await driver.wait(
+    () => driver.executeScript((button) => document.activeElement === button, opener),
+    WAIT_MS,
+    "Closing settings did not return focus to More settings",
     25,
   );
 });

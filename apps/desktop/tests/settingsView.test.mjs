@@ -249,7 +249,7 @@ test("size and format choices prevent exceeding JPEG and WebP dimensions", () =>
   click(sizeButton("32K"));
   assert.equal(current().max_width, null);
   click(container.querySelector(".dz-settings-more"));
-  const width = container.querySelector('input[aria-label="Width"]');
+  const width = container.querySelector('input[name="max_width"]');
   assert.equal(width.getAttribute("max"), "16383");
   typeInto(width, "16383");
   assert.equal(current().max_width, 16383);
@@ -424,7 +424,7 @@ test("compression sits above sizes and updates budgets live without closing the 
   click(container.querySelector(".dz-settings-more"));
   assert.equal(container.querySelector("dialog input[type=range]"), null);
   assert.equal(container.querySelector('input[aria-label="AVIF quality"]'), null);
-  assert.equal(container.querySelector('input[aria-label="Width"]').getAttribute("max"), "65535");
+  assert.equal(container.querySelector('input[name="max_width"]').getAttribute("max"), "65535");
   click(container.querySelector(".dz-settings-close"));
   click(container.querySelector('button[aria-label="Size: More information"]'));
   assert.match(

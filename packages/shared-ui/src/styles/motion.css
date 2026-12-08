@@ -65,19 +65,6 @@
     animation: none;
   }
 
-  .dz-headers-disclosure::details-content {
-    interpolate-size: allow-keywords;
-    block-size: 0;
-    overflow: clip;
-    transition:
-      block-size var(--dz-motion-enter) var(--dz-motion-ease),
-      content-visibility var(--dz-motion-enter) allow-discrete;
-  }
-
-  .dz-headers-disclosure[open]::details-content {
-    block-size: auto;
-  }
-
   .dz-disclosure::before {
     transition: transform var(--dz-motion-fast) var(--dz-motion-ease);
   }

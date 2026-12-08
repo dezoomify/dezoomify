@@ -1,4 +1,4 @@
-import { getDictionary, getLocale, type I18nKey, setDialogOrigin, t } from "@dezoomify/shared-ui";
+import { getDictionary, getLocale, type I18nKey, t } from "@dezoomify/shared-ui";
 import { outputOptions } from "@dezoomify/wasm-bindings/codecs";
 import type { ReactElement, ReactNode } from "react";
 import { useEffect, useId, useRef, useState } from "react";
@@ -12,7 +12,6 @@ import {
 
 export interface SettingsPanel {
   topic?: "folder" | "format" | "size" | "network";
-  opener?: HTMLElement;
 }
 
 interface Props {
@@ -265,7 +264,8 @@ export function DesktopSettingsView({
   }, [panel]);
 
   function openDialog(opener: HTMLElement, topic?: SettingsPanel["topic"]) {
-    onPanelChange({ opener, topic });
+    opener.focus({ preventScroll: true });
+    onPanelChange({ topic });
   }
 
   function closeDialog() {
@@ -401,24 +401,22 @@ export function DesktopSettingsView({
       <dialog
         ref={dialogRef}
         className="dz-settings-dialog dz-dialog-surface"
-        inert={!panel}
         aria-labelledby="dz-settings-dialog-title"
         onClose={() => onPanelChange(null)}
       >
+        <header className="dz-settings-sheet-head">
+          <h2 id="dz-settings-dialog-title">
+            {help ? t(`desktop.quick.${help}`) : t("desktop.advanced.title")}
+          </h2>
+          <button
+            type="button"
+            className="dz-btn-secondary dz-settings-close"
+            onClick={closeDialog}
+          >
+            {t("desktop.advanced.done")}
+          </button>
+        </header>
         <div className="dz-settings-sheet">
-          <header className="dz-settings-sheet-head">
-            <h2 id="dz-settings-dialog-title">
-              {help ? t(`desktop.quick.${help}`) : t("desktop.advanced.title")}
-            </h2>
-            <button
-              type="button"
-              className="dz-btn-secondary dz-settings-close"
-              onClick={closeDialog}
-            >
-              {t("desktop.advanced.done")}
-            </button>
-          </header>
-
           {help ? (
             <div className="dz-settings-explanation">
               <p>{t(`desktop.quick.${help}Info`)}</p>
@@ -591,35 +589,39 @@ function DimensionInputs({
 }) {
   return (
     <div className="dz-size-control">
-      <input
-        className="dz-field dz-number-control"
-        type="number"
-        min="1"
-        max={formatLimit(settings.output_format)}
-        placeholder={t("desktop.advanced.width")}
-        aria-label={t("desktop.advanced.width")}
-        value={settings.max_width ?? ""}
-        onChange={(event) =>
-          commit({
-            max_width: event.currentTarget.value ? Number(event.currentTarget.value) : null,
-          })
-        }
-      />
+      <label>
+        <span>{t("desktop.advanced.width")}</span>
+        <input
+          className="dz-field dz-number-control"
+          type="number"
+          name="max_width"
+          min="1"
+          max={formatLimit(settings.output_format)}
+          value={settings.max_width ?? ""}
+          onChange={(event) =>
+            commit({
+              max_width: event.currentTarget.value ? Number(event.currentTarget.value) : null,
+            })
+          }
+        />
+      </label>
       <span aria-hidden="true">×</span>
-      <input
-        className="dz-field dz-number-control"
-        type="number"
-        min="1"
-        max={formatLimit(settings.output_format)}
-        placeholder={t("desktop.advanced.height")}
-        aria-label={t("desktop.advanced.height")}
-        value={settings.max_height ?? ""}
-        onChange={(event) =>
-          commit({
-            max_height: event.currentTarget.value ? Number(event.currentTarget.value) : null,
-          })
-        }
-      />
+      <label>
+        <span>{t("desktop.advanced.height")}</span>
+        <input
+          className="dz-field dz-number-control"
+          type="number"
+          name="max_height"
+          min="1"
+          max={formatLimit(settings.output_format)}
+          value={settings.max_height ?? ""}
+          onChange={(event) =>
+            commit({
+              max_height: event.currentTarget.value ? Number(event.currentTarget.value) : null,
+            })
+          }
+        />
+      </label>
     </div>
   );
 }
@@ -634,13 +636,6 @@ function formatOptions(settings: DesktopSettings) {
 }
 
 function syncDialog(dialog: HTMLDialogElement, panel: SettingsPanel | null): void {
-  if (panel?.opener) {
-    setDialogOrigin(dialog, panel.opener);
-  } else if (panel) {
-    for (const axis of ["x", "y", "width", "height"]) {
-      dialog.style.removeProperty(`--dz-origin-${axis}`);
-    }
-  }
   const isOpen = dialog.open || dialog.hasAttribute("open");
   if (panel && !isOpen) {
     if (typeof dialog.showModal === "function") dialog.showModal();
