@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 
 // Synthetic JPEG BigTIFF with its tile indexes past the metadata body limit.
 // A full-file fetch is deliberately refused: every product must use ranges.
-// NTJ's ZIF endpoint (issue #1469) serves partial responses without Content-Range.
+// NTJ's ZIF endpoint (issues #1469 and #1479) omits Content-Range and can
+// return a byte short. Model a missing byte after a complete JPEG.
 const tiles = ["0-0", "1-0", "0-1", "1-1"].map((name) =>
   readFileSync(new URL(`../../tiles/${name}.jpg`, import.meta.url)),
 );
@@ -13,11 +14,13 @@ bytes.writeUInt16LE(43, 2);
 bytes.writeUInt16LE(8, 4);
 bytes.writeBigUInt64LE(16n, 8);
 const offsets = [];
+const paddedTile = 1;
+const tileLengths = tiles.map((tile, index) => tile.length + Number(index === paddedTile));
 let cursor = 568;
-for (const tile of tiles) {
+for (const [index, tile] of tiles.entries()) {
   offsets.push(cursor);
   tile.copy(bytes, cursor);
-  cursor += tile.length;
+  cursor += tileLengths[index];
 }
 
 function directory(at, size, offsetsValue, countsValue, next) {
@@ -53,7 +56,7 @@ directory(16, 512, indexStart, indexStart + 32, 292);
 directory(292, 256, offsets[0], tiles[0].length, 0);
 for (let i = 0; i < tiles.length; i++) {
   bytes.writeBigUInt64LE(BigInt(offsets[i]), indexStart + 8 * i);
-  bytes.writeUInt32LE(tiles[i].length, indexStart + 32 + 4 * i);
+  bytes.writeUInt32LE(tileLengths[i], indexStart + 32 + 4 * i);
 }
 
 export function serve(request) {
@@ -65,7 +68,8 @@ export function serve(request) {
   const start = Number(match[1]);
   const end = Number(match[2]);
   if (start > end || end >= bytes.length) return new Response(null, { status: 416 });
-  return new Response(bytes.subarray(start, end + 1), {
+  const omitPadding = start === offsets[paddedTile] && end === start + tileLengths[paddedTile] - 1;
+  return new Response(bytes.subarray(start, omitPadding ? end : end + 1), {
     status: 206,
     headers: {
       "content-type": "image/tiff",

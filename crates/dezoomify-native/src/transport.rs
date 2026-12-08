@@ -412,7 +412,7 @@ async fn fetch_loop(
     }
 }
 
-/// Container readers request one finite interval and receive only those bytes.
+/// Container readers request one finite interval.
 #[derive(Clone, Copy)]
 struct ByteRange {
     start: u64,
@@ -527,7 +527,8 @@ async fn fetch_once(
 }
 
 /// Stream within the resource cap and any declared byte interval, rejecting
-/// excess bytes before retaining them.
+/// excess bytes before retaining them. Consumers decide whether a short body
+/// is usable.
 async fn read_body_capped(
     mut response: reqwest::Response,
     limits: &FetchLimits,
@@ -535,10 +536,10 @@ async fn read_body_capped(
     uri: &str,
 ) -> Result<Vec<u8>, Error> {
     if let Some(declared) = response.content_length() {
-        if range_length.is_some_and(|length| length != declared) {
+        if range_length.is_some_and(|length| declared > length) {
             return Err(range_response_error(
                 uri,
-                "byte range body length does not match the requested range",
+                "byte range body length exceeds the requested range",
             ));
         }
         if declared > limits.max_bytes {
@@ -562,12 +563,6 @@ async fn read_body_capped(
             });
         }
         std::io::Write::write_all(&mut body, &chunk).map_err(crate::buffers::allocation_error)?;
-    }
-    if range_length.is_some_and(|length| body.len() as u64 != length) {
-        return Err(range_response_error(
-            uri,
-            "byte range body length does not match the requested range",
-        ));
     }
     Ok(body.into_vec())
 }

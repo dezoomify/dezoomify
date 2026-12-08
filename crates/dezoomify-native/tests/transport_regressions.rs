@@ -115,7 +115,7 @@ fn duplicate_ranges_are_rejected_before_header_normalization() {
 }
 
 #[test]
-fn finite_ranges_require_exact_partial_responses_after_redirects() {
+fn finite_ranges_accept_bounded_partial_responses_after_redirects() {
     let cases = [
         ("valid", 206, Some("bytes 4-7/10"), "4567"),
         ("ignored", 200, None, "0123456789"),
@@ -174,16 +174,21 @@ fn finite_ranges_require_exact_partial_responses_after_redirects() {
             &limits(),
         )
     };
-    for path in ["redirect", "missing"] {
+    for (path, body) in [
+        ("redirect", b"4567".as_slice()),
+        ("missing", b"4567"),
+        ("short", b"456"),
+        ("chunked-short", b"456"),
+    ] {
         let valid = fetch(path).unwrap();
         assert_eq!(valid.status, 206);
-        assert_eq!(valid.body, b"4567");
+        assert_eq!(valid.body, body);
     }
     for path in cases
         .iter()
-        .filter(|case| !["valid", "missing", "refused"].contains(&case.0))
+        .filter(|case| !["valid", "missing", "short", "refused"].contains(&case.0))
         .map(|case| case.0)
-        .chain(["chunked-short", "chunked-long"])
+        .chain(["chunked-long"])
     {
         let error = fetch(path).unwrap_err();
         assert!(matches!(error, Error::BadUrl(_)), "{path}: {error}");

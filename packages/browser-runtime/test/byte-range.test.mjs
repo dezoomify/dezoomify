@@ -51,7 +51,6 @@ test("ignored and mismatched ranges cancel before consuming the response", async
     [206, { ...headers, "content-range": "bytes 10-13/*" }],
     [206, { ...headers, "content-range": "bytes 10-13/13" }],
     [206, { ...headers, "content-range": "bytes 10-13/9007199254740992" }],
-    [206, { "content-length": "5" }],
   ]) {
     let cancelled = false;
     const body = new ReadableStream(
@@ -73,9 +72,16 @@ test("ignored and mismatched ranges cancel before consuming the response", async
   }
 });
 
-test("partial responses reject truncated, oversized, and over-budget bodies", async () => {
+test("short partial responses reach the consumer with or without a declared length", async () => {
+  for (const headers of [{}, { "content-length": "3" }]) {
+    const response = new Response("abc", { status: 206, headers });
+    const bytes = await readRequestedBytes(response, range, 8);
+    assert.equal(new TextDecoder().decode(bytes), "abc");
+  }
+});
+
+test("partial responses reject oversized and over-budget bodies", async () => {
   const response = (body) => new Response(body, { status: 206 });
-  await assert.rejects(readRequestedBytes(response("abc"), range, 8), { kind: "bad-url" });
   await assert.rejects(readRequestedBytes(response("abcde"), range, 8), {
     kind: "size-limit",
     max_bytes: 4,
