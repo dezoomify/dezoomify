@@ -9,12 +9,14 @@ const commands = [
 ]
   .map((match) => match[1])
   .sort();
-const eventChannels = [
-  ...read("apps/desktop/src-tauri/src/jobs.rs").matchAll(
-    /pub const CHANNEL_[A-Z_]+: &str = "([^"]+)"/g,
-  ),
-]
-  .map((match) => match[1])
+const eventChannels = ["jobs", "settings"]
+  .flatMap((module) =>
+    [
+      ...read(`apps/desktop/src-tauri/src/${module}.rs`).matchAll(
+        /pub const CHANNEL_[A-Z_]+: &str = "([^"]+)"/g,
+      ),
+    ].map((match) => match[1]),
+  )
   .sort();
 const config = JSON.parse(read("apps/desktop/src-tauri/tauri.conf.json"));
 const metadata = JSON.parse(read("apps/desktop/src-tauri/dezoomify.json"));

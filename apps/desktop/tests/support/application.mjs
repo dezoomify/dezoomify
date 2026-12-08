@@ -35,9 +35,13 @@ export function mountDesktop({ languages = ["en"], subscribeOpenSource } = {}) {
     removeItem: (key) => historyStore.delete(key),
   };
   let openSource;
+  let openSettings;
   const native = {
     openSource(source) {
       openSource?.(source);
+    },
+    openSettings() {
+      openSettings?.();
     },
     async invokeNative(request, callbacks) {
       const finished = Promise.withResolvers(),
@@ -81,6 +85,12 @@ export function mountDesktop({ languages = ["en"], subscribeOpenSource } = {}) {
         if (subscribeOpenSource) return subscribeOpenSource(callback);
         return () => {
           openSource = undefined;
+        };
+      },
+      onOpenSettings: async (callback) => {
+        openSettings = callback;
+        return () => {
+          openSettings = undefined;
         };
       },
       inspectSavedOutput: async (saved) =>

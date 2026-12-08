@@ -1047,13 +1047,16 @@ export function renderView(
   roots.set(container, { root, screen });
   flushSync(() =>
     root.render(
-      <SharedView
-        presentation={presentation}
-        callbacks={callbacks}
-        ctx={ctx}
-        options={options}
-        hostDocument={container.ownerDocument}
-      />,
+      <>
+        <SharedView
+          presentation={presentation}
+          callbacks={callbacks}
+          ctx={ctx}
+          options={options}
+          hostDocument={container.ownerDocument}
+        />
+        {options?.overlay}
+      </>,
     ),
   );
   move?.();

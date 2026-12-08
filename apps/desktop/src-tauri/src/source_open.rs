@@ -3,43 +3,10 @@ use crate::{commands, jobs::JobTable};
 use dezoomify::core::default_registry;
 use dezoomify::model::DesktopSource;
 use std::{path::PathBuf, sync::Mutex};
-use tauri::{
-    menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu},
-    AppHandle, DragDropEvent, Emitter, Manager, WindowEvent,
-};
+use tauri::{AppHandle, DragDropEvent, Emitter, Manager, WindowEvent};
 use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 
-const OPEN_SOURCE: &str = "open-source";
-
-pub fn setup(app: &tauri::App) -> tauri::Result<()> {
-    let menu = Menu::default(app.handle())?;
-    let open = MenuItem::with_id(app, OPEN_SOURCE, "Open…", true, Some("CmdOrCtrl+O"))?;
-    let file = menu.items()?.into_iter().find_map(|item| {
-        item.as_submenu()
-            .filter(|submenu| submenu.text().ok().as_deref() == Some("File"))
-            .cloned()
-    });
-    if let Some(file) = file {
-        file.insert(&open, 0)?;
-    } else {
-        menu.insert(
-            &Submenu::with_items(
-                app,
-                "File",
-                true,
-                &[
-                    &open,
-                    &PredefinedMenuItem::separator(app)?,
-                    &PredefinedMenuItem::quit(app, None)?,
-                ],
-            )?,
-            0,
-        )?;
-    }
-    crate::updater::append_menu(app, &menu)?;
-    app.set_menu(menu)?;
-    Ok(())
-}
+pub const OPEN_SOURCE: &str = "open-source";
 
 fn notice(app: &AppHandle, message: impl Into<String>) {
     app.dialog()
@@ -88,11 +55,7 @@ fn open_file(app: &AppHandle, path: PathBuf) {
     });
 }
 
-pub fn on_menu_event(app: &AppHandle, event: MenuEvent) {
-    if event.id().as_ref() != OPEN_SOURCE {
-        crate::updater::on_menu_event(app, event);
-        return;
-    }
+pub fn show_picker(app: &AppHandle) {
     if !available(app) {
         return;
     }

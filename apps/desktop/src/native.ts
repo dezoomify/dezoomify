@@ -52,6 +52,10 @@ export async function onOpenSource(
   return typeof stop === "function" ? (stop as () => void) : () => {};
 }
 
+export function onOpenSettings(callback: () => void): Promise<() => void> {
+  return listen("dezoomify://open-settings", callback);
+}
+
 /** Keep retry policy in Rust. If IPC classification fails, the UI must not offer retry. */
 async function withVerdict<T>(error: T, api: DesktopIpc): Promise<T> {
   try {

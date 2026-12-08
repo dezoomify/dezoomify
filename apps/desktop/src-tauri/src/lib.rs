@@ -30,3 +30,6 @@ mod updater;
 
 #[cfg(feature = "tauri")]
 mod source_open;
+
+#[cfg(feature = "tauri")]
+mod app_menu;

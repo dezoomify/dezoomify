@@ -10,10 +10,18 @@ import {
   pickDirectory,
 } from "./settings.ts";
 
+export interface SettingsPanel {
+  topic?: "folder" | "format" | "size" | "network";
+  opener?: HTMLElement;
+}
+
 interface Props {
   settings: DesktopSettings;
   error: string | null;
+  panel: SettingsPanel | null;
+  showQuickOptions?: boolean;
   onChange(settings: DesktopSettings): void;
+  onPanelChange(panel: SettingsPanel | null): void;
   onReset(): void;
 }
 
@@ -43,6 +51,14 @@ function optionFor(format: DesktopSettings["output_format"]) {
 
 function formatLimit(format: DesktopSettings["output_format"]): number {
   return optionFor(format).max_side ?? 1_000_000;
+}
+
+function exceedsFormatLimit(settings: DesktopSettings, patch: Partial<DesktopSettings>): boolean {
+  return (
+    ("output_format" in patch || "max_width" in patch || "max_height" in patch) &&
+    Math.max(settings.max_width ?? 0, settings.max_height ?? 0) >
+      formatLimit(settings.output_format)
+  );
 }
 
 function formatDescription(format: DesktopSettings["output_format"]): string {
@@ -87,6 +103,12 @@ function sizePresetFor(settings: DesktopSettings): SizePreset {
   );
   if (preset) return String(preset.width);
   return "custom";
+}
+
+function presetDimensions(preset: SizePreset) {
+  if (preset === "full") return { max_width: null, max_height: null };
+  const size = sizes.find((option) => String(option.width) === preset);
+  return size ? { max_width: size.width, max_height: size.height } : null;
 }
 
 function folderName(path: string | null): string {
@@ -219,10 +241,17 @@ function PreferenceRow({
 }
 
 /** Desktop job preferences: the quick strip plus the advanced settings dialog. */
-export function DesktopSettingsView({ settings, error, onChange, onReset }: Props): ReactElement {
+export function DesktopSettingsView({
+  settings,
+  error,
+  panel,
+  showQuickOptions = true,
+  onChange,
+  onPanelChange,
+  onReset,
+}: Props): ReactElement {
   const formats = formatChoices();
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [help, setHelp] = useState<"folder" | "format" | "size" | "network" | null>(null);
+  const help = panel?.topic;
   const [headersDraft, setHeadersDraft] = useState(() => headersToEditableText(settings.headers));
   const dialogRef = useRef<HTMLDialogElement>(null);
 
@@ -232,14 +261,16 @@ export function DesktopSettingsView({ settings, error, onChange, onReset }: Prop
 
   useEffect(() => {
     const dialog = dialogRef.current;
-    if (!dialog) return;
-    syncDialog(dialog, dialogOpen);
-  }, [dialogOpen]);
+    if (dialog) syncDialog(dialog, panel);
+  }, [panel]);
 
-  function openDialog(opener: HTMLElement, topic: typeof help = null) {
-    if (dialogRef.current) setDialogOrigin(dialogRef.current, opener);
-    setHelp(topic);
-    setDialogOpen(true);
+  function openDialog(opener: HTMLElement, topic?: SettingsPanel["topic"]) {
+    onPanelChange({ opener, topic });
+  }
+
+  function closeDialog() {
+    if (dialogRef.current) syncDialog(dialogRef.current, null);
+    onPanelChange(null);
   }
 
   // These caps select source levels, not resized output dimensions. The smallest
@@ -248,12 +279,7 @@ export function DesktopSettingsView({ settings, error, onChange, onReset }: Prop
   // the encoder limit. Estimates assume those bounds and cannot guarantee a size.
   const commit = (patch: Partial<DesktopSettings>) => {
     const next = { ...settings, ...patch };
-    if (
-      ("output_format" in patch || "max_width" in patch || "max_height" in patch) &&
-      Math.max(next.max_width ?? 0, next.max_height ?? 0) > formatLimit(next.output_format)
-    )
-      return;
-    onChange(next);
+    if (!exceedsFormatLimit(next, patch)) onChange(next);
   };
 
   const chooseDirectory = async (key: "output_dir" | "cache_dir") => {
@@ -262,9 +288,8 @@ export function DesktopSettingsView({ settings, error, onChange, onReset }: Prop
   };
 
   const chooseSize = (preset: SizePreset, opener: HTMLElement) => {
-    const size = sizes.find((size) => String(size.width) === preset);
-    if (preset === "full") commit({ max_width: null, max_height: null });
-    else if (size) commit({ max_width: size.width, max_height: size.height });
+    const dimensions = presetDimensions(preset);
+    if (dimensions) commit(dimensions);
     else openDialog(opener);
   };
 
@@ -274,7 +299,7 @@ export function DesktopSettingsView({ settings, error, onChange, onReset }: Prop
       className="dz-view-body dz-desktop-settings"
       aria-label="Job options"
     >
-      <div className="dz-quick-options">
+      <div className="dz-quick-options" hidden={!showQuickOptions}>
         <QuickOption
           label={t("desktop.quick.folder")}
           onInfo={(opener) => openDialog(opener, "folder")}
@@ -376,10 +401,9 @@ export function DesktopSettingsView({ settings, error, onChange, onReset }: Prop
       <dialog
         ref={dialogRef}
         className="dz-settings-dialog dz-dialog-surface"
-        inert={!dialogOpen}
+        inert={!panel}
         aria-labelledby="dz-settings-dialog-title"
-        onClose={() => setDialogOpen(false)}
-        onCancel={() => setDialogOpen(false)}
+        onClose={() => onPanelChange(null)}
       >
         <div className="dz-settings-sheet">
           <header className="dz-settings-sheet-head">
@@ -389,7 +413,7 @@ export function DesktopSettingsView({ settings, error, onChange, onReset }: Prop
             <button
               type="button"
               className="dz-btn-secondary dz-settings-close"
-              onClick={() => setDialogOpen(false)}
+              onClick={closeDialog}
             >
               {t("desktop.advanced.done")}
             </button>
@@ -609,12 +633,19 @@ function formatOptions(settings: DesktopSettings) {
   }));
 }
 
-function syncDialog(dialog: HTMLDialogElement, open: boolean): void {
+function syncDialog(dialog: HTMLDialogElement, panel: SettingsPanel | null): void {
+  if (panel?.opener) {
+    setDialogOrigin(dialog, panel.opener);
+  } else if (panel) {
+    for (const axis of ["x", "y", "width", "height"]) {
+      dialog.style.removeProperty(`--dz-origin-${axis}`);
+    }
+  }
   const isOpen = dialog.open || dialog.hasAttribute("open");
-  if (open && !isOpen) {
+  if (panel && !isOpen) {
     if (typeof dialog.showModal === "function") dialog.showModal();
     else dialog.setAttribute("open", "");
-  } else if (!open && isOpen) {
+  } else if (!panel && isOpen) {
     if (typeof dialog.close === "function") dialog.close();
     else dialog.removeAttribute("open");
   }

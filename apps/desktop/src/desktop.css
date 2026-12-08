@@ -10,7 +10,6 @@ body {
   text-align: left;
 }
 
-/* The job and history views allocate the space below the toolbar. */
 #root.dz-main {
   flex: 1 0 auto;
   width: auto;
@@ -69,8 +68,11 @@ body {
 
 /* Compact desktop job options. The URL remains the only large field. */
 #dz-desktop-settings {
-  margin-top: 1.1rem;
   container: quick-settings / inline-size;
+}
+
+#dz-desktop-settings:has(.dz-quick-options:not([hidden])) {
+  margin-top: 1.1rem;
 }
 
 /* Keep open menus above the independently scrolling history. */
@@ -85,6 +87,10 @@ body {
   gap: 0.45rem;
   align-items: center;
   width: 100%;
+}
+
+#dz-desktop-settings .dz-quick-options[hidden] {
+  display: none;
 }
 
 #dz-desktop-settings .dz-quick-option {
@@ -351,7 +357,7 @@ body {
 }
 
 /* Catalogs and batches occupy the window; only their lists scroll. Keep the
- * toolbar, current image controls, and diagnostics outside the scrolling list. */
+ * current image controls and diagnostics outside the scrolling list. */
 body:has(.dz-image-picker, .dz-batch-results) {
   height: 100dvh;
   min-height: 0;

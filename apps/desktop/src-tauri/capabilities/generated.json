@@ -70,6 +70,7 @@
     "eventChannels": [
       "dezoomify://batch",
       "dezoomify://image-choice",
+      "dezoomify://open-settings",
       "dezoomify://open-source",
       "dezoomify://progress",
       "dezoomify://registered",

@@ -12,6 +12,20 @@ test("desktop chooses the first supported system language", () => {
   assert.equal(root.querySelector("#dz-url-input").placeholder, t("view.input.placeholder"));
 });
 
+test("the native Settings item opens advanced settings during an active save", async () => {
+  const { app, root, native, start } = mountDesktop();
+  const invocation = await start();
+
+  act(() => native.openSettings());
+  const dialog = root.querySelector("dialog[open]");
+  assert.equal(dialog.querySelector("h2").textContent, "Advanced settings");
+  assert.equal(app.getCurrentJobId(), invocation.id);
+
+  click([...dialog.querySelectorAll("button")].find((button) => button.textContent === "Done"));
+  assert.equal(root.querySelector("dialog[open]"), null);
+  assert.equal(app.getCurrentJobId(), invocation.id);
+});
+
 test("certificate failure offers one retry without certificate checks or changes to future jobs", async () => {
   const { root, invocations, start, reset } = mountDesktop();
   const initial = await start();

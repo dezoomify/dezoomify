@@ -6,6 +6,8 @@ use std::path::PathBuf;
 use dezoomify::model::{OutputPreference, RequestPacing};
 use dezoomify_native::JobOptions;
 
+pub const CHANNEL_OPEN_SETTINGS: &str = "dezoomify://open-settings";
+
 /// Default compression; JPEG quality is 100-5 = 95.
 pub const DEFAULT_COMPRESSION: u8 = 5;
 /// Default tile retry budget (`0` means no retries).

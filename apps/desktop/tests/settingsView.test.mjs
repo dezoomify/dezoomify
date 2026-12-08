@@ -21,9 +21,12 @@ function typeInto(element, value) {
 
 function SettingsHarness({ initialSettings, error, onChange }) {
   const [settings, setSettings] = useState(initialSettings);
+  const [panel, setPanel] = useState(null);
   return createElement(DesktopSettingsView, {
     settings,
     error,
+    panel,
+    onPanelChange: setPanel,
     onChange(nextSettings) {
       setSettings(nextSettings);
       onChange(nextSettings);

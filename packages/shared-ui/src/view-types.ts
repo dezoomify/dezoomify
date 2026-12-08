@@ -54,6 +54,8 @@ export interface ViewRenderOptions {
   idleFocusReady?: Promise<void>;
   /** Rendered inside the idle card, between the URL input and the history list. */
   idleBeforeHistory?: ReactNode;
+  /** Rendered next to the card, including when host content replaces it. */
+  overlay?: ReactNode;
   after?: ReactNode;
   replace?: ReactElement;
   /** Place diagnostics after host-owned content such as the website preview. */
