@@ -40,6 +40,7 @@ pub struct JobOptions {
     pub connect_timeout: Duration,
     pub max_idle_per_host: usize,
     pub accept_invalid_certs: bool,
+    pub certificate_exception: Option<String>,
     /// Max concurrent tile fetches (default 16). Bounds one algorithm slot per
     /// tile covering the full fetch/decode/place path.
     pub max_concurrent: usize,
@@ -72,6 +73,7 @@ impl Default for JobOptions {
             connect_timeout: Duration::from_secs(6),
             max_idle_per_host: 32,
             accept_invalid_certs: false,
+            certificate_exception: None,
             max_concurrent: crate::imaging::MAX_CONCURRENT,
             max_tiles: 1 << 20,
             max_bytes: 64 << 20,

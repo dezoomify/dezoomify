@@ -125,6 +125,11 @@ successfully downloaded tiles. An incomplete image is never published.
 Restarting the job can reuse good cached tiles; see
 [resuming](#resuming-an-interrupted-save).
 
+If the app cannot verify a site's certificate, **Retry without certificate
+checks** starts a new attempt without verifying that site. This only applies
+to that site for that attempt. Anyone intercepting the connection could
+replace the image or read credentials sent to the site.
+
 If opening a saved file fails, try **Show in folder**. Open **Diagnostics** to
 copy or save a report. Review sensitive addresses and settings before sharing it.
 

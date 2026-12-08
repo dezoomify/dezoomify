@@ -45,6 +45,7 @@ import type {
 import { createElement } from "react";
 import { BatchResults } from "./batch-results.tsx";
 import {
+  type DesktopRequest,
   forgetSavedOutput,
   inspectSavedOutput,
   invokeNative,
@@ -158,7 +159,7 @@ export function createDesktopApplication(
       lastImageQuestion: -1,
       paused: false,
       localFailure: null as JobError | null,
-      source: null as DesktopSource | null,
+      request: null as DesktopRequest | null,
       sourceText: "",
       historyEntry: null as HistoryEntry | null,
       heartbeatTimer: null as ReturnType<typeof setInterval> | null,
@@ -345,8 +346,17 @@ export function createDesktopApplication(
   }
 
   function startSource(source: DesktopSource): void {
+    const request = {
+      source,
+      settings: { ...desktopSettings, headers: [...desktopSettings.headers] },
+    };
+    if (desktopSettings.headers.length) desktopSettings = { ...desktopSettings, headers: [] };
+    startRequest(request);
+  }
+
+  function startRequest(request: DesktopRequest): void {
     void retireActiveJob();
-    launchNativeJob(source);
+    launchNativeJob(request);
   }
 
   /** Stop following the current job; its late events can never move the view. */
@@ -375,16 +385,18 @@ export function createDesktopApplication(
     return disposal;
   }
 
-  function launchNativeJob(source: DesktopSource): void {
+  function launchNativeJob(request: DesktopRequest): void {
     const attempt = currentAttempt;
+    const { source, settings, certificateException } = request;
     const sourceText = source.kind === "url" ? source.url : source.path;
-    attempt.source = source;
+    attempt.request = request;
     attempt.sourceText = sourceText;
     attempt.historyEntry = desktopHistory.start(sourceText);
     attempt.diagnostics.context({
       input: sourceText,
       submitted: {
-        ...desktopSettings,
+        ...settings,
+        certificate_exception: certificateException,
         // Raw header lines carry values, so they never enter diagnostics.
         headers: undefined,
       },
@@ -394,11 +406,6 @@ export function createDesktopApplication(
     // Rust (`parse_settings`) is the single settings validator; its typed
     // rejection below is authoritative. A rejected save shows its reason and
     // persists nothing.
-    const request = {
-      source,
-      settings: { ...desktopSettings, headers: [...desktopSettings.headers] },
-    };
-    if (desktopSettings.headers.length) desktopSettings = { ...desktopSettings, headers: [] };
     settingsError = null;
     update();
     void invokeNative(request, {
@@ -489,7 +496,7 @@ export function createDesktopApplication(
   function recordResult(attempt: DesktopAttempt, result: DesktopResult): void {
     if (result.kind === "image") {
       attempt.output = result.result.output;
-      if (attempt.source?.kind === "file")
+      if (attempt.request?.source.kind === "file")
         attempt.localSavedOutput = result.result.saved_output ?? null;
       desktopHistory.complete(
         attempt.historyEntry,
@@ -503,7 +510,8 @@ export function createDesktopApplication(
   }
 
   function recordBatchResult(attempt: DesktopAttempt, batch: DesktopBatch): void {
-    if (attempt.source?.kind === "file") attempt.localSavedOutput = batch.saved_output ?? null;
+    if (attempt.request?.source.kind === "file")
+      attempt.localSavedOutput = batch.saved_output ?? null;
     const output = batch.items.find(
       (item) => item.state.kind === "saved" || item.state.kind === "prepared",
     )?.state;
@@ -741,8 +749,16 @@ export function createDesktopApplication(
       onRetrySameUrl() {
         if (!owns(attempt)) return;
 
-        if (attempt.source) startSource(attempt.source);
+        if (attempt.request) startSource(attempt.request.source);
       },
+      ...(attempt.request && !attempt.request.certificateException
+        ? {
+            onRetryWithoutCertificateChecks(origin: string) {
+              if (!owns(attempt) || !attempt.request) return;
+              startRequest({ ...attempt.request, certificateException: origin });
+            },
+          }
+        : {}),
       onReset() {
         if (!owns(attempt)) return;
         handleReset();
@@ -847,7 +863,7 @@ export function createDesktopApplication(
   hostWindow?.addEventListener("focus", onFocus);
   let stopOpeningSources: (() => void) | undefined;
   void onOpenSource((source) => {
-    if (disposed || (currentAttempt.source && !currentAttempt.settled)) return;
+    if (disposed || (currentAttempt.request && !currentAttempt.settled)) return;
     startSource(source);
   }).then(
     (stop) => {

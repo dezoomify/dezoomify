@@ -42,7 +42,9 @@
       "icons/icon.ico"
     ],
     "linux": {
-      "deb": {}
+      "deb": {
+        "depends": ["libssl3t64 | libssl3"]
+      }
     },
     "windows": {
       "nsis": {

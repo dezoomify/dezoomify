@@ -22,6 +22,12 @@ export interface DesktopIpc {
   listen(channel: string, handler: (event: { payload: unknown }) => void): Promise<unknown>;
 }
 
+export interface DesktopRequest {
+  source: DesktopSource;
+  settings: DesktopSettings;
+  certificateException?: string;
+}
+
 const ipc: DesktopIpc = { invoke, listen };
 let nextInvocation = 0;
 
@@ -127,7 +133,7 @@ function deliverNativeEvent(
  * immediately: startup waits for native registration, avoiding a cancel/start race.
  * Keep the invocation until its result is dismissed, then dispose it. */
 export async function invokeNative(
-  request: { source: DesktopSource; settings: DesktopSettings },
+  request: DesktopRequest,
   callbacks: NativeCallbacks,
   api: DesktopIpc = ipc,
 ): Promise<NativeInvocation> {
@@ -170,6 +176,7 @@ export async function invokeNative(
       job: id,
       source: request.source,
       settings: { ...request.settings, headers: [...request.settings.headers] },
+      ...(request.certificateException && { certificateException: request.certificateException }),
     })
     .then((response) => {
       return response as DesktopResult;

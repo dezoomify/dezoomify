@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::error::Error as StdError;
 use std::time::{Duration, Instant};
 
 use crate::client::{build_request, rebuild_for_redirect, EffectiveRequest};
@@ -34,6 +35,8 @@ impl From<reqwest::Error> for TransportError {
                     }
                 } else if error.is_builder() {
                     Error::BadUrl(failure)
+                } else if let Some(origin) = certificate_failure_origin(&error) {
+                    Error::TlsCertificate { origin, failure }
                 } else {
                     Error::NetworkFailure {
                         transport: ErrorTransport::Native,
@@ -44,6 +47,56 @@ impl From<reqwest::Error> for TransportError {
             &error,
         )
     }
+}
+
+fn certificate_failure_origin(error: &reqwest::Error) -> Option<String> {
+    let url = error.url().filter(|url| url.scheme() == "https")?;
+    if !error.is_connect() {
+        return None;
+    }
+    let mut cause = error.source();
+    while let Some(error) = cause {
+        if let Some(tls) = error.downcast_ref::<native_tls::Error>() {
+            return is_certificate_failure(tls).then(|| url.origin().ascii_serialization());
+        }
+        cause = error.source();
+    }
+    None
+}
+
+// native-tls does not expose a verification error kind. On Apple and Windows
+// the wrapped OS code is available in Debug, while Display may be localized.
+#[cfg(target_os = "macos")]
+fn is_certificate_failure(error: &native_tls::Error) -> bool {
+    let debug = format!("{error:?}");
+    let code = debug
+        .strip_prefix("Error { code: ")
+        .and_then(|value| value.split([',', ' ']).next())
+        .and_then(|value| value.parse::<i32>().ok());
+    matches!(
+        code,
+        Some(-9807 | -9808 | -9812..=-9815 | -9843 | -67602 | -67654 | -67818..=-67820 | -67843)
+    )
+}
+
+#[cfg(windows)]
+fn is_certificate_failure(error: &native_tls::Error) -> bool {
+    let debug = format!("{error:?}");
+    let code = debug
+        .strip_prefix("Os { code: ")
+        .and_then(|value| value.split_once(','))
+        .and_then(|(value, _)| value.parse::<i32>().ok())
+        .map(|code| code as u32);
+    // CERT_E_* trust policy failures, plus Schannel's certificate errors.
+    matches!(
+        code,
+        Some(0x800B0101..=0x800B0114 | 0x80090322 | 0x80090325 | 0x80090327 | 0x80090328)
+    )
+}
+
+#[cfg(not(any(target_os = "macos", windows)))]
+fn is_certificate_failure(error: &native_tls::Error) -> bool {
+    error.to_string().contains(":certificate verify failed:")
 }
 
 impl From<url::ParseError> for TransportError {
@@ -110,9 +163,26 @@ const RUNTIME_WORKERS: usize = 2;
 pub struct NativeTransport {
     pub(crate) diagnostics: Option<crate::diagnostics::Diagnostics>,
     runtime: std::sync::Arc<tokio::runtime::Runtime>,
-    client: reqwest::Client,
+    clients: Clients,
 }
 
+struct Clients {
+    default: reqwest::Client,
+    exception: Option<(String, reqwest::Client)>,
+}
+
+impl Clients {
+    fn for_request(&self, uri: &str) -> &reqwest::Client {
+        if let Some((origin, client)) = &self.exception {
+            if url::Url::parse(uri).is_ok_and(|url| {
+                url.scheme() == "https" && url.origin().ascii_serialization() == *origin
+            }) {
+                return client;
+            }
+        }
+        &self.default
+    }
+}
 impl NativeTransport {
     /// Build a transport from the fetch limits. Timeouts, pool sizing, and
     /// the TLS hatch come from `limits`; per-fetch byte/deadline bounds stay
@@ -147,29 +217,38 @@ impl NativeTransport {
         limits: &FetchLimits,
         runtime: std::sync::Arc<tokio::runtime::Runtime>,
     ) -> Result<Self, Error> {
-        let mut builder = reqwest::Client::builder()
-            .redirect(reqwest::redirect::Policy::none())
-            .retry(reqwest::retry::never())
-            .connect_timeout(limits.connect_timeout)
-            .pool_idle_timeout(Some(POOL_IDLE_TIMEOUT))
-            .pool_max_idle_per_host(limits.max_idle_per_host.max(1));
-        if limits.tls.accept_invalid_certs {
-            builder = builder.tls_danger_accept_invalid_certs(true);
-        } else {
-            builder = builder.tls_backend_preconfigured(tls_config()?);
-        }
-        let client = builder.build().map_err(|e| {
-            Error::Internal(
-                format!(
-                    "transport client could not be built: {}",
-                    dezoomify::model::chain_text(&e)
-                )
-                .into(),
-            )
-        })?;
+        let client = |accept_invalid_certs| {
+            reqwest::Client::builder()
+                .tls_backend_native()
+                .tls_danger_accept_invalid_certs(accept_invalid_certs)
+                .tls_danger_accept_invalid_hostnames(accept_invalid_certs)
+                .redirect(reqwest::redirect::Policy::none())
+                .retry(reqwest::retry::never())
+                .connect_timeout(limits.connect_timeout)
+                .pool_idle_timeout(Some(POOL_IDLE_TIMEOUT))
+                .pool_max_idle_per_host(limits.max_idle_per_host.max(1))
+                .build()
+                .map_err(|e| {
+                    Error::Internal(
+                        format!(
+                            "transport client could not be built: {}",
+                            dezoomify::model::chain_text(&e)
+                        )
+                        .into(),
+                    )
+                })
+        };
+        let default = client(limits.tls.accept_invalid_certs)?;
+        let exception = limits
+            .tls
+            .certificate_exception
+            .as_deref()
+            .filter(|origin| !uses_https_proxy(origin))
+            .map(|origin| client(true).map(|client| (origin.to_owned(), client)))
+            .transpose()?;
         Ok(Self {
             runtime,
-            client,
+            clients: Clients { default, exception },
             diagnostics: None,
         })
     }
@@ -280,7 +359,7 @@ impl NativeTransport {
             ));
         }
         let deadline = Instant::now() + limits.timeout;
-        fetch_loop(&self.client, request, user, limits, &deadline).await
+        fetch_loop(&self.clients, request, user, limits, &deadline).await
     }
 
     /// Block the calling (non-runtime) thread on one future. Never called
@@ -293,22 +372,14 @@ impl NativeTransport {
     }
 }
 
-/// Mozilla roots and an explicit provider: desktop plugins can enable another
-/// rustls provider, making automatic provider selection ambiguous.
-fn tls_config() -> Result<rustls::ClientConfig, Error> {
-    let mut roots = rustls::RootCertStore::empty();
-    roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
-    let builder = rustls::ClientConfig::builder_with_provider(std::sync::Arc::new(
-        rustls::crypto::aws_lc_rs::default_provider(),
-    ))
-    .with_safe_default_protocol_versions()
-    .map_err(|error| {
-        Error::Internal(format!("TLS protocols could not be configured: {error}").into())
-    })?;
-    let mut tls = builder.with_root_certificates(roots).with_no_client_auth();
-    // Reqwest leaves ALPN to the caller when given a preconfigured TLS client.
-    tls.alpn_protocols = vec![b"h2".to_vec(), b"http/1.1".to_vec()];
-    Ok(tls)
+fn uses_https_proxy(origin: &str) -> bool {
+    // Reqwest's native connector shares certificate policy with the HTTPS
+    // proxy connection. A site exception must not bypass proxy verification.
+    origin
+        .parse()
+        .ok()
+        .and_then(|uri| hyper_util::client::proxy::matcher::Matcher::from_system().intercept(&uri))
+        .is_some_and(|proxy| proxy.uri().scheme_str() == Some("https"))
 }
 
 fn is_http_uri(uri: &str) -> bool {
@@ -340,7 +411,7 @@ fn reject_userinfo_uri(uri: &str) -> Result<(), Error> {
 }
 
 async fn fetch_loop(
-    client: &reqwest::Client,
+    clients: &Clients,
     mut request: EffectiveRequest,
     user: Option<&UserHeaders>,
     limits: &FetchLimits,
@@ -363,7 +434,7 @@ async fn fetch_loop(
                 },
             });
         }
-        let response = fetch_once(client, &request, remaining).await?;
+        let response = fetch_once(clients.for_request(&request.uri), &request, remaining).await?;
         let status = response.status().as_u16();
         let location = response
             .headers()

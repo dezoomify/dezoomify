@@ -18,6 +18,7 @@ const COPY = {
   "rate-limited": "view.fail.rateDirect",
   timeout: "desktop.transport.stalled",
   "network-failure": "desktop.transport.stalled",
+  "tls-certificate": "desktop.transport.certificate",
   "policy-denied": "view.fail.policyBlocked",
   "bad-url": "desktop.transport.stalled",
   "bad-redirect": "desktop.transport.stalled",
@@ -162,6 +163,8 @@ function isJobErrorAt(value: unknown, depth: number): boolean {
   }
   const transport = (field: unknown) => typeof field === "string" && TRANSPORTS.has(field);
   switch (kind) {
+    case "tls-certificate":
+      return typeof record.origin === "string" && record.origin.startsWith("https://");
     case "http-error":
     case "browser-challenge":
       return isFiniteNumber(record.status) && transport(record.transport);
@@ -331,6 +334,8 @@ export function plainMessageFor(
       return limitMessage(cause.limit, host, product);
     case "rate-limited":
       return t(rateKey(cause.transport));
+    case "tls-certificate":
+      return t("desktop.transport.certificate", { origin: cause.origin });
     case "http-error": {
       if (cause.status === 404 || cause.status === 410)
         return t(isTileRequest(error) ? "view.fail.tileNotFound" : "view.fail.httpNotFound");

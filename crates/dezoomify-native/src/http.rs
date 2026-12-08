@@ -40,12 +40,12 @@ impl UserHeaders {
 
 use dezoomify::model::Error;
 
-/// TLS policy for one logical fetch. `accept_invalid_certs` is
-/// explicitly requested by the user via the CLI
-/// `--accept-invalid-certs` flag; it is never enabled by default.
+/// TLS policy for one job. Exceptions are never enabled by default.
 #[derive(Clone, Debug, Default)]
 pub struct TlsPolicy {
     pub accept_invalid_certs: bool,
+    /// Canonical HTTPS origin, checked again at every redirect.
+    pub certificate_exception: Option<String>,
 }
 
 #[derive(Clone, Debug)]

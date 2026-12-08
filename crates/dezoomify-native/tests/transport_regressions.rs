@@ -28,6 +28,54 @@ fn transport() -> NativeTransport {
 }
 
 #[test]
+fn certificate_retry_is_limited_to_one_https_origin() {
+    use dezoomify::model::{RequestPurpose, ResourceRequest};
+
+    let other = NodeServer::raw_tls(|_| panic!("unapproved origin received an HTTP request"));
+    let other_origin = other.origin.clone();
+    let server = NodeServer::raw_tls(move |request| {
+        if request.path == "/redirect" {
+            let target = format!("{other_origin}/image");
+            response("HTTP/1.1 302 Found", &[("location", &target)], b"").into()
+        } else {
+            response("HTTP/1.1 200 OK", &[], b"image bytes").into()
+        }
+    });
+    let fetch = |limits: &FetchLimits, path| {
+        let transport = NativeTransport::new(limits).unwrap();
+        let request = ResourceRequest {
+            uri: format!("{}{path}", server.origin),
+            purpose: RequestPurpose::Metadata,
+            headers: vec![],
+        };
+        transport.block_on(transport.fetch_resource(&request, None, limits))
+    };
+    let verified = limits();
+    let error = fetch(&verified, "/image").unwrap_err();
+    assert!(
+        matches!(error.cause(), Error::TlsCertificate { origin, .. } if origin == &server.origin),
+        "{error:?}"
+    );
+    assert!(!error.retryable());
+
+    let mut exception = limits();
+    exception.tls.certificate_exception = Some(server.origin.clone());
+    assert_eq!(fetch(&exception, "/image").unwrap().body, b"image bytes");
+    let error = fetch(&exception, "/redirect").unwrap_err();
+    assert!(
+        matches!(error.cause(), Error::TlsCertificate { origin, .. } if origin == &other.origin),
+        "{error:?}"
+    );
+
+    assert!(matches!(
+        fetch(&verified, "/image").unwrap_err().cause(),
+        Error::TlsCertificate { .. }
+    ));
+    server.join().unwrap();
+    other.join().unwrap();
+}
+
+#[test]
 fn generated_requests_keep_headers_and_redirect_results_for_every_purpose() {
     use dezoomify::model::{Header, RequestPurpose, ResourceRequest};
     let requests = Arc::new(AtomicUsize::new(0));

@@ -35,6 +35,8 @@ sensitive addresses before sharing.
 ## Build and contribute
 
 Install Rust and the Node.js version in [`.node-version`](.node-version).
+On Linux, native builds also need OpenSSL development headers and `pkg-config`
+(`libssl-dev` and `pkg-config` on Debian and Ubuntu).
 
 ```sh
 cargo xtask setup
