@@ -39,6 +39,7 @@ const capabilities = {
   identifier: "generated",
   permissions: [
     "core:default",
+    "core:window:allow-start-dragging",
     "dialog:allow-open",
     "opener:allow-open-url",
     ...commands.map((name) => `dezoomify:allow-${name.replaceAll("_", "-")}`),

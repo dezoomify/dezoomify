@@ -10,6 +10,45 @@ body {
   text-align: left;
 }
 
+.dz-desktop-toolbar {
+  --dz-toolbar-inset: var(--dz-page-gutter);
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 50;
+  display: flex;
+  flex: 0 0 auto;
+  justify-content: flex-end;
+  align-items: center;
+  min-block-size: 40px;
+  padding-inline-end: var(--dz-toolbar-inset);
+  background: var(--dz-page-bg);
+}
+
+.dz-desktop-toolbar:has(#dz-window-title:not([hidden])) {
+  background: var(--dz-surface-gradient);
+  border-block-end: 1px solid var(--dz-divider);
+}
+
+#dz-window-title {
+  display: flex;
+  flex: 1;
+  align-self: stretch;
+  align-items: center;
+  min-inline-size: 0;
+  /* macOS draws the window controls over the webview at the leading edge. */
+  padding-left: 84px;
+  color: var(--dz-text-secondary);
+  font-size: 0.875rem;
+  font-weight: 600;
+  user-select: none;
+}
+
+#dz-window-title span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* The job and history views allocate the space below the toolbar. */
 #root.dz-main {
   flex: 1 0 auto;
