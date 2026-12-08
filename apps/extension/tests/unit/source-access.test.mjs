@@ -856,7 +856,7 @@ test("source scan rejects a malformed boundary result", async () => {
   }
 });
 
-test("source access validates partial response range headers and exact payload length", async () => {
+test("source access accepts short partial responses and rejects wrong ranges or oversized bodies", async () => {
   const valid = {
     ok: true,
     documentUrl: SOURCE_URL,
@@ -864,13 +864,13 @@ test("source access validates partial response range headers and exact payload l
     url: "https://gallery.example/image.zif",
     buffer: new TextEncoder().encode("data").buffer,
     contentRange: "bytes 10-13/100",
-    contentLength: "4",
   };
-  for (const [changes, error] of [
-    [{}, undefined],
-    [{ contentRange: undefined }, undefined],
-    [{ contentRange: "bytes 0-3/100" }, "bad-url"],
-    [{ contentRange: undefined, buffer: Uint8Array.of(1, 2, 3).buffer }, "bad-url"],
+  for (const [changes, expected, error] of [
+    [{}, "data"],
+    [{ contentRange: undefined }, "data"],
+    [{ contentRange: "bytes 0-3/100" }, undefined, "bad-url"],
+    [{ contentRange: undefined, buffer: new TextEncoder().encode("dat").buffer }, "dat"],
+    [{ buffer: new TextEncoder().encode("data!").buffer }, undefined, "size-limit"],
   ]) {
     const fake = fakeBrowser(async () => snapshot());
     fake.setPortReply(() => ({ ...valid, ...changes }));
@@ -881,7 +881,7 @@ test("source access validates partial response range headers and exact payload l
         new AbortController().signal,
       );
       if (error) await assert.rejects(pending, { kind: error });
-      else assert.equal(new TextDecoder().decode((await pending).bytes), "data");
+      else assert.equal(new TextDecoder().decode((await pending).bytes), expected);
     } finally {
       source.dispose();
     }

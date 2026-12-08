@@ -37,37 +37,29 @@ export function requestedByteRange(headers: ResourceRequest["headers"]): ByteRan
   return { start, end, length };
 }
 
-/** A missing Content-Range leaves the requested offset unverified. */
+/** A missing Content-Range leaves the requested offset unverified. The
+ * consumer decides whether a short body is usable. */
 export function validateByteRangeResponse(
   range: ByteRange,
   status: number,
   contentRange: string | null | undefined,
-  contentLength?: string | null,
 ): void {
   if (status !== 206) throw invalid(`expected HTTP 206, received ${status}`);
   if (contentRange !== null && contentRange !== undefined) {
     const match = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(contentRange);
+    const end = Number(match?.[2]);
     if (
       !match ||
       Number(match[1]) !== range.start ||
-      Number(match[2]) !== range.end ||
+      end < range.start ||
+      end > range.end ||
       !Number.isSafeInteger(Number(match[3])) ||
-      Number(match[3]) <= range.end
+      Number(match[3]) <= end
     )
       throw invalid(
         `Content-Range does not match bytes=${range.start}-${range.end}: ${contentRange.slice(0, 256)}`,
       );
   }
-  if (
-    contentLength !== undefined &&
-    contentLength !== null &&
-    (!/^\d+$/.test(contentLength) || Number(contentLength) !== range.length)
-  )
-    throw invalid(`Content-Length does not match ${range.length}: ${contentLength.slice(0, 256)}`);
-}
-
-export function validateByteRangeLength(range: ByteRange, length: number): void {
-  if (length !== range.length) throw invalid(`expected ${range.length} bytes, received ${length}`);
 }
 
 /** Read only the requested bytes; never consume a full ignored-range response. */
@@ -79,19 +71,12 @@ export async function readRequestedBytes(
 ): Promise<Uint8Array<ArrayBuffer>> {
   if (!range) return readResponseBytes(response, maxBytes, signal);
   try {
-    validateByteRangeResponse(
-      range,
-      response.status,
-      response.headers.get("content-range"),
-      response.headers.get("content-length"),
-    );
+    validateByteRangeResponse(range, response.status, response.headers.get("content-range"));
     if (range.length > maxBytes)
       throw { kind: "size-limit", max_bytes: maxBytes } satisfies JobError;
   } catch (error) {
     void response.body?.cancel().catch(() => {});
     throw error;
   }
-  const bytes = await readResponseBytes(response, range.length, signal);
-  validateByteRangeLength(range, bytes.byteLength);
-  return bytes;
+  return readResponseBytes(response, range.length, signal);
 }

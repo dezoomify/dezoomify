@@ -10,7 +10,6 @@ import {
   type TilePixels,
   TimeoutError,
   VIEWER_TILE_BYTE_LIMIT,
-  validateByteRangeLength,
   validateByteRangeResponse,
   validateRequestHeaders,
 } from "@dezoomify/browser-runtime";
@@ -159,8 +158,6 @@ function validFetchResult(value: unknown, expectedUrl: string): value is FetchRe
       (typeof value.contentType === "string" && value.contentType.length <= 256)) &&
     (value.contentRange === undefined ||
       (typeof value.contentRange === "string" && value.contentRange.length <= 256)) &&
-    (value.contentLength === undefined ||
-      (typeof value.contentLength === "string" && value.contentLength.length <= 256)) &&
     value.buffer instanceof ArrayBuffer &&
     value.buffer.byteLength <= SOURCE_FETCH_BYTE_LIMIT &&
     typeof value.status === "number" &&
@@ -182,8 +179,8 @@ function readSourcePayload(
     throw transportError("bad-url", "invalid source fetch result");
   if (!result.ok) throw errorFromPayload(result.error);
   if (range) {
-    validateByteRangeResponse(range, result.status, result.contentRange, result.contentLength);
-    validateByteRangeLength(range, result.buffer.byteLength);
+    validateByteRangeResponse(range, result.status, result.contentRange);
+    if (result.buffer.byteLength > range.length) throw new SizeLimitError(range.length);
   }
   return {
     bytes: new Uint8Array(result.buffer),

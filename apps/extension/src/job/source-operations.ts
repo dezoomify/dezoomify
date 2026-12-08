@@ -112,7 +112,6 @@ export async function fetchSource(
       documentUrl: string;
       contentType?: string;
       contentRange?: string;
-      contentLength?: string;
     }
 > {
   const maxBytes = Math.min(SOURCE_FETCH_BYTE_LIMIT, request.rangeBytes ?? SOURCE_FETCH_BYTE_LIMIT);
@@ -191,13 +190,11 @@ export async function fetchSource(
 
   function rangeResponseFacts(response: Response): {
     contentRange?: string;
-    contentLength?: string;
   } {
     return request.rangeBytes === undefined
       ? {}
       : {
           contentRange: response.headers.get("content-range")?.slice(0, 256),
-          contentLength: response.headers.get("content-length") ?? undefined,
         };
   }
 
