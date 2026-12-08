@@ -25,7 +25,7 @@ export interface DesktopIpc {
 export interface DesktopRequest {
   source: DesktopSource;
   settings: DesktopSettings;
-  certificateException?: string;
+  acceptInvalidCerts?: boolean;
 }
 
 const ipc: DesktopIpc = { invoke, listen };
@@ -176,7 +176,7 @@ export async function invokeNative(
       job: id,
       source: request.source,
       settings: { ...request.settings, headers: [...request.settings.headers] },
-      ...(request.certificateException && { certificateException: request.certificateException }),
+      ...(request.acceptInvalidCerts && { acceptInvalidCerts: true }),
     })
     .then((response) => {
       return response as DesktopResult;

@@ -200,7 +200,7 @@ export const fr = {
   "view.fail.retry": "Réessayer",
   "desktop.transport.certificate": "Impossible de vérifier le certificat de {origin}.",
   "desktop.transport.certificateWarning":
-    "Sans vérification, quelqu’un pourrait intercepter le téléchargement ou les identifiants envoyés à ce site.",
+    "Cette tentative ne vérifie aucun certificat pour le téléchargement. Quelqu’un pourrait intercepter l’image ou les identifiants que vous envoyez.",
   "desktop.transport.certificateRetry": "Réessayer sans vérifier le certificat",
   "view.fail.canvasAllocation":
     "Cette image est trop grande pour cet onglet. Essayez l’application de bureau pour enregistrer une image plus grande.",

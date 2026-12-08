@@ -767,10 +767,8 @@ function FailedView({
   const { onCopyText, onReset } = callbacks;
   const cause = causeOf(error);
   const retryWithoutCertificateChecks =
-    product === "desktop" &&
-    cause.kind === "tls-certificate" &&
-    callbacks.onRetryWithoutCertificateChecks
-      ? () => callbacks.onRetryWithoutCertificateChecks?.(cause.origin)
+    product === "desktop" && cause.kind === "tls-certificate"
+      ? callbacks.onRetryWithoutCertificateChecks
       : undefined;
   return (
     <section

@@ -339,7 +339,6 @@ impl<'a> NativeHost<'a> {
             max_idle_per_host: options.max_idle_per_host,
             tls: TlsPolicy {
                 accept_invalid_certs: options.accept_invalid_certs,
-                certificate_exception: options.certificate_exception.clone(),
             },
             ..FetchLimits::default()
         };

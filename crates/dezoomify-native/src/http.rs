@@ -44,8 +44,6 @@ use dezoomify::model::Error;
 #[derive(Clone, Debug, Default)]
 pub struct TlsPolicy {
     pub accept_invalid_certs: bool,
-    /// Canonical HTTPS origin, checked again at every redirect.
-    pub certificate_exception: Option<String>,
 }
 
 #[derive(Clone, Debug)]

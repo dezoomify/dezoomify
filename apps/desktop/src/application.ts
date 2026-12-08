@@ -387,7 +387,7 @@ export function createDesktopApplication(
 
   function launchNativeJob(request: DesktopRequest): void {
     const attempt = currentAttempt;
-    const { source, settings, certificateException } = request;
+    const { source, settings, acceptInvalidCerts } = request;
     const sourceText = source.kind === "url" ? source.url : source.path;
     attempt.request = request;
     attempt.sourceText = sourceText;
@@ -396,7 +396,7 @@ export function createDesktopApplication(
       input: sourceText,
       submitted: {
         ...settings,
-        certificate_exception: certificateException,
+        accept_invalid_certs: acceptInvalidCerts,
         // Raw header lines carry values, so they never enter diagnostics.
         headers: undefined,
       },
@@ -751,11 +751,11 @@ export function createDesktopApplication(
 
         if (attempt.request) startSource(attempt.request.source);
       },
-      ...(attempt.request && !attempt.request.certificateException
+      ...(attempt.request && !attempt.request.acceptInvalidCerts
         ? {
-            onRetryWithoutCertificateChecks(origin: string) {
+            onRetryWithoutCertificateChecks() {
               if (!owns(attempt) || !attempt.request) return;
-              startRequest({ ...attempt.request, certificateException: origin });
+              startRequest({ ...attempt.request, acceptInvalidCerts: true });
             },
           }
         : {}),

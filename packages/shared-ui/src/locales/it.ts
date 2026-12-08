@@ -202,7 +202,7 @@ export const it = {
   "view.fail.retry": "Riprova",
   "desktop.transport.certificate": "Impossibile verificare il certificato di {origin}.",
   "desktop.transport.certificateWarning":
-    "Senza verifica, qualcuno potrebbe intercettare il download o le credenziali inviate a questo sito.",
+    "Questo tentativo non verifica i certificati di nessuna connessione usata per il download. Qualcuno potrebbe intercettare l’immagine o le credenziali che invii.",
   "desktop.transport.certificateRetry": "Riprova senza verificare il certificato",
   "view.fail.canvasAllocation":
     "Questa immagine è troppo grande per questa scheda del browser. Prova l’applicazione desktop per salvare un’immagine più grande.",

@@ -1244,7 +1244,6 @@ dependencies = [
  "flate2",
  "generic-pdf-writer",
  "hayro-syntax",
- "hyper-util",
  "image",
  "native-tls",
  "openjp2",

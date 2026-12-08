@@ -389,7 +389,7 @@ const en = {
   "desktop.transport.stalled": "Couldn’t reach {host}. Check your connection and try again.",
   "desktop.transport.certificate": "Couldn’t verify the certificate for {origin}.",
   "desktop.transport.certificateWarning":
-    "Without verification, someone could intercept the download or any credentials sent to this site.",
+    "This retry skips certificate checks for every connection in the download. Someone could intercept the image or any credentials you send.",
   "desktop.transport.certificateRetry": "Retry without certificate checks",
   "desktop.output.writeFail":
     "Could not write this image from {host}. Choose a different save destination and try again.",

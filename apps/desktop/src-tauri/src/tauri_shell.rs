@@ -215,7 +215,7 @@ async fn dezoomify(
     job: String,
     source: DesktopSource,
     settings: Option<serde_json::Value>,
-    certificate_exception: Option<String>,
+    accept_invalid_certs: Option<bool>,
 ) -> Result<DesktopResult, Error> {
     let is_file = matches!(source, DesktopSource::File { .. });
     let validated_source = source.clone();
@@ -230,7 +230,7 @@ async fn dezoomify(
         .unwrap_or_else(crate::settings::DesktopSettings::with_defaults);
     let mut options = crate::settings::job_options_for(&settings)
         .map_err(|message| Error::InvalidSettings(message.into()))?;
-    options.certificate_exception = certificate_exception.clone();
+    options.accept_invalid_certs = accept_invalid_certs.unwrap_or_default();
     let registration = {
         let mut jobs = lock_table(&state)?;
         if is_file && jobs.is_busy() {
@@ -242,7 +242,7 @@ async fn dezoomify(
     };
     registration.diagnostics.context(serde_json::json!({
         "source": source,
-        "certificate_exception": certificate_exception,
+        "accept_invalid_certs": options.accept_invalid_certs,
     }));
     if let Err(error) = app.emit(
         crate::jobs::CHANNEL_REGISTERED,

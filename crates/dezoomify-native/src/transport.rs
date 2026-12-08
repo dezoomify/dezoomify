@@ -163,26 +163,9 @@ const RUNTIME_WORKERS: usize = 2;
 pub struct NativeTransport {
     pub(crate) diagnostics: Option<crate::diagnostics::Diagnostics>,
     runtime: std::sync::Arc<tokio::runtime::Runtime>,
-    clients: Clients,
+    client: reqwest::Client,
 }
 
-struct Clients {
-    default: reqwest::Client,
-    exception: Option<(String, reqwest::Client)>,
-}
-
-impl Clients {
-    fn for_request(&self, uri: &str) -> &reqwest::Client {
-        if let Some((origin, client)) = &self.exception {
-            if url::Url::parse(uri).is_ok_and(|url| {
-                url.scheme() == "https" && url.origin().ascii_serialization() == *origin
-            }) {
-                return client;
-            }
-        }
-        &self.default
-    }
-}
 impl NativeTransport {
     /// Build a transport from the fetch limits. Timeouts, pool sizing, and
     /// the TLS hatch come from `limits`; per-fetch byte/deadline bounds stay
@@ -217,38 +200,29 @@ impl NativeTransport {
         limits: &FetchLimits,
         runtime: std::sync::Arc<tokio::runtime::Runtime>,
     ) -> Result<Self, Error> {
-        let client = |accept_invalid_certs| {
-            reqwest::Client::builder()
-                .tls_backend_native()
-                .tls_danger_accept_invalid_certs(accept_invalid_certs)
-                .tls_danger_accept_invalid_hostnames(accept_invalid_certs)
-                .redirect(reqwest::redirect::Policy::none())
-                .retry(reqwest::retry::never())
-                .connect_timeout(limits.connect_timeout)
-                .pool_idle_timeout(Some(POOL_IDLE_TIMEOUT))
-                .pool_max_idle_per_host(limits.max_idle_per_host.max(1))
-                .build()
-                .map_err(|e| {
-                    Error::Internal(
-                        format!(
-                            "transport client could not be built: {}",
-                            dezoomify::model::chain_text(&e)
-                        )
-                        .into(),
+        let accept_invalid_certs = limits.tls.accept_invalid_certs;
+        let client = reqwest::Client::builder()
+            .tls_backend_native()
+            .tls_danger_accept_invalid_certs(accept_invalid_certs)
+            .tls_danger_accept_invalid_hostnames(accept_invalid_certs)
+            .redirect(reqwest::redirect::Policy::none())
+            .retry(reqwest::retry::never())
+            .connect_timeout(limits.connect_timeout)
+            .pool_idle_timeout(Some(POOL_IDLE_TIMEOUT))
+            .pool_max_idle_per_host(limits.max_idle_per_host.max(1))
+            .build()
+            .map_err(|e| {
+                Error::Internal(
+                    format!(
+                        "transport client could not be built: {}",
+                        dezoomify::model::chain_text(&e)
                     )
-                })
-        };
-        let default = client(limits.tls.accept_invalid_certs)?;
-        let exception = limits
-            .tls
-            .certificate_exception
-            .as_deref()
-            .filter(|origin| !uses_https_proxy(origin))
-            .map(|origin| client(true).map(|client| (origin.to_owned(), client)))
-            .transpose()?;
+                    .into(),
+                )
+            })?;
         Ok(Self {
             runtime,
-            clients: Clients { default, exception },
+            client,
             diagnostics: None,
         })
     }
@@ -359,7 +333,7 @@ impl NativeTransport {
             ));
         }
         let deadline = Instant::now() + limits.timeout;
-        fetch_loop(&self.clients, request, user, limits, &deadline).await
+        fetch_loop(&self.client, request, user, limits, &deadline).await
     }
 
     /// Block the calling (non-runtime) thread on one future. Never called
@@ -370,16 +344,6 @@ impl NativeTransport {
     {
         self.runtime.block_on(future)
     }
-}
-
-fn uses_https_proxy(origin: &str) -> bool {
-    // Reqwest's native connector shares certificate policy with the HTTPS
-    // proxy connection. A site exception must not bypass proxy verification.
-    origin
-        .parse()
-        .ok()
-        .and_then(|uri| hyper_util::client::proxy::matcher::Matcher::from_system().intercept(&uri))
-        .is_some_and(|proxy| proxy.uri().scheme_str() == Some("https"))
 }
 
 fn is_http_uri(uri: &str) -> bool {
@@ -411,7 +375,7 @@ fn reject_userinfo_uri(uri: &str) -> Result<(), Error> {
 }
 
 async fn fetch_loop(
-    clients: &Clients,
+    client: &reqwest::Client,
     mut request: EffectiveRequest,
     user: Option<&UserHeaders>,
     limits: &FetchLimits,
@@ -434,7 +398,7 @@ async fn fetch_loop(
                 },
             });
         }
-        let response = fetch_once(clients.for_request(&request.uri), &request, remaining).await?;
+        let response = fetch_once(client, &request, remaining).await?;
         let status = response.status().as_u16();
         let location = response
             .headers()

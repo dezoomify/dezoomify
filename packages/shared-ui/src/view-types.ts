@@ -10,7 +10,7 @@ export interface ViewCallbacks {
   onCancel(): void;
   onReset?(): void;
   onRetrySameUrl?(): void;
-  onRetryWithoutCertificateChecks?(origin: string): void;
+  onRetryWithoutCertificateChecks?(): void;
   onRetryChoice?(choice: RetryChoice): void;
   onSave?(): void;
   onOpenOutput?(): Promise<void>;

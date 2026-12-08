@@ -28,10 +28,11 @@ fn transport() -> NativeTransport {
 }
 
 #[test]
-fn certificate_retry_is_limited_to_one_https_origin() {
+fn certificate_retry_skips_checks_for_one_job_including_redirects() {
     use dezoomify::model::{RequestPurpose, ResourceRequest};
 
-    let other = NodeServer::raw_tls(|_| panic!("unapproved origin received an HTTP request"));
+    let other =
+        NodeServer::raw_tls(|_| response("HTTP/1.1 200 OK", &[], b"redirected bytes").into());
     let other_origin = other.origin.clone();
     let server = NodeServer::raw_tls(move |request| {
         if request.path == "/redirect" {
@@ -54,9 +55,12 @@ fn certificate_retry_is_limited_to_one_https_origin() {
     assert_certificate_failure(fetch(&verified, "/image").unwrap_err(), &server.origin);
 
     let mut exception = limits();
-    exception.tls.certificate_exception = Some(server.origin.clone());
+    exception.tls.accept_invalid_certs = true;
     assert_eq!(fetch(&exception, "/image").unwrap().body, b"image bytes");
-    assert_certificate_failure(fetch(&exception, "/redirect").unwrap_err(), &other.origin);
+    assert_eq!(
+        fetch(&exception, "/redirect").unwrap().body,
+        b"redirected bytes"
+    );
     assert_certificate_failure(fetch(&verified, "/image").unwrap_err(), &server.origin);
     server.join().unwrap();
     other.join().unwrap();

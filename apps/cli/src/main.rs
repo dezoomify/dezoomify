@@ -607,7 +607,6 @@ fn fetch_bulk_url(
     let limits = FetchLimits {
         tls: TlsPolicy {
             accept_invalid_certs,
-            ..TlsPolicy::default()
         },
         ..FetchLimits::default()
     };

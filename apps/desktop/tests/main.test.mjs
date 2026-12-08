@@ -12,7 +12,7 @@ test("desktop chooses the first supported system language", () => {
   assert.equal(root.querySelector("#dz-url-input").placeholder, t("view.input.placeholder"));
 });
 
-test("certificate failure offers one retry for the failing origin without changing future jobs", async () => {
+test("certificate failure offers one retry without certificate checks or changes to future jobs", async () => {
   const { root, invocations, start, reset } = mountDesktop();
   const initial = await start();
   const origin = "https://tiles.test:8443";
@@ -27,6 +27,7 @@ test("certificate failure offers one retry for the failing origin without changi
   };
   await act(async () => initial.reject(failure));
   assert.match(root.textContent, /verify the certificate for https:\/\/tiles\.test:8443/);
+  assert.match(root.textContent, /skips certificate checks for every connection/);
   assert.match(root.textContent, /could intercept/);
   assert.equal(root.querySelector("#dz-btn-try-again"), null);
   const retryButton = () => root.querySelector("#dz-btn-retry-without-certificate-checks");
@@ -34,7 +35,7 @@ test("certificate failure offers one retry for the failing origin without changi
   await flush();
   assert.equal(invocations.length, 2);
   const retry = invocations[1];
-  assert.deepEqual(retry.request, { ...initial.request, certificateException: origin });
+  assert.deepEqual(retry.request, { ...initial.request, acceptInvalidCerts: true });
   await act(async () => retry.reject(failure));
   assert.equal(retryButton(), null);
   await reset();
