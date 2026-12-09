@@ -275,8 +275,13 @@ test("native file-open subscription accepts file sources and releases its listen
   assert.equal(api.handlers.size, 0);
 });
 
-test("raw header lines cross IPC as typed and Rust rejections return untouched", async () => {
-  const headers = ["Referer: https://example.com/viewer", "not a header line", "X-Test: a b"];
+test("header values keep their colons and invalid names still reach native validation", async () => {
+  const headers = [
+    { name: "Referer", value: "https://example.com/viewer" },
+    { name: "", value: "" },
+    { name: "X-Test", value: "" },
+    { name: "Bad:Name", value: "a b" },
+  ];
   const settings = { ...defaultSettings(), retries: 500, headers };
   const api = platform();
   const handle = await invokeNative(
@@ -284,11 +289,11 @@ test("raw header lines cross IPC as typed and Rust rejections return untouched",
     { progress() {}, retry() {} },
     api,
   );
-  assert.deepEqual(
-    api.calls[0].args.settings.headers,
-    headers,
-    "raw header text is submitted as-is; Rust is the single validator",
-  );
+  assert.deepEqual(api.calls[0].args.settings.headers, [
+    "Referer: https://example.com/viewer",
+    "X-Test: ",
+    ":",
+  ]);
   assert.equal(api.calls[0].args.settings.retries, 500, "no client-side bounds pre-validate");
   const rejection = { kind: "invalid-settings", detail: "invalid header: bad name" };
   api.reject(rejection);

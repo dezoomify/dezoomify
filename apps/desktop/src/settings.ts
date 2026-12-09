@@ -10,8 +10,8 @@
 // - request headers for the next job only
 //
 // Rust is the single validator
-// (`apps/desktop/src-tauri/src/settings.rs::parse_settings`): raw values
-// cross IPC unchanged and typed rejection reasons flow back on save. This
+// (`apps/desktop/src-tauri/src/settings.rs::parse_settings`): typed rejection
+// reasons flow back on save. The native adapter serializes header rows for IPC. This
 // module keeps the types, shape normalization on load, and the webview
 // local file (localStorage key `dezoomify.desktop.settings.v1`) with
 // fail-closed to defaults. No Tauri store plugin is required. Header
@@ -35,7 +35,12 @@ export interface DesktopSettings {
   readonly retries: number;
   readonly network_profile: NetworkProfile;
   readonly cache_dir: string | null;
-  readonly headers: ReadonlyArray<string>;
+  readonly headers: readonly RequestHeader[];
+}
+
+export interface RequestHeader {
+  readonly name: string;
+  readonly value: string;
 }
 
 export const SETTINGS_STORAGE_KEY = "dezoomify.desktop.settings.v1" as const;
@@ -79,11 +84,6 @@ export async function defaultOutputDirectory(): Promise<string | null> {
   } catch {
     return null;
   }
-}
-
-/** Stored header lines as editable text (one raw `Name: value` per line). */
-export function headersToEditableText(headers: ReadonlyArray<string>): string {
-  return headers.join("\n");
 }
 
 interface MemoryStore {

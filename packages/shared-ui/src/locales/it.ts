@@ -408,12 +408,17 @@ export const it = {
   "desktop.advanced.height": "Altezza",
   "desktop.advanced.retries": "Tentativi",
   "desktop.advanced.retriesDesc": "Tentativi automatici prima di chiedere se riprovare una volta.",
-  "desktop.advanced.resumeCache": "Cache di ripresa",
-  "desktop.advanced.resumeCacheDesc": "Riutilizza i tasselli dopo un salvataggio interrotto.",
-  "desktop.advanced.choose": "Scegli…",
-  "desktop.advanced.change": "Modifica…",
+  "desktop.advanced.resumeCache": "Cartella cache dei tasselli",
+  "desktop.advanced.resumeCacheDesc":
+    "Conserva qui i tasselli scaricati per riutilizzarli quando riavvii un download interrotto.",
+  "desktop.advanced.choose": "Scegli cartella…",
+  "desktop.advanced.change": "Cambia cartella…",
   "desktop.advanced.headers": "Intestazioni della richiesta",
   "desktop.advanced.headersDesc": "Le intestazioni valgono solo per il prossimo download.",
+  "desktop.advanced.headerName": "Nome",
+  "desktop.advanced.headerValue": "Valore",
+  "desktop.advanced.addHeader": "Aggiungi intestazione",
+  "desktop.advanced.removeHeader": "Rimuovi intestazione",
   // Extension job-tab user copy, rendered through the same `t(key, vars)`
   // shape; log and diagnostics lines stay literal English and never use these
   // keys. `test/ui-i18n.test.mjs` fails when the page renders a key outside

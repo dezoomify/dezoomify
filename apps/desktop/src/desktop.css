@@ -177,52 +177,72 @@ body {
 }
 
 #dz-desktop-settings .dz-settings-dialog {
-  width: min(700px, calc(100vw - 2rem));
-  max-width: none;
-  height: fit-content;
-  max-height: min(720px, calc(100vh - 3rem));
+  --dz-settings-inset: clamp(var(--dz-space-3), 4vw, var(--dz-space-5));
+  --dz-settings-number-width: 7rem;
+  position: fixed;
+  inset: 0;
+  inline-size: min(42rem, calc(100% - 2rem));
+  max-inline-size: none;
+  max-block-size: calc(100dvh - 2rem);
   margin: auto;
   padding: 0;
   overflow: hidden;
+  overflow-wrap: anywhere;
+  background: var(--dz-page-bg);
+  background-color: light-dark(#fcf7f2, #24211f);
+  clip-path: none;
+  transition: none;
+}
+
+#dz-desktop-settings .dz-settings-dialog[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+#dz-desktop-settings .dz-settings-dialog::backdrop {
+  background: rgb(18 16 15 / 64%);
+  backdrop-filter: none;
 }
 
 #dz-desktop-settings .dz-settings-sheet {
-  height: fit-content;
-  max-height: min(720px, calc(100vh - 3rem));
   overflow-y: auto;
-  padding: 0 1.5rem 1.25rem;
+  overscroll-behavior: contain;
+  scroll-padding-block: var(--dz-space-2);
+  padding: 0 var(--dz-settings-inset) var(--dz-space-2);
 }
 
 #dz-desktop-settings .dz-settings-sheet-head {
-  position: sticky;
-  top: 0;
-  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 64px;
-  margin: 0 -1.5rem;
-  padding: 0 1.5rem;
-  background: color-mix(in srgb, var(--dz-page-bg) 92%, var(--dz-surface-border));
-  border-bottom: 1px solid var(--dz-surface-border);
+  gap: var(--dz-space-3);
+  padding: var(--dz-space-3) var(--dz-settings-inset);
+  border-block-end: 1px solid var(--dz-surface-border);
 }
 
 #dz-desktop-settings .dz-settings-sheet-head h2 {
   margin: 0;
-  font-size: 1.05rem;
-  letter-spacing: -0.01em;
+  font-size: 1.125rem;
+}
+
+#dz-desktop-settings .dz-settings-close {
+  flex: none;
 }
 
 #dz-desktop-settings .dz-preference-row {
   display: grid;
-  grid-template-columns: minmax(220px, 1fr) minmax(180px, auto);
-  gap: 1.5rem;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+  gap: var(--dz-space-3);
   align-items: center;
-  min-height: 76px;
-  border-bottom: 1px solid color-mix(in srgb, var(--dz-surface-border) 68%, transparent);
+  padding-block: var(--dz-space-3);
+  border-block-end: 1px solid var(--dz-surface-border);
 }
 
-#dz-desktop-settings .dz-preference-row > div:first-child {
+#dz-desktop-settings .dz-preference-row > :last-child {
+  justify-self: end;
+}
+
+#dz-desktop-settings .dz-preference-row > :first-child {
   display: flex;
   min-width: 0;
   flex-direction: column;
@@ -235,9 +255,9 @@ body {
   font-weight: 650;
 }
 
-#dz-desktop-settings .dz-preference-row span {
+#dz-desktop-settings :is(.dz-preference-row, .dz-header-row :where(label)) span {
   color: var(--dz-text-muted);
-  font-size: 0.76rem;
+  font-size: 0.8125rem;
   line-height: 1.4;
 }
 
@@ -270,35 +290,85 @@ body {
 
 #dz-desktop-settings .dz-size-control {
   display: grid;
-  grid-template-columns: 84px auto 84px;
-  gap: 0.45rem;
-  align-items: center;
-  color: var(--dz-text-muted);
+  grid-template-columns:
+    minmax(0, var(--dz-settings-number-width)) var(--dz-space-5)
+    minmax(0, var(--dz-settings-number-width));
+  align-items: end;
+}
+
+#dz-desktop-settings .dz-size-control label {
+  display: grid;
+  gap: var(--dz-space-1);
+}
+
+#dz-desktop-settings .dz-size-control > span {
+  display: grid;
+  min-block-size: var(--dz-control-size);
+  place-items: center;
 }
 
 #dz-desktop-settings .dz-number-control {
-  inline-size: 84px;
+  inline-size: min(100%, var(--dz-settings-number-width));
   font-variant-numeric: tabular-nums;
 }
 
+#dz-desktop-settings .dz-cache-control {
+  display: flex;
+  min-inline-size: 0;
+  align-items: center;
+  gap: var(--dz-space-2);
+}
+
+#dz-desktop-settings .dz-cache-control span {
+  max-inline-size: 8rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#dz-desktop-settings .dz-cache-control button {
+  flex: none;
+}
+
 #dz-desktop-settings .dz-headers-disclosure {
-  padding: 1rem 0;
-  border-bottom: 1px solid var(--dz-surface-border);
+  padding-block: var(--dz-space-1);
+  border-block-end: 1px solid var(--dz-surface-border);
+}
+
+#dz-desktop-settings .dz-headers-disclosure summary {
+  padding-inline-start: 0;
 }
 
 #dz-desktop-settings .dz-headers-disclosure p {
-  margin: 0.4rem 0 0.65rem;
+  margin: 0 0 var(--dz-space-2);
   color: var(--dz-text-muted);
-  font-size: 0.76rem;
+  font-size: 0.8125rem;
 }
 
-#dz-desktop-settings .dz-headers-disclosure textarea {
+#dz-desktop-settings .dz-header-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto;
+  gap: var(--dz-space-2);
+  align-items: end;
+  margin-block-end: var(--dz-space-2);
+}
+
+#dz-desktop-settings .dz-header-row label {
+  display: grid;
+  gap: var(--dz-space-1);
+}
+
+#dz-desktop-settings .dz-header-row input {
+  min-inline-size: 0;
   inline-size: 100%;
-  resize: vertical;
 }
 
-#dz-desktop-settings .dz-settings-reset {
-  margin-top: 1rem;
+#dz-desktop-settings :is(.dz-header-add, .dz-settings-reset) {
+  padding-inline: var(--dz-space-1);
+}
+
+#dz-desktop-settings .dz-settings-reset:not(:hover, :focus-visible) {
+  color: var(--dz-text-muted);
 }
 
 @container quick-settings (max-width: 50rem) {
@@ -342,11 +412,14 @@ body {
   }
 }
 
-@media (max-width: 720px) {
+@media (max-width: 36rem) {
   #dz-desktop-settings .dz-preference-row {
-    grid-template-columns: 1fr;
-    gap: 0.65rem;
-    padding: 0.9rem 0;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--dz-space-2);
+  }
+
+  #dz-desktop-settings .dz-preference-row > :last-child {
+    justify-self: start;
   }
 }
 
@@ -615,36 +688,6 @@ body:has(.dz-image-picker, .dz-batch-results) {
 
   .dz-quick-choice:not([open]) .dz-quick-menu {
     pointer-events: none;
-  }
-
-  .dz-settings-dialog {
-    transition:
-      var(--dz-dialog-motion),
-      display var(--dz-motion-enter) allow-discrete,
-      overlay var(--dz-motion-enter) allow-discrete;
-  }
-
-  .dz-settings-dialog:not([open]) {
-    clip-path: var(--dz-origin-clip);
-    translate: var(--dz-origin-offset);
-  }
-
-  .dz-settings-dialog::backdrop {
-    opacity: 0;
-    transition:
-      opacity var(--dz-motion-enter) var(--dz-motion-ease),
-      display var(--dz-motion-enter) allow-discrete,
-      overlay var(--dz-motion-enter) allow-discrete;
-  }
-
-  .dz-settings-dialog[open]::backdrop {
-    opacity: 1;
-  }
-
-  @starting-style {
-    .dz-settings-dialog[open]::backdrop {
-      opacity: 0;
-    }
   }
 
   .dz-batch-item {

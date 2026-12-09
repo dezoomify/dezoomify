@@ -372,6 +372,22 @@ fn focus_main_window(app: &AppHandle) {
     }
 }
 
+#[cfg(target_os = "linux")]
+fn block_pinch_zoom(window: &tauri::WebviewWindow) -> tauri::Result<()> {
+    use gtk::prelude::*;
+
+    let window = window.gtk_window()?;
+    // WebKitGTK handles pinch gestures independently of Tauri's zoom hotkeys.
+    let pinch = gtk::GestureZoom::new(&window);
+    pinch.set_propagation_phase(gtk::PropagationPhase::Capture);
+    pinch.connect_begin(|gesture, _| {
+        gesture.set_state(gtk::EventSequenceState::Claimed);
+    });
+    // GTK 3 holds a weak reference to the controller.
+    window.connect_destroy(move |_| pinch.reset());
+    Ok(())
+}
+
 /// Run the desktop shell. Exits the process on failure.
 pub fn run() {
     let builder = tauri::Builder::default()
@@ -399,6 +415,8 @@ pub fn run() {
         .manage(Mutex::new(JobTable::new()))
         .setup(|app| {
             if let Some(window) = app.get_webview_window("main") {
+                #[cfg(target_os = "linux")]
+                block_pinch_zoom(&window)?;
                 // Match the page palette before the webview can paint any HTML.
                 let background = match window.theme() {
                     Ok(Theme::Dark) => Color(0x18, 0x16, 0x15, 0xff),

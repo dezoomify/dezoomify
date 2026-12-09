@@ -416,13 +416,17 @@ export const de = {
   "desktop.advanced.retries": "Versuche",
   "desktop.advanced.retriesDesc":
     "Automatische Versuche, bevor ein weiterer Versuch angeboten wird.",
-  "desktop.advanced.resumeCache": "Fortsetzungs-Cache",
+  "desktop.advanced.resumeCache": "Cache-Ordner für Kacheln",
   "desktop.advanced.resumeCacheDesc":
-    "Kacheln nach einem unterbrochenen Speichern wiederverwenden.",
-  "desktop.advanced.choose": "Auswählen…",
-  "desktop.advanced.change": "Ändern…",
+    "Heruntergeladene Kacheln hier ablegen, um sie beim Neustart eines unterbrochenen Downloads wiederzuverwenden.",
+  "desktop.advanced.choose": "Ordner auswählen…",
+  "desktop.advanced.change": "Ordner ändern…",
   "desktop.advanced.headers": "Anfragekopfzeilen",
   "desktop.advanced.headersDesc": "Die Header gelten nur für den nächsten Download.",
+  "desktop.advanced.headerName": "Name",
+  "desktop.advanced.headerValue": "Wert",
+  "desktop.advanced.addHeader": "Header hinzufügen",
+  "desktop.advanced.removeHeader": "Header entfernen",
   // Extension job-tab user copy, rendered through the same `t(key, vars)`
   // shape; log and diagnostics lines stay literal English and never use these
   // keys. `test/ui-i18n.test.mjs` fails when the page renders a key outside

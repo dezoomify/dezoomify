@@ -1,18 +1,12 @@
-import { getDictionary, getLocale, type I18nKey, setDialogOrigin, t } from "@dezoomify/shared-ui";
+import { getDictionary, getLocale, type I18nKey, t } from "@dezoomify/shared-ui";
 import { outputOptions } from "@dezoomify/wasm-bindings/codecs";
 import type { ReactElement, ReactNode } from "react";
-import { useEffect, useId, useRef, useState } from "react";
-import type { DesktopSettings, NetworkProfile } from "./settings.ts";
-import {
-  headersToEditableText,
-  NETWORK_PACING,
-  NETWORK_PROFILES,
-  pickDirectory,
-} from "./settings.ts";
+import { useEffect, useId, useRef } from "react";
+import type { DesktopSettings, NetworkProfile, RequestHeader } from "./settings.ts";
+import { NETWORK_PACING, NETWORK_PROFILES, pickDirectory } from "./settings.ts";
 
 export interface SettingsPanel {
   topic?: "folder" | "format" | "size" | "network";
-  opener?: HTMLElement;
 }
 
 interface Props {
@@ -252,12 +246,7 @@ export function DesktopSettingsView({
 }: Props): ReactElement {
   const formats = formatChoices();
   const help = panel?.topic;
-  const [headersDraft, setHeadersDraft] = useState(() => headersToEditableText(settings.headers));
   const dialogRef = useRef<HTMLDialogElement>(null);
-
-  useEffect(() => {
-    setHeadersDraft(headersToEditableText(settings.headers));
-  }, [settings.headers]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -265,7 +254,8 @@ export function DesktopSettingsView({
   }, [panel]);
 
   function openDialog(opener: HTMLElement, topic?: SettingsPanel["topic"]) {
-    onPanelChange({ opener, topic });
+    opener.focus({ preventScroll: true });
+    onPanelChange({ topic });
   }
 
   function closeDialog() {
@@ -401,24 +391,22 @@ export function DesktopSettingsView({
       <dialog
         ref={dialogRef}
         className="dz-settings-dialog dz-dialog-surface"
-        inert={!panel}
         aria-labelledby="dz-settings-dialog-title"
         onClose={() => onPanelChange(null)}
       >
+        <header className="dz-settings-sheet-head">
+          <h2 id="dz-settings-dialog-title">
+            {help ? t(`desktop.quick.${help}`) : t("desktop.advanced.title")}
+          </h2>
+          <button
+            type="button"
+            className="dz-btn-secondary dz-settings-close"
+            onClick={closeDialog}
+          >
+            {t("desktop.advanced.done")}
+          </button>
+        </header>
         <div className="dz-settings-sheet">
-          <header className="dz-settings-sheet-head">
-            <h2 id="dz-settings-dialog-title">
-              {help ? t(`desktop.quick.${help}`) : t("desktop.advanced.title")}
-            </h2>
-            <button
-              type="button"
-              className="dz-btn-secondary dz-settings-close"
-              onClick={closeDialog}
-            >
-              {t("desktop.advanced.done")}
-            </button>
-          </header>
-
           {help ? (
             <div className="dz-settings-explanation">
               <p>{t(`desktop.quick.${help}Info`)}</p>
@@ -532,46 +520,23 @@ export function DesktopSettingsView({
                 title={t("desktop.advanced.resumeCache")}
                 description={t("desktop.advanced.resumeCacheDesc")}
               >
-                <button
-                  type="button"
-                  className="dz-btn-secondary"
-                  title={settings.cache_dir ?? undefined}
-                  onClick={() => void chooseDirectory("cache_dir")}
-                >
-                  {settings.cache_dir ? t("desktop.advanced.change") : t("desktop.advanced.choose")}
-                </button>
+                <CacheFolderControl
+                  folder={settings.cache_dir}
+                  onChoose={() => void chooseDirectory("cache_dir")}
+                />
               </PreferenceRow>
 
-              <details className="dz-headers-disclosure">
-                <summary className="dz-btn-ghost dz-disclosure" id="dz-settings-headers-label">
-                  {t("desktop.advanced.headers")}
-                </summary>
-                <p id="dz-settings-headers-description">{t("desktop.advanced.headersDesc")}</p>
-                <textarea
-                  className="dz-field dz-field--mono"
-                  aria-labelledby="dz-settings-headers-label"
-                  aria-describedby="dz-settings-headers-description"
-                  rows={3}
-                  placeholder="Referer: https://example.com/viewer"
-                  value={headersDraft}
-                  onChange={(event) => {
-                    const draft = event.currentTarget.value;
-                    setHeadersDraft(draft);
-                    commit({ headers: draft.split("\n") });
-                  }}
-                />
-              </details>
+              <HeaderEditor
+                headers={settings.headers}
+                onChange={(headers) => commit({ headers })}
+              />
 
               {error ? (
                 <p id="dz-settings-error" role="alert">
                   {error}
                 </p>
               ) : null}
-              <button
-                type="button"
-                className="dz-btn-secondary dz-settings-reset"
-                onClick={onReset}
-              >
+              <button type="button" className="dz-btn-ghost dz-settings-reset" onClick={onReset}>
                 {t("desktop.settings.reset")}
               </button>
             </>
@@ -579,6 +544,98 @@ export function DesktopSettingsView({
         </div>
       </dialog>
     </section>
+  );
+}
+
+function CacheFolderControl({ folder, onChoose }: { folder: string | null; onChoose(): void }) {
+  return (
+    <div className="dz-cache-control">
+      {folder ? <span title={folder}>{folderName(folder)}</span> : null}
+      <button type="button" className="dz-btn-secondary" onClick={onChoose}>
+        {t(folder ? "desktop.advanced.change" : "desktop.advanced.choose")}
+      </button>
+    </div>
+  );
+}
+
+const emptyHeader: RequestHeader = { name: "", value: "" };
+
+function HeaderEditor({
+  headers,
+  onChange,
+}: {
+  headers: readonly RequestHeader[];
+  onChange(headers: readonly RequestHeader[]): void;
+}) {
+  const rows = headers.length ? headers : [emptyHeader];
+  const addButton = useRef<HTMLButtonElement>(null);
+  const focusNewRow = useRef(false);
+
+  function edit(index: number, patch: Partial<RequestHeader>) {
+    onChange(
+      rows.map((header, position) => (position === index ? { ...header, ...patch } : header)),
+    );
+  }
+
+  return (
+    <details className="dz-headers-disclosure">
+      <summary className="dz-btn-ghost dz-disclosure">{t("desktop.advanced.headers")}</summary>
+      <p>{t("desktop.advanced.headersDesc")}</p>
+      {rows.map((header, index) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: Rows have no identity beyond their order; removing one moves focus to Add header.
+        <div className="dz-header-row" key={index}>
+          <label>
+            <span>{t("desktop.advanced.headerName")}</span>
+            <input
+              ref={(input) => {
+                if (input && index === rows.length - 1 && focusNewRow.current) {
+                  focusNewRow.current = false;
+                  input.focus();
+                }
+              }}
+              className="dz-field dz-field--mono"
+              type="text"
+              spellCheck={false}
+              value={header.name}
+              onChange={(event) => edit(index, { name: event.currentTarget.value })}
+            />
+          </label>
+          <label>
+            <span>{t("desktop.advanced.headerValue")}</span>
+            <input
+              className="dz-field dz-field--mono"
+              type="text"
+              spellCheck={false}
+              value={header.value}
+              onChange={(event) => edit(index, { value: event.currentTarget.value })}
+            />
+          </label>
+          <button
+            type="button"
+            className="dz-btn-ghost dz-btn-icon"
+            aria-label={t("desktop.advanced.removeHeader")}
+            disabled={rows.length === 1 && !header.name && !header.value}
+            onClick={() => {
+              addButton.current?.focus();
+              onChange(rows.filter((_, position) => position !== index));
+            }}
+          >
+            <span aria-hidden="true">×</span>
+          </button>
+        </div>
+      ))}
+      <button
+        ref={addButton}
+        type="button"
+        className="dz-btn-ghost dz-header-add"
+        onClick={() => {
+          focusNewRow.current = true;
+          onChange([...rows, emptyHeader]);
+        }}
+      >
+        {t("desktop.advanced.addHeader")}
+      </button>
+    </details>
   );
 }
 
@@ -591,35 +648,39 @@ function DimensionInputs({
 }) {
   return (
     <div className="dz-size-control">
-      <input
-        className="dz-field dz-number-control"
-        type="number"
-        min="1"
-        max={formatLimit(settings.output_format)}
-        placeholder={t("desktop.advanced.width")}
-        aria-label={t("desktop.advanced.width")}
-        value={settings.max_width ?? ""}
-        onChange={(event) =>
-          commit({
-            max_width: event.currentTarget.value ? Number(event.currentTarget.value) : null,
-          })
-        }
-      />
+      <label>
+        <span>{t("desktop.advanced.width")}</span>
+        <input
+          className="dz-field dz-number-control"
+          type="number"
+          name="max_width"
+          min="1"
+          max={formatLimit(settings.output_format)}
+          value={settings.max_width ?? ""}
+          onChange={(event) =>
+            commit({
+              max_width: event.currentTarget.value ? Number(event.currentTarget.value) : null,
+            })
+          }
+        />
+      </label>
       <span aria-hidden="true">×</span>
-      <input
-        className="dz-field dz-number-control"
-        type="number"
-        min="1"
-        max={formatLimit(settings.output_format)}
-        placeholder={t("desktop.advanced.height")}
-        aria-label={t("desktop.advanced.height")}
-        value={settings.max_height ?? ""}
-        onChange={(event) =>
-          commit({
-            max_height: event.currentTarget.value ? Number(event.currentTarget.value) : null,
-          })
-        }
-      />
+      <label>
+        <span>{t("desktop.advanced.height")}</span>
+        <input
+          className="dz-field dz-number-control"
+          type="number"
+          name="max_height"
+          min="1"
+          max={formatLimit(settings.output_format)}
+          value={settings.max_height ?? ""}
+          onChange={(event) =>
+            commit({
+              max_height: event.currentTarget.value ? Number(event.currentTarget.value) : null,
+            })
+          }
+        />
+      </label>
     </div>
   );
 }
@@ -634,13 +695,6 @@ function formatOptions(settings: DesktopSettings) {
 }
 
 function syncDialog(dialog: HTMLDialogElement, panel: SettingsPanel | null): void {
-  if (panel?.opener) {
-    setDialogOrigin(dialog, panel.opener);
-  } else if (panel) {
-    for (const axis of ["x", "y", "width", "height"]) {
-      dialog.style.removeProperty(`--dz-origin-${axis}`);
-    }
-  }
   const isOpen = dialog.open || dialog.hasAttribute("open");
   if (panel && !isOpen) {
     if (typeof dialog.showModal === "function") dialog.showModal();

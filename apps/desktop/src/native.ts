@@ -173,13 +173,12 @@ export async function invokeNative(
     if (retired) throw { kind: "stale" };
     await api.invoke(command, { job: id, ...args });
   };
-  // Settings cross IPC raw as typed; Rust's `parse_settings` is the single
-  // validator and its typed rejection reason is authoritative.
+  // Rust's `parse_settings` validates the serialized settings.
   const finished = api
     .invoke("dezoomify", {
       job: id,
       source: request.source,
-      settings: { ...request.settings, headers: [...request.settings.headers] },
+      settings: settingsForIpc(request.settings),
       ...(request.acceptInvalidCerts && { acceptInvalidCerts: true }),
     })
     .then((response) => {
@@ -247,9 +246,19 @@ export async function validateSettings(
   settings: DesktopSettings,
   api: DesktopIpc = ipc,
 ): Promise<void> {
-  await api.invoke("validate_settings", {
-    settings: { ...settings, headers: [...settings.headers] },
-  });
+  await api.invoke("validate_settings", { settings: settingsForIpc(settings) });
+}
+
+function settingsForIpc(settings: DesktopSettings) {
+  return {
+    ...settings,
+    headers: settings.headers
+      .filter(({ name, value }) => name || value)
+      .map(({ name, value }) => {
+        // A colon in the name must fail native validation rather than move into the value.
+        return name.includes(":") ? ":" : `${name}: ${value}`;
+      }),
+  };
 }
 
 export async function openExternalLink(url: string): Promise<void> {

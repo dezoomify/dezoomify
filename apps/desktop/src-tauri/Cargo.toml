@@ -48,6 +48,9 @@ tauri-plugin-updater = { version = "=2.14.1", optional = true }
 tauri-plugin-wdio-webdriver = { version = "1.5", optional = true }
 open = { version = "5.4.3", optional = true }
 
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk = { version = "0.18", optional = true }
+
 [dev-dependencies]
 dezoomify-fixture-server = { path = "../../../crates/fixture-server" }
 image.workspace = true
@@ -58,7 +61,7 @@ tauri-build = { version = "2", optional = true , features = [] }
 [features]
 default = []
 # The desktop executable requires the platform webview system packages.
-tauri = ["dep:tauri", "dep:tauri-build", "dep:tauri-plugin-dialog", "dep:tauri-plugin-opener", "dep:tauri-plugin-single-instance", "dep:tauri-plugin-updater", "dep:open"]
+tauri = ["dep:tauri", "dep:tauri-build", "dep:tauri-plugin-dialog", "dep:tauri-plugin-opener", "dep:tauri-plugin-single-instance", "dep:tauri-plugin-updater", "dep:open", "dep:gtk"]
 # Test-only embedded WebDriver server, used exclusively by
 # `cargo xtask test desktop --e2e-window` (selenium-webdriver client).
 # Never enable this in a release bundle.
