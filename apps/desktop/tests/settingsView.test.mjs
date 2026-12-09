@@ -537,19 +537,26 @@ test("desktop advanced settings open as a labelled dialog and dismiss cleanly", 
   act(() => root.unmount());
 });
 
-test("header text is submitted as raw lines without client-side parsing", () => {
-  const { container, root, current } = renderSettings();
+test("request header rows can be added, edited, and removed independently", () => {
+  const { container, current } = renderSettings();
   click(container.querySelector(".dz-settings-more"));
-  const textarea = container.querySelector(".dz-headers-disclosure textarea");
-  assert.ok(textarea, "request headers stay in advanced settings");
-  const text = "Referer: https://example.com/viewer\nnot a header line\nX-Test: a b";
-  typeInto(textarea, text);
-  assert.deepEqual(
-    current().headers,
-    text.split("\n"),
-    "raw header text reaches the settings as-is; nothing is blocked client-side",
+  const editor = container.querySelector(".dz-headers-disclosure");
+  const add = [...editor.querySelectorAll("button")].find(
+    (item) => item.textContent === "Add header",
   );
-  act(() => root.unmount());
+  const remove = () => editor.querySelector('button[aria-label="Remove header"]');
+  click(add);
+  const [firstName, firstValue, secondName, secondValue] = editor.querySelectorAll("input");
+  typeInto(firstName, "Referer");
+  typeInto(firstValue, "https://example.com/viewer");
+  typeInto(secondName, "X-Test");
+  typeInto(secondValue, "a:b");
+  click(remove());
+  assert.equal(editor.querySelector("input").value, "X-Test");
+  assert.deepEqual(current().headers, [{ name: "X-Test", value: "a:b" }]);
+  click(remove());
+  assert.equal(editor.querySelector("input").value, "");
+  assert.deepEqual(current().headers, []);
 });
 
 test("Rust save rejection reasons are displayed as typed messages", () => {

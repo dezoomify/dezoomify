@@ -486,12 +486,17 @@ const en = {
   "desktop.advanced.height": "Height",
   "desktop.advanced.retries": "Retries",
   "desktop.advanced.retriesDesc": "Automatic retries before asking whether to retry once more.",
-  "desktop.advanced.resumeCache": "Resume cache",
-  "desktop.advanced.resumeCacheDesc": "Reuse tiles after an interrupted save.",
-  "desktop.advanced.choose": "Choose…",
-  "desktop.advanced.change": "Change…",
+  "desktop.advanced.resumeCache": "Tile cache folder",
+  "desktop.advanced.resumeCacheDesc":
+    "Keep downloaded tiles here so you can reuse them when restarting an interrupted download.",
+  "desktop.advanced.choose": "Choose folder…",
+  "desktop.advanced.change": "Change folder…",
   "desktop.advanced.headers": "Request headers",
   "desktop.advanced.headersDesc": "Headers apply to the next download only.",
+  "desktop.advanced.headerName": "Name",
+  "desktop.advanced.headerValue": "Value",
+  "desktop.advanced.addHeader": "Add header",
+  "desktop.advanced.removeHeader": "Remove header",
   // Extension job-tab user copy, rendered through the same `t(key, vars)`
   // shape; log and diagnostics lines stay literal English and never use these
   // keys. `test/ui-i18n.test.mjs` fails when the page renders a key outside

@@ -179,7 +179,6 @@ body {
 #dz-desktop-settings .dz-settings-dialog {
   --dz-settings-inset: clamp(var(--dz-space-3), 4vw, var(--dz-space-5));
   --dz-settings-number-width: 7rem;
-  --dz-settings-controls-width: calc(2 * var(--dz-settings-number-width) + var(--dz-space-5));
   position: fixed;
   inset: 0;
   inline-size: min(42rem, calc(100% - 2rem));
@@ -209,7 +208,7 @@ body {
   overflow-y: auto;
   overscroll-behavior: contain;
   scroll-padding-block: var(--dz-space-2);
-  padding: 0 var(--dz-settings-inset) var(--dz-settings-inset);
+  padding: 0 var(--dz-settings-inset) var(--dz-space-2);
 }
 
 #dz-desktop-settings .dz-settings-sheet-head {
@@ -232,18 +231,18 @@ body {
 
 #dz-desktop-settings .dz-preference-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) var(--dz-settings-controls-width);
-  gap: var(--dz-space-5);
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+  gap: var(--dz-space-3);
   align-items: center;
-  padding-block: var(--dz-space-4);
+  padding-block: var(--dz-space-3);
   border-block-end: 1px solid var(--dz-surface-border);
 }
 
-#dz-desktop-settings .dz-preference-row > :is(button, input) {
-  justify-self: start;
+#dz-desktop-settings .dz-preference-row > :last-child {
+  justify-self: end;
 }
 
-#dz-desktop-settings .dz-preference-row > div:first-child {
+#dz-desktop-settings .dz-preference-row > :first-child {
   display: flex;
   min-width: 0;
   flex-direction: column;
@@ -256,7 +255,7 @@ body {
   font-weight: 650;
 }
 
-#dz-desktop-settings .dz-preference-row span {
+#dz-desktop-settings :is(.dz-preference-row, .dz-header-row :where(label)) span {
   color: var(--dz-text-muted);
   font-size: 0.8125rem;
   line-height: 1.4;
@@ -313,8 +312,26 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+#dz-desktop-settings .dz-cache-control {
+  display: flex;
+  min-inline-size: 0;
+  align-items: center;
+  gap: var(--dz-space-2);
+}
+
+#dz-desktop-settings .dz-cache-control span {
+  max-inline-size: 8rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#dz-desktop-settings .dz-cache-control button {
+  flex: none;
+}
+
 #dz-desktop-settings .dz-headers-disclosure {
-  padding-block: var(--dz-space-3);
+  padding-block: var(--dz-space-1);
   border-block-end: 1px solid var(--dz-surface-border);
 }
 
@@ -323,19 +340,35 @@ body {
 }
 
 #dz-desktop-settings .dz-headers-disclosure p {
-  margin: var(--dz-space-1) 0 var(--dz-space-3);
+  margin: 0 0 var(--dz-space-2);
   color: var(--dz-text-muted);
   font-size: 0.8125rem;
 }
 
-#dz-desktop-settings .dz-headers-disclosure textarea {
-  display: block;
-  inline-size: 100%;
-  resize: vertical;
+#dz-desktop-settings .dz-header-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto;
+  gap: var(--dz-space-2);
+  align-items: end;
+  margin-block-end: var(--dz-space-2);
 }
 
-#dz-desktop-settings .dz-settings-reset {
-  margin-top: 1rem;
+#dz-desktop-settings .dz-header-row label {
+  display: grid;
+  gap: var(--dz-space-1);
+}
+
+#dz-desktop-settings .dz-header-row input {
+  min-inline-size: 0;
+  inline-size: 100%;
+}
+
+#dz-desktop-settings :is(.dz-header-add, .dz-settings-reset) {
+  padding-inline: var(--dz-space-1);
+}
+
+#dz-desktop-settings .dz-settings-reset:not(:hover, :focus-visible) {
+  color: var(--dz-text-muted);
 }
 
 @container quick-settings (max-width: 50rem) {
@@ -383,6 +416,10 @@ body {
   #dz-desktop-settings .dz-preference-row {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--dz-space-2);
+  }
+
+  #dz-desktop-settings .dz-preference-row > :last-child {
+    justify-self: start;
   }
 }
 

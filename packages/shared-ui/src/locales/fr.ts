@@ -412,13 +412,18 @@ export const fr = {
   "desktop.advanced.retries": "Essais",
   "desktop.advanced.retriesDesc":
     "Tentatives automatiques avant de proposer de réessayer une fois.",
-  "desktop.advanced.resumeCache": "Cache de reprise",
-  "desktop.advanced.resumeCacheDesc": "Réutiliser les tuiles après un enregistrement interrompu.",
-  "desktop.advanced.choose": "Choisir…",
-  "desktop.advanced.change": "Modifier…",
+  "desktop.advanced.resumeCache": "Dossier de cache des tuiles",
+  "desktop.advanced.resumeCacheDesc":
+    "Conserve les tuiles téléchargées pour les réutiliser en relançant un téléchargement interrompu.",
+  "desktop.advanced.choose": "Choisir un dossier…",
+  "desktop.advanced.change": "Changer de dossier…",
   "desktop.advanced.headers": "En-têtes de requête",
   "desktop.advanced.headersDesc":
     "Les en-têtes s’appliquent uniquement au prochain téléchargement.",
+  "desktop.advanced.headerName": "Nom",
+  "desktop.advanced.headerValue": "Valeur",
+  "desktop.advanced.addHeader": "Ajouter un en-tête",
+  "desktop.advanced.removeHeader": "Retirer l’en-tête",
   // Extension job-tab user copy, rendered through the same `t(key, vars)`
   // shape; log and diagnostics lines stay literal English and never use these
   // keys. `test/ui-i18n.test.mjs` fails when the page renders a key outside

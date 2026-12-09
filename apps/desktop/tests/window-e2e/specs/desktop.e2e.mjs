@@ -153,9 +153,9 @@ it("Advanced settings stays centered and lets users reach every control in a sho
   const controls = await driver.executeScript((element) => {
     return [
       ...element.querySelectorAll(
-        'input[name="max_width"], input[aria-label="Retries"], .dz-preference-row button',
+        'input[name="max_height"], input[aria-label="Retries"], .dz-preference-row button',
       ),
-    ].map((control) => control.getBoundingClientRect().left);
+    ].map((control) => control.getBoundingClientRect().right);
   }, dialog);
   assert.equal(controls.length, 3);
   assert.ok(Math.max(...controls) - Math.min(...controls) <= 1, "Settings controls do not align");
@@ -167,6 +167,10 @@ it("Advanced settings stays centered and lets users reach every control in a sho
   await (
     await dialog.findElement(By.xpath('.//summary[normalize-space(.)="Request headers"]'))
   ).click();
+  const addHeader = await dialog.findElement(
+    By.xpath('.//button[normalize-space(.)="Add header"]'),
+  );
+  await addHeader.click();
   const reset = await dialog.findElement(
     By.xpath('.//button[normalize-space(.)="Reset settings"]'),
   );

@@ -480,15 +480,19 @@ test("a late retry answer failure cannot replace the next invocation", async () 
   assert.ok(root.querySelector("[data-dz-retry-choice=retry]"));
 });
 
-test("raw header text is submitted as-is; nothing is pre-validated or blocked", async () => {
-  const { root, start } = mountDesktop();
+test("request headers apply only to the next download", async () => {
+  const { root, start, reset } = mountDesktop();
   click(root.querySelector(".dz-settings-more"));
-  const textarea = root.querySelector(".dz-headers-disclosure textarea");
-  assert.ok(textarea, "request headers stay in advanced settings");
-  const text = "Referer: https://museum.test/viewer\nnot a header line";
-  typeInto(textarea, text);
+  const [name, value] = root.querySelectorAll(".dz-headers-disclosure input");
+  typeInto(name, "Referer");
+  typeInto(value, "https://museum.test/viewer");
   const invocation = await start();
-  assert.deepEqual(invocation.request.settings.headers, text.split("\n"));
+  assert.deepEqual(invocation.request.settings.headers, [
+    { name: "Referer", value: "https://museum.test/viewer" },
+  ]);
+  assert.deepEqual(loadSettings().headers, []);
+  await reset();
+  assert.deepEqual((await start()).request.settings.headers, []);
 });
 
 test("a typed Rust save rejection shows its reason and persists nothing", async () => {

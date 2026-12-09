@@ -13,7 +13,7 @@ reaches a limit, choose another format, a smaller resolution, or a tile folder.
 
 ## Resuming an interrupted save
 
-To reuse tiles, choose a cache folder in Advanced settings and run the same
+To reuse tiles, choose a **Tile cache folder** in Advanced settings and run the same
 job again. If the source image changed, remove its cached tiles first.
 
 ## Recent images

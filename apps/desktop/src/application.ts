@@ -797,6 +797,7 @@ export function createDesktopApplication(
       showQuickOptions,
       onChange: (settings: DesktopSettings) => {
         desktopSettings = settings;
+        update();
         void runPersistSettingsFromPanel();
       },
       onPanelChange: (panel: SettingsPanel | null) => {
