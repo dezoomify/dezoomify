@@ -143,11 +143,13 @@ it("Advanced settings stays centered and lets users reach every control in a sho
   const checkCentered = async () => {
     const [left, right, top, bottom] = await driver.executeScript((element) => {
       const rect = element.getBoundingClientRect();
-      return [rect.left, innerWidth - rect.right, rect.top, innerHeight - rect.bottom];
+      // The fixed dialog centers in the layout viewport, which excludes classic scrollbars.
+      const { clientWidth, clientHeight } = document.documentElement;
+      return [rect.left, clientWidth - rect.right, rect.top, clientHeight - rect.bottom];
     }, dialog);
     assert.ok(Math.min(left, right, top, bottom) > 0, "Settings extends beyond the window");
-    assert.ok(Math.abs(left - right) <= 1, "Settings is off-center horizontally");
-    assert.ok(Math.abs(top - bottom) <= 1, "Settings is off-center vertically");
+    assert.ok(Math.abs(left - right) <= 1, `Uneven side margins: ${left}px and ${right}px`);
+    assert.ok(Math.abs(top - bottom) <= 1, `Uneven vertical margins: ${top}px and ${bottom}px`);
   };
   await checkCentered();
   const controls = await driver.executeScript((element) => {
@@ -161,6 +163,12 @@ it("Advanced settings stays centered and lets users reach every control in a sho
   assert.ok(Math.max(...controls) - Math.min(...controls) <= 1, "Settings controls do not align");
 
   await driver.manage().window().setRect({ width: 520, height: 410 });
+  await driver.wait(
+    () => driver.executeScript(() => innerHeight < 450),
+    WAIT_MS,
+    "The webview did not resize to a short window",
+    25,
+  );
   await checkCentered();
   const done = await dialog.findElement(By.xpath('.//button[normalize-space(.)="Done"]'));
   const doneTop = await driver.executeScript((button) => button.getBoundingClientRect().top, done);
