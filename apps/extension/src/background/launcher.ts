@@ -7,7 +7,7 @@ type BrowserApi = {
   runtime: Pick<WxtBrowser["runtime"], "getURL" | "onMessage" | "sendMessage">;
 };
 
-type BrowserTab = { id?: number; url?: string };
+type BrowserTab = { id?: number; url?: string; windowId: number; index: number };
 
 /** Jobs outlive service-worker restarts: only tab associations live here.
  * Scanning, permission prompts and downloads belong to the job page. */
@@ -57,6 +57,8 @@ export function createBackgroundLauncher({
       .create({
         url: `${browserApi.runtime.getURL("/job.html")}#sourceTabId=${sourceTabId}`,
         active: true,
+        windowId: tab.windowId,
+        index: tab.index + 1,
       })
       .then((jobTab) => {
         const jobTabId = jobTab.id;

@@ -3,7 +3,7 @@ import test from "node:test";
 import { createBackgroundLauncher } from "../../src/background/launcher.ts";
 
 const tick = () => new Promise(setImmediate);
-const source = { id: 7, url: "https://gallery.example/work" };
+const source = { id: 7, url: "https://gallery.example/work", windowId: 3, index: 5 };
 
 function browser() {
   const tabs = new Map([[source.id, { ...source, active: true }]]);
@@ -66,6 +66,8 @@ test("toolbar opens the job for the selected source tab", async () => {
   const [job] = ui.jobs();
   assert.equal(ui.jobs().length, 1);
   assert.equal(job.active, true);
+  assert.equal(job.windowId, source.windowId);
+  assert.equal(job.index, source.index + 1);
   const address = new URL(job.url);
   assert.equal(address.pathname, "/job.html");
   assert.equal(new URLSearchParams(address.hash.slice(1)).get("sourceTabId"), String(source.id));
