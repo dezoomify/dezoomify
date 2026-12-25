@@ -44,6 +44,13 @@ export function collectCandidates(limits: typeof sourceSnapshotLimits): SourceSn
     inputs.push({ url: value, kind, ...(supplied !== undefined ? { contents: supplied } : {}) });
   };
 
+  // Google Arts can retain initial artwork metadata and resource timings after
+  // an in-page navigation. Use the live viewer or fetch the current asset URL.
+  if (changedGoogleArtsAsset()) {
+    append(documentUrl, "source");
+    return { ok: true, documentUrl, inputs };
+  }
+
   try {
     const doc = globalThis.document;
     // Metadata tabs need their original bytes; image tabs have a useful HTML wrapper.
@@ -66,6 +73,27 @@ export function collectCandidates(limits: typeof sourceSnapshotLimits): SourceSn
     } catch {}
   }
   return { ok: true, documentUrl, inputs };
+
+  function changedGoogleArtsAsset() {
+    try {
+      const current = new URL(documentUrl);
+      if (
+        current.hostname !== "artsandculture.google.com" ||
+        !current.pathname.startsWith("/asset/")
+      )
+        return false;
+      const [navigation] = globalThis.performance.getEntriesByType("navigation");
+      if (!navigation) return false;
+      const initial = new URL(navigation.name);
+      return (
+        !initial.pathname.startsWith("/asset/") ||
+        initial.pathname.split("/").at(-1) !== current.pathname.split("/").at(-1) ||
+        initial.searchParams.get("childAssetId") !== current.searchParams.get("childAssetId")
+      );
+    } catch {
+      return false;
+    }
+  }
 
   function imageDocument() {
     return globalThis.document?.contentType?.startsWith("image/") ?? false;
